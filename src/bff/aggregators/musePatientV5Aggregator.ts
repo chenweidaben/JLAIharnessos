@@ -22,7 +22,7 @@ export interface PatientContext {
  * @returns 首屏摘要
  */
 export function buildPatientMUSEV5(ctx: PatientContext): { summary: string; nextAction: string } {
-  let summary = `您好，您有 ${ctx.upcomingVisits} 个待就诊预约，${ctx.pendingReports} 份待查看报告。`;
+  const summary = `您好，您有 ${ctx.upcomingVisits} 个待就诊预约，${ctx.pendingReports} 份待查看报告。`;
   let nextAction = "查看今日预约";
   if (ctx.pendingReports > 0) {
     nextAction = "先查看报告解读";

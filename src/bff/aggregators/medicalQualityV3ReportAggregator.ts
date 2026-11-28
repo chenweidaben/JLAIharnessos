@@ -13,8 +13,8 @@
  * @returns 评估
  */
 export function assessClinicalPathway(pathway: { enrolled: number; completed: number; variation: number }): { completion: number; variation: number } {
-  let completion = Math.round((pathway.completed / pathway.enrolled) * 100);
-  let variation = Math.round((pathway.variation / pathway.enrolled) * 100);
+  const completion = Math.round((pathway.completed / pathway.enrolled) * 100);
+  const variation = Math.round((pathway.variation / pathway.enrolled) * 100);
   return { completion, variation };
 }
 
@@ -25,7 +25,7 @@ export function assessClinicalPathway(pathway: { enrolled: number; completed: nu
  * @returns 点评
  */
 export function reviewRationalDrug(drugs: { total: number; irrational: number }): { rate: number; pass: boolean } {
-  let rate = Math.round((drugs.irrational / drugs.total) * 100);
+  const rate = Math.round((drugs.irrational / drugs.total) * 100);
   return { rate, pass: rate < 5 };
 }
 

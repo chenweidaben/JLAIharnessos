@@ -13,9 +13,9 @@
  * @returns 实体
  */
 export function extractClinicalEntities(text: string): { symptoms: string[]; diseases: string[]; medications: string[] } {
-  let symptoms: string[] = [];
-  let diseases: string[] = [];
-  let medications: string[] = [];
+  const symptoms: string[] = [];
+  const diseases: string[] = [];
+  const medications: string[] = [];
   if (text.includes("发热")) symptoms.push("发热");
   if (text.includes("肺炎")) diseases.push("肺炎");
   if (text.includes("阿莫西林")) medications.push("阿莫西林");

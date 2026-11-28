@@ -473,7 +473,7 @@ export function generateTeachingReport(dept: string, period?: string): TeachingR
   const raw = weights.map((w) => (w / wSum) * studentCount);
   // 四舍五入后把余量补到中间档，保证合计严格 = studentCount
   const counts = raw.map((v) => Math.floor(v));
-  let assigned = counts.reduce((a, b) => a + b, 0);
+  const assigned = counts.reduce((a, b) => a + b, 0);
   for (let i = 0; i < studentCount - assigned; i += 1) counts[2] += 1;
   // 任何一档不为负
   for (let i = 0; i < counts.length; i += 1) counts[i] = Math.max(0, counts[i]);

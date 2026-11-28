@@ -15,7 +15,7 @@
  */
 export function calculateNPSV3(promoters: number, detractors: number): { nps: number; level: string } {
   const total = promoters + detractors;
-  let nps = Math.round(((promoters - detractors) / total) * 100);
+  const nps = Math.round(((promoters - detractors) / total) * 100);
   let level = "一般";
   if (nps >= 50) level = "优秀";
   else if (nps >= 30) level = "良好";

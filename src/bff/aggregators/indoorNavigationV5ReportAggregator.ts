@@ -19,7 +19,7 @@ export function planRouteV5(from: { floor: number; area: string }, to: { floor: 
   if (from.floor !== to.floor) {
     distance += 100;
   }
-  let time = Math.round(distance / 60 * 1.5);
+  const time = Math.round(distance / 60 * 1.5);
   const accessible = constraints.wheelchair && constraints.elevator;
   const route: string[] = [`${from.area}`, "主走廊", `${to.area}`];
   if (from.floor !== to.floor) {

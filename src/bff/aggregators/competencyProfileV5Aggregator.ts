@@ -45,7 +45,7 @@ export function assessCompetencyV5(
 ): CompetencyProfile {
   const dimensions: CompetencyDimension[] = [];
   for (const [dim, count] of Object.entries(events)) {
-    let score = Math.min(100, Math.round(count * 5 + adviceAdoption * 20));
+    const score = Math.min(100, Math.round(count * 5 + adviceAdoption * 20));
     let trend: CompetencyDimension["trend"] = "flat";
     if (count >= 10) trend = "up";
     else if (count <= 3) trend = "down";

@@ -14,7 +14,7 @@
  * @returns 暴露
  */
 export function assessOccupationalExposureV3(exposure: number, limits: number): { ratio: number; exceed: boolean } {
-  let ratio = Math.round((exposure / limits) * 100);
+  const ratio = Math.round((exposure / limits) * 100);
   return { ratio, exceed: ratio > 100 };
 }
 

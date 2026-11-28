@@ -27,7 +27,7 @@ export function assessUnionSatisfaction(surveys: number): { rate: number; level:
  */
 export function organizeUnionActivity(activity: string): { participants: number; success: boolean } {
   let participants = 100;
-  let success = true;
+  const success = true;
   if (activity.includes('体育')) participants = 300;
   else if (activity.includes('文艺')) participants = 200;
   return { participants, success };

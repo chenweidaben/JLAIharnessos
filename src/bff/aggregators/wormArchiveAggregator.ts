@@ -485,8 +485,8 @@ async function verifyReal(): Promise<{
   if (all.length === 0) return { ok: true, segmentChecks: [], digestValid: true, signatureValid: true, seqContinuity: continuity };
   let prevHash = GENESIS;
   const checks: SegmentCheck[] = [];
-  let allDigest = true;
-  let allSig = true;
+  const allDigest = true;
+  const allSig = true;
   for (const seg of all) {
     if (seg.prevSegmentHash !== prevHash) {
       return { ok: false, brokenSegmentId: seg.segmentId, reason: 'prevSegmentHash 链断裂', segmentChecks: checks, digestValid: allDigest, signatureValid: allSig, seqContinuity: continuity };

@@ -401,7 +401,7 @@ export async function loadAssistantData(prescriptionId: string): Promise<{ data:
   }));
 
   let allergies: AssistantAllergy[] = [];
-  let patientCtx: AssistantPatient = {};
+  const patientCtx: AssistantPatient = {};
   try {
     const visit = await visitRepo.getVisitById(rx.visitId);
     if (visit) {

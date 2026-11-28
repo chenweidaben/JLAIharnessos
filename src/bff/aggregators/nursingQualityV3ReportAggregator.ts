@@ -28,8 +28,8 @@ export function assessNursingSensitivity(indicators: { pressureUlcer: number; fa
  * @returns 护理
  */
 export function planNursingCare(patient: { age: number; level: string; risk: string }): { careLevel: string; items: string[] } {
-  let careLevel = patient.level;
-  let items = ["生命体征", "用药", "饮食"];
+  const careLevel = patient.level;
+  const items = ["生命体征", "用药", "饮食"];
   if (patient.risk === "跌倒") items.push("防跌倒");
   if (patient.risk === "压疮") items.push("防压疮");
   return { careLevel, items };

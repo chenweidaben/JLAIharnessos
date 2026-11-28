@@ -428,7 +428,7 @@ export function calculateEquipmentDepreciation(equipmentId: string, asOf?: strin
     }
     // 当年剩余月份
     const remMonths = monthsElapsed - fullYears * 12;
-    let thisYearDep = book * rate * (remMonths / 12);
+    const thisYearDep = book * rate * (remMonths / 12);
     book = Math.max(residualValue, book - thisYearDep);
     accumulated = eq.originalValue - book;
   } else {

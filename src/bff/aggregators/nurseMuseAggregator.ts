@@ -922,7 +922,7 @@ function buildGrowthMonthly(
   endMs: number,
 ): NurseGrowthPoint[] {
   const buckets = new Map<string, NurseGrowthPoint>();
-  let cursor = new Date(startMs);
+  const cursor = new Date(startMs);
   cursor.setUTCDate(1);
   let guard = 0;
   while (cursor.getTime() <= endMs && guard < 1200) {

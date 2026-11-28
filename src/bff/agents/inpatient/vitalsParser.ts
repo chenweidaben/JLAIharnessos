@@ -150,7 +150,7 @@ function parseGlucose(segment: string): ParsedVital | null {
   if (!Number.isFinite(rawValue)) return null;
   const rawUnit = match[2] ?? '';
   let normalized = rawValue;
-  let normalizedUnit = 'mmol/L';
+  const normalizedUnit = 'mmol/L';
   let conversionNote: string | undefined;
   if (rawUnit === 'mg/dL') {
     normalized = round1(rawValue / 18.0182);

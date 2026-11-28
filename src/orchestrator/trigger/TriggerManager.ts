@@ -33,7 +33,7 @@ interface RegisteredTrigger {
 export function cronFieldMatches(field: string, value: number, min: number, max: number): boolean {
   if (field === '*') return true;
   return field.split(',').some((part) => {
-    let [range, stepStr] = part.split('/');
+    const [range, stepStr] = part.split('/');
     const step = stepStr ? parseInt(stepStr, 10) : 1;
     let lo: number;
     let hi: number;

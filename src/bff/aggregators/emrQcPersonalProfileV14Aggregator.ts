@@ -54,8 +54,8 @@ export function buildPersonalProfile(doctor: string, dept: string, totalRecords:
  */
 export function generatePersonalProfile(profile: PersonalProfileV14, stats: PersonalProfileStatsV14): PersonalProfileResultV14 {
   // 手算：clamp 0-100，保留 1 位小数
-  let passRate = Math.round(Math.min(100, Math.max(0, stats.passRate)) * 10) / 10;
-  let complianceRate = Math.round(Math.min(100, Math.max(0, stats.complianceRate)) * 10) / 10;
+  const passRate = Math.round(Math.min(100, Math.max(0, stats.passRate)) * 10) / 10;
+  const complianceRate = Math.round(Math.min(100, Math.max(0, stats.complianceRate)) * 10) / 10;
   // 避免未使用变量警告
   void profile;
   return {
