@@ -15,10 +15,13 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 
 import {
-  OpenAICompatibleModelProvider,
   _resetCircuitBreaker,
   _resetModelProviderCache,
+  type ChatMessage,
+  DEFAULT_DISCLAIMER,
   getCircuitState,
+  OpenAICompatibleModelProvider,
+  TemplateFallbackProvider,
 } from '@/bff/agents/modelProvider.js';
 
 /** 构造一个测试用 provider：退避置 0、显式端点/密钥，与环境解耦。 */
@@ -142,5 +145,46 @@ describe('OpenAICompatibleModelProvider 生产加固', () => {
     expect(reply.toolCalls).toEqual([]);
     expect(reply.content).toContain('模型服务暂不可用');
     expect(fetchMock.mock.calls.length).toBe(4);
+  });
+});
+
+describe('TemplateFallbackProvider 模板兜底纯派生', () => {
+  const provider = new TemplateFallbackProvider();
+
+  it('回显最后一条 user 消息，confidence=low、degraded=true、无工具调用', async () => {
+    const messages: ChatMessage[] = [
+      { role: 'system', content: 'sys' },
+      { role: 'user', content: '我最近血压偏高' },
+    ];
+    const reply = await provider.chat(messages, []);
+    expect(reply.confidence).toBe('low');
+    expect(reply.degraded).toBe(true);
+    expect(reply.toolCalls).toEqual([]);
+    expect(reply.disclaimer).toBe(DEFAULT_DISCLAIMER);
+    expect(reply.content).toContain('我最近血压偏高');
+  });
+
+  it('超长 user 消息截断 60 字并加省略号', async () => {
+    const long = '测'.repeat(80);
+    const reply = await provider.chat([{ role: 'user', content: long }], []);
+    expect(reply.content).toContain('…');
+    expect(reply.content).not.toContain(long);
+  });
+
+  it('无 user 消息时不附回显片段', async () => {
+    const reply = await provider.chat([{ role: 'system', content: 'sys only' }], []);
+    expect(reply.content).not.toContain('已收到');
+    expect(reply.degraded).toBe(true);
+  });
+
+  it('多条消息时取最后一条 user 消息回显', async () => {
+    const messages: ChatMessage[] = [
+      { role: 'user', content: '第一条问题' },
+      { role: 'assistant', content: 'assistant reply' },
+      { role: 'user', content: '最后一条问题' },
+    ];
+    const reply = await provider.chat(messages, []);
+    expect(reply.content).toContain('最后一条问题');
+    expect(reply.content).not.toContain('第一条问题');
   });
 });

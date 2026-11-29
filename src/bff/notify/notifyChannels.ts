@@ -49,6 +49,13 @@ export interface NotifyConfig {
   enabled: NotifyEventSwitches;
 }
 
+/** setNotifyConfig 入参补丁：URL 与开关均允许部分提供，缺失项按既有值合并 */
+export interface NotifyConfigPatch {
+  wechatWebhookUrl?: string;
+  dingTalkWebhookUrl?: string;
+  enabled?: Partial<NotifyEventSwitches>;
+}
+
 const DEFAULT_CONFIG: NotifyConfig = {
   wechatWebhookUrl: '',
   dingTalkWebhookUrl: '',
@@ -73,7 +80,7 @@ export function getNotifyConfig(): NotifyConfig {
 }
 
 /** 合并并写入内存通知配置，返回最新配置副本 */
-export function setNotifyConfig(patch: Partial<NotifyConfig>): NotifyConfig {
+export function setNotifyConfig(patch: NotifyConfigPatch): NotifyConfig {
   memoryConfig = {
     wechatWebhookUrl:
       typeof patch.wechatWebhookUrl === 'string'
