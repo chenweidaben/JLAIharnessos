@@ -10,9 +10,10 @@
  */
 
 import { getDb, type Sql } from '../../db/pool.js';
-import { listManagedPatients, type ManagedPatientRow } from './toolRegistry';
 import {
+  listManagedPatients,
   DefaultToolExecutor,
+  type ManagedPatientRow,
   type ToolContext,
 } from './toolRegistry';
 import * as consultRequestRepo from '../../db/repositories/consultRequestRepo';

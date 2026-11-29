@@ -11,7 +11,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';import * as path from 'node:path';
 import { platform } from 'node:process';
-import { WormSegment } from './wormArchiveAggregator.js';
+import type { WormSegment } from './wormArchiveAggregator.js';
 
 export const SEGMENT_ID_RE = /^(WORM-\d{4}-[a-z0-9]+|VERIFY-PROBE-\d+-[a-z0-9]+)$/;
 

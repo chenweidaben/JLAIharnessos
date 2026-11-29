@@ -174,7 +174,6 @@ export class PermissionChecker {
     const permissions = this.getUserPermissions(user);
     for (const scope of Object.values(DataScope)) {
       const key = `${module}:${action}:${scope}`;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- Object.values 迭代宽化为 string，需收敛到 PermissionKey 字面量联合
       if (permissions.has(key as PermissionKey)) {
         return true;
       }
@@ -263,7 +262,6 @@ export class PermissionChecker {
 
     for (const scope of Object.values(DataScope)) {
       const key = `${resource.module}:${resource.action}:${scope}`;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       if (permissions.has(key as PermissionKey)) {
         hasAnyScope = true;
         if (!bestScope || DATA_SCOPE_LEVEL[scope] > DATA_SCOPE_LEVEL[bestScope]) {
@@ -296,7 +294,6 @@ export class PermissionChecker {
     let maxScope: DataScope | null = null;
     for (const scope of Object.values(DataScope)) {
       const key = `${resource.module}:${resource.action}:${scope}`;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
       if (permissions.has(key as PermissionKey) && DATA_SCOPE_LEVEL[scope] > maxScopeLevel) {
         maxScopeLevel = DATA_SCOPE_LEVEL[scope];
         maxScope = scope;

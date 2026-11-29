@@ -60,7 +60,6 @@ export async function checkSessionActive(jti: string): Promise<boolean> {
   } catch (err) {
     // fail-closed：数据库不可用不视为会话有效，按未登录拒绝（后续 requireAuth 返回 401），
     // 避免吊销/过期会话在断库期间继续访问；不写入"有效"缓存，防止故障窗口内被复用。
-    // eslint-disable-next-line no-console
     console.warn(`[session] 会话状态查询失败，按未登录拒绝（fail-closed）: ${String(err)}`);
     return false;
   }

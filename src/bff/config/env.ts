@@ -126,19 +126,15 @@ export function loadEnv(): EnvConfig {
   const cfg = parseEnv(env);
 
   if (!env.RADAR_ENDPOINT && !env.LLM_API_ENDPOINT && !env.LLM_BASE_URL && !env.MEDMUSE_MODEL_BASE_URL) {
-    // eslint-disable-next-line no-console
     console.warn(`[env] 未配置 RADAR_ENDPOINT，使用默认回环地址：${cfg.radarEndpoint}`);
   }
   if (!env.RADAR_API_KEY && !env.LLM_API_KEY) {
-    // eslint-disable-next-line no-console
     console.warn('[env] 未配置 RADAR_API_KEY，模型调用将使用占位密钥（生产环境请通过 KMS/密钥管理下发）');
   }
   if (!cfg.demoMode && !cfg.databaseUrl) {
-    // eslint-disable-next-line no-console
     console.warn('[env] 未配置 DATABASE_URL 且非 DEMO_MODE，数据库将无法连接');
   }
   if (cfg.demoMode) {
-    // eslint-disable-next-line no-console
     console.warn('[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化');
   }
 

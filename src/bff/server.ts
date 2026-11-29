@@ -6759,7 +6759,6 @@ const outboxRelay = new OutboxRelay(
     batchSize: 50,
     pollIntervalMs: 500,
     onPublishError: (ev, err) =>
-      // eslint-disable-next-line no-console
       console.error(`[outbox-relay] 发布事件 ${ev.eventType}#${ev.id} 失败:`, err),
   },
 );
@@ -7014,7 +7013,6 @@ void import('@/cache/factory').then(async (m) => {
       `[jianlan-bff] rate-limit backend=${isDistributedRateLimit() ? 'redis(跨副本一致)' : 'memory(单进程)'}`,
     );
   } catch (e) {
-    // eslint-disable-next-line no-console
     console.warn('[jianlan-bff] 分布式限流后端装配失败，回落进程内存模式:', e instanceof Error ? e.message : String(e));
   }
 });
@@ -7040,7 +7038,6 @@ import('./aggregators/auditEventStore').then((m) => {
       // P5-13 巡检修正：production 下必须拒绝启动。此前的 throw 会被外层 .catch 吞掉、
       // 只 console.error 后继续 listen，等于把「安全自检失败」降级成告警（fail-open）。
       if (!check.ok) {
-        // eslint-disable-next-line no-console
         console.error(check.message);
         process.exit(1);
       }
@@ -7088,7 +7085,6 @@ const server = Bun.serve({
       return result ?? new Response(null, { status: 101 });
     } catch (err) {
       // 内部错误详情只落服务端日志，不向客户端回传（防 schema/栈信息外泄）
-      // eslint-disable-next-line no-console
       console.error('[bff] unhandled error:', err);
       return new Response(
         JSON.stringify({ code: 500, message: 'Internal Server Error' }),

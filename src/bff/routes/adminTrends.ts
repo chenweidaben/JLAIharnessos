@@ -35,7 +35,6 @@ function demoModeEnabled(): boolean {
  * 由前端展示 empty 态，避免用假数据冒充）。
  * 演示模式：返回一份确定性的演示数据，便于在管理驾驶舱演示趋势与预测。
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function loadTrendData(_range: string): Promise<HospitalTrendInput> {
   if (demoModeEnabled()) {
     return {

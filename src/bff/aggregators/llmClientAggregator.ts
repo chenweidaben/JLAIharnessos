@@ -275,7 +275,6 @@ export async function callRealLLM(
   const onWarning =
     options.onWarning ??
     ((m: string) => {
-      // eslint-disable-next-line no-console
       console.warn(`[llmClient] ${m}`);
     });
 

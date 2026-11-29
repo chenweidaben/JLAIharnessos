@@ -207,7 +207,6 @@ export function createLLMAdapter(config: LLMAdapterConfig = {}): LLMAdapter {
   const onWarning =
     config.onWarning ??
     ((m: string) => {
-      // eslint-disable-next-line no-console
       console.warn(`[llmAdapter] ${m}`);
     });
 

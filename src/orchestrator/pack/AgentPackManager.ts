@@ -14,9 +14,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import type { AgentDefinition, AgentPackage, KnowledgeRef } from '../dsl/types.js';
+import type { AgentDefinition, AgentPackage, KnowledgeRef, ValidationResult } from '../dsl/types.js';
 import { loadAgentPackage, serializeDsl, parseDslText } from '../dsl/loader.js';
-import type { ValidationResult } from '../dsl/types.js';
 import type { ReferenceResolver } from '../engine/validator.js';
 import type { AgentRegistry } from '../agent/AgentRegistry.js';
 

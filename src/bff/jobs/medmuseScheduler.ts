@@ -167,7 +167,6 @@ async function runDrugReviewScan(): Promise<string> {
 
   // critical 级逐条写 error 日志（等真实通知渠道接入后复用同一份文本）
   for (const line of criticalLines) {
-    // eslint-disable-next-line no-console
     console.error(`[medmuse-job:drug-review][CRITICAL] ${line}`);
   }
 
@@ -250,7 +249,6 @@ function scheduleNext(): void {
     scheduleNext();
     void runJob(def);
   }, delayMs);
-  // eslint-disable-next-line no-console
   console.info(
     `[medmuse-job] 已排定「${def.label}」任务（${def.hour}:00），将于 ${Math.round(delayMs / 60000)} 分钟后触发`,
   );
@@ -261,11 +259,9 @@ async function runJob(def: JobDef): Promise<void> {
   try {
     const summary = await def.run();
     lastRuns[def.name] = { job: def.name, at, summary };
-    // eslint-disable-next-line no-console
     console.info(`[medmuse-job:${def.name}] ${summary}`);
   } catch (err) {
     // 任务级兜底：任何未预期异常都不允许冒泡打断调度循环
-    // eslint-disable-next-line no-console
     console.error(`[medmuse-job:${def.name}] 执行异常：`, err);
   }
 }
@@ -278,7 +274,6 @@ export function startMedmuseScheduler(): void {
   if (started) return;
   started = true;
   if (isDemoMode()) {
-    // eslint-disable-next-line no-console
     console.warn('[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动');
     return;
   }

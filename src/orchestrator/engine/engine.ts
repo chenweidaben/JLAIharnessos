@@ -522,7 +522,6 @@ export class WorkflowEngine {
     const nc: NodeExecutorContext = { ...d.ncBase, signal: d.abortController.signal };
 
     let attempt = 0;
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       attempt++;
       d.ctx.markNodeStarted(node.id);

@@ -323,7 +323,6 @@ class Parser {
   private parsePostfix(): AstNode {
     let node = this.parsePrimary();
 
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       const t = this.peek();
       if (t.type === 'dot') {
@@ -415,7 +414,6 @@ class Parser {
     this.expect('lbrace');
     const properties: { key: string; value: AstNode }[] = [];
     if (this.peek().type !== 'rbrace') {
-      // eslint-disable-next-line no-constant-condition
       while (true) {
         const keyToken = this.next();
         if (keyToken.type !== 'ident' && keyToken.type !== 'string') {

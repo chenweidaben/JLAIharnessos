@@ -83,7 +83,6 @@ export class S3WormStore implements AsyncWormStore {
     } catch (err) {
       const code = (err as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
       if (code === 404) return null;
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       throw err;
     }
   }

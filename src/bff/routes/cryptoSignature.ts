@@ -31,7 +31,6 @@ const nodeRequire = createRequire(import.meta.url);
 function buildSm3Provider(): ISmCryptoProvider {
   try {
     // sm-crypto 无官方 d.ts，运行时同步 require；返回 any 后收窄为受控接口
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const mod = nodeRequire('sm-crypto') as { sm3?: (input: string) => string };
     if (typeof mod.sm3 === 'function') {
       const fn = mod.sm3;

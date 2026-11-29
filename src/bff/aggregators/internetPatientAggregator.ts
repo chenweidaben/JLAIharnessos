@@ -33,8 +33,8 @@ import {
   lockPractitioner,
   reviewPractitioner,
   type InternetPractitioner,
+  type PatientProfile,
 } from '../../db/repositories/internetPatientRepo.js';
-import { type PatientProfile } from '../../db/repositories/internetPatientRepo.js';
 import {
   birthDateFromIdCard,
   encryptField,

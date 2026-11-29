@@ -147,7 +147,6 @@ export async function handleAgentStart(
     send('agent:done', { conversationId, messageId });
   } catch (e) {
     // 内部错误详情只落服务端日志，不下发原始 message（防内部实现细节外泄）
-    // eslint-disable-next-line no-console
     console.error('[ws] agent:start 处理失败:', e);
     send('agent:error', {
       conversationId,

@@ -8,7 +8,6 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 import postgres from 'postgres';
 
 /** 宽松的 SQL 执行器类型（兼容 Pool / Transaction / Client） */
@@ -27,7 +26,6 @@ export type DbExecutor = postgres.ISql<any>;
 let _sql: Sql | null = null;
 let _shuttingDown = false;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createClient(): Sql {
   const url = process.env.DATABASE_URL;
   const max = Number(process.env.PG_POOL_MAX ?? 10);

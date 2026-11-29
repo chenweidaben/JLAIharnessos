@@ -95,7 +95,6 @@ export function auditOperation(c: Ctx): void {
   const method = c.req.method.toUpperCase();
   if (!AUDITED_METHODS.has(method)) return;
   recordOperationLog(c).catch((err: unknown) => {
-    // eslint-disable-next-line no-console
     console.warn(`[audit] 操作日志写入失败（已忽略）: ${String(err)}`);
   });
 }

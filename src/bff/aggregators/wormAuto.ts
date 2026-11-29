@@ -18,7 +18,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { AuditEvent } from './auditEventAggregator.js';
+import type { AuditEvent } from './auditEventAggregator.js';
 import { getSegmentEvents, seal, queryAuditEventsCount } from './wormArchiveAggregator.js';
 import { getWormStore, FileWormStore } from './wormStore.js';
 
