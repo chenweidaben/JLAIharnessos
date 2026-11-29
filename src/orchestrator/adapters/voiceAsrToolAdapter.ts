@@ -9,7 +9,7 @@
  */
 
 import type { ToolResult } from '../../medical-tools/types.js';
-import { AsrService } from '../../voice/index.js';
+import type { AsrService } from '../../voice/index.js';
 import type { IToolInvoker, ToolInvokeInput } from '../engine/runtime.js';
 
 /** 编排层内置语音工具名 */

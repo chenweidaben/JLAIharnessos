@@ -21,11 +21,11 @@
 import {
   ConfirmationType,
   DataScope,
-  PermissionAction,
+  type PermissionAction,
   type PermissionCheckResult,
   PermissionDecision,
   PermissionDeniedError,
-  PermissionModule,
+  type PermissionModule,
   RoleCode,
   type RoleDefinition,
   type UserContext,

@@ -18,7 +18,7 @@ import * as crypto from 'node:crypto';
 
 import { desensitizeText } from '../desensitization/index.js';
 import { AuditEventType } from './AuditEvent.js';
-import { AuditLogger, type LogContext } from './AuditLogger.js';
+import type { AuditLogger, LogContext } from './AuditLogger.js';
 
 // ============================================================================
 // 错误码常量

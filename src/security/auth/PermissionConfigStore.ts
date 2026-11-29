@@ -19,7 +19,7 @@
  * @module security/auth/PermissionConfigStore
  */
 
-import { DataScope, PermissionAction, PermissionModule, RoleCode } from '../types';
+import type { DataScope, PermissionAction, PermissionModule, RoleCode } from '../types';
 import {
   PERMISSION_MATRIX,
   type PermissionMatrixEntry,
