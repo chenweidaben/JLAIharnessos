@@ -414,7 +414,7 @@ export async function skipFormItemView(
   if (!input.note?.trim()) throw badRequest('跳过/替代原因不能为空');
   const note = input.note.trim();
 
-  const enrollment = await loadEnrollmentForMutate(enrollmentId);
+  await loadEnrollmentForMutate(enrollmentId);
   const exec = await getExecutionByItem(enrollmentId, input.formItemId);
   if (!exec) throw notFound('该表单项无执行记录');
   if (exec.status !== 'pending') throw conflict(`项目状态为 ${exec.status}，不可重复处理`);

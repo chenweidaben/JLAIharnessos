@@ -2,11 +2,8 @@
  * 健澜科技 jlmedaios - 结算分析 repo（M23-D）
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
-import { getDb } from '../pool.js';
 import type { SummaryRow } from './settlementReportRepo.js';
 import { listSummaries } from './settlementReportRepo.js';
-
-const db = getDb();
 
 export type { SummaryRow };
 

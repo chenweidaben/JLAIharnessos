@@ -519,7 +519,7 @@ export async function runChatTurn(
     }));
 
     // 6.1 assistant 消息（含工具调用块；文本先落，后续补答的最终文本另起一条 assistant 消息）
-    const assistantMsg = await appendMessage(conversationId, {
+    await appendMessage(conversationId, {
       role: 'assistant',
       content: first.text || null,
       toolCalls: storedCalls as unknown as Record<string, unknown>[],

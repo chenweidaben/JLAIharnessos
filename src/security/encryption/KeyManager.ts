@@ -156,7 +156,7 @@ export class LocalFileKeyManager implements IKeyManager {
    * 生成新密钥，旧密钥标记为rotated（仍可用于解密历史数据）
    */
   public async rotateKey(keyId: string): Promise<string> {
-    const oldKey = await this.getDataKey(keyId);
+    await this.getDataKey(keyId);
 
     // 标记旧密钥为rotated
     const metadataPath = this.getMetadataPath(keyId);

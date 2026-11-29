@@ -92,7 +92,7 @@ export async function editAccount(
   id: string,
   input: UpdateUserInput,
 ): Promise<AdminUser> {
-  const target = await getUserDetail(id);
+  await getUserDetail(id);
   // 不允许把自己的状态改成禁用/休假/锁定
   if (id === auth.id && input.status && input.status !== 'active') {
     throw badRequest('不能修改自己的账户状态（避免锁死自身）');

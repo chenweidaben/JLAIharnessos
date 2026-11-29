@@ -173,7 +173,7 @@ export class FileLogStorage implements ILogStorage {
             // 跳过无法解析的行
           }
         }
-      } catch (error) {
+      } catch {
         // 读取失败跳过该文件
       }
     }

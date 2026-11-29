@@ -119,7 +119,7 @@ export const personalAgentAdoptionRoutes: RouteDef[] = [
             windowDays: days,
           }),
         );
-      } catch (err) {
+      } catch {
         // DB 不可用时降级为演示数据，保证页面可用
         const demoRows = buildDemoRows(doctorId);
         const stats = computeAdoptionRate(demoRows, doctorId, {
