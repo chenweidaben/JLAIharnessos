@@ -12,9 +12,6 @@
  */
 
 import type { EmrSeedTemplate } from './types.js';
-export type { EmrSeedTemplate, TemplateField, TemplateScope, TemplateStatus, TemplateFieldType } from './types.js';
-export { national } from './types.js';
-
 import { ADMISSION_TEMPLATES } from './admission.js';
 import { ANESTHESIA_TEMPLATES } from './anesthesia.js';
 import { CONSENT_TEMPLATES } from './consent.js';
@@ -25,6 +22,8 @@ import { ORDER_NURSING_TEMPLATES } from './orderNursing.js';
 import { OUTPATIENT_TEMPLATES } from './outpatient.js';
 import { PROGRESS_TEMPLATES } from './progress.js';
 import { SURGERY_TEMPLATES } from './surgery.js';
+export type { EmrSeedTemplate, TemplateField, TemplateScope, TemplateStatus, TemplateFieldType } from './types.js';
+export { national } from './types.js';
 
 /** 全部 L0 国标种子模板（按类别聚合） */
 export const NATIONAL_TEMPLATES: EmrSeedTemplate[] = [

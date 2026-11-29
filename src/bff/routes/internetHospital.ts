@@ -16,9 +16,6 @@ import {
   type RouteDef,
 } from '../types';
 import { requirePermissionCode, requireRole } from '../middleware/auth';
-
-/** 健澜科技：DEMO_MODE 下不连 PostgreSQL，GET 返回内存兜底（不伪造业务数字）。 */
-const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 import {
   InternetPatientError,
   loginWithWechat,
@@ -49,6 +46,9 @@ import {
   type WaitingPatient,
 } from '../aggregators/internetHospitalAggregator';
 import { rootLogger } from '../../core/logging/Logger.js';
+
+/** 健澜科技：DEMO_MODE 下不连 PostgreSQL，GET 返回内存兜底（不伪造业务数字）。 */
+const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
 /** M163-D：纯函数抛出的业务错误 → 结构化错误信封 */
 function mapFlowError(err: unknown, c: Ctx): Response {

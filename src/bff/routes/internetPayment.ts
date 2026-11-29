@@ -17,9 +17,6 @@ import {
   type RouteDef,
 } from '../types';
 import { requirePermissionCode, requireRole } from '../middleware/auth';
-
-/** 健澜科技：DEMO_MODE 下不连 PostgreSQL，GET 返回内存兜底（不伪造业务数字）。 */
-const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 import { getUserById, getUserRoleLinks } from '../../db/repositories/userRepo';
 import { buildAuthView, type AuthView } from '../view/userView';
 import {
@@ -35,6 +32,9 @@ import {
 } from '../aggregators/internetPaymentAggregator';
 import { listMyPrescriptions } from '../aggregators/internetPrescriptionAggregator';
 import { rootLogger } from '../../core/logging/Logger.js';
+
+/** 健澜科技：DEMO_MODE 下不连 PostgreSQL，GET 返回内存兜底（不伪造业务数字）。 */
+const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
 function mapError(err: unknown, c: Ctx): Response {
   if (err instanceof InternetPaymentError) {

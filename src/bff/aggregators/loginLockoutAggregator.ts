@@ -9,6 +9,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import type { RateLimiter } from '../../cache/RateLimiter.js';
+
 export const ACCOUNT_FAIL_THRESHOLD = 5;
 export const ACCOUNT_LOCK_MS = 15 * 60 * 1000; // 15min
 export const IP_LOGIN_THRESHOLD = 20;
@@ -214,8 +216,6 @@ export function __resetStore(): void {
  *  - REDIS_URL 可用 → 走 Redis 固定窗口（incrAndExpire 原子），跨副本一致；
  *  - 未配置/连接失败/运行时故障 → 自动回落进程内实现（限流不中断，降级为单机语义）。
  * ==========================================================================*/
-
-import type { RateLimiter } from '../../cache/RateLimiter.js';
 
 let distributed: RateLimiter | null = null;
 
