@@ -94,8 +94,8 @@
 
 ### 6.3 Java 微服务（services-java）审核结果
 
-- **Gateway `AuthFilter` 为占位实现**（P1，待排期）：只检查 `X-Auth-Token` 头**存在与否**，不做任何签名校验——任意非空值即放行。当前实际鉴权依赖 BFF 层（已 fail-closed），但若绕过 BFF 直连 Gateway 则全线失守。建议 Gateway 复用 `JLMEDAIOS_SECURITY_JWT_SECRET` 做 JWT 验签，或在网络层禁止外部直连 Gateway 后端路由。
-- 12 个业务微服务 `application.yml` 为开发骨架：H2 内存库 + `h2.console.enabled: true` + `show-sql: true` + `ddl-auto: update`。生产化需整体切换 PG 配置并关闭 console/show-sql（记入 TODO 台账，属配置基线而非代码缺陷）。
+- **Gateway `AuthFilter` 占位实现**（P1）：只检查 `X-Auth-Token` 头**存在与否**，不做任何签名校验——任意非空值即放行。**已修复（第四轮）**：重写为 HS256 JWT 验签（Nimbus JOSE JWT），校验签名/exp/nbf/iss（`jianlan-bff`），密钥经 `JLMEDAIOS_GATEWAY_JWT_SECRET`→`JWT_SECRET` 注入，prod profile 未配置密钥即拒绝启动，验签通过后向下游下发 `X-User-Id`/`X-User-Roles`。已用本机 JDK 17 + Maven 3.9.9 编译验证通过（期间修正 pom：Spring Boot BOM 未托管 `nimbus-jose-jwt`，显式锁版本 9.37.3）。
+- 12 个业务微服务 `application.yml` 现状已是 **PostgreSQL 16 环境变量化基线**（`SPRING_DATASOURCE_URL/USERNAME/PASSWORD` 占位、Hikari 池、H2 Console 默认关闭、`show-sql: false`、`open-in-view: false`）；第四轮补充 `ddl-auto: ${JPA_DDL_AUTO:update}` 使生产可显式降为 `validate`（11 个模块；his-report 无数据源不涉及）。
 - 危险模式扫描：无 `createStatement` 拼接、无 `Runtime.exec`、无硬编码口令（monolith 走 `${ENV:}` 注入，规范）。
 
 ### 6.4 SQL 迁移器加固（src/db/migrate.ts）
@@ -130,15 +130,26 @@
 
 - `tsc --noEmit`（TS 6.0.2，全仓）：**0 错误**（所有 codemod 与手工修复后复验通过）
 - 后端单元测试分桶复跑：bff 353 / orchestrator 144 / medical-tools 107 / knowledge+knowledge-platform 324 / db（含新增 rowText 7）——**全部 0 失败**
-- ESLint 全仓最终存量：**4 447 → 1 426**（--fix 1 522 处 + codemod 1 484 处 + 手工修复若干），`no-base-to-string` 规则清零；剩余项以 `any` 上下文的类型安全风格项（unsafe-argument/unsafe-assignment/prefer-nullish-coalescing 等）为主，非运行时缺陷，已列入第七节 R-3 定额消减建议
+- ESLint 全仓最终存量：**4 447 → 1 291**（--fix 1 522 处 + codemod 1 484 处 + 手工修复若干），`no-base-to-string` 规则清零；剩余项构成：`no-unsafe-member-access` 373 / `no-unsafe-assignment` 354 / `no-unnecessary-type-assertion` 166 / `prefer-nullish-coalescing` 158 / 其它 240——以 `any` 上下文的类型安全风格项为主，非运行时缺陷，已列入第七节 R-3 定额消减建议，CI 门禁锁定基线只降不升
 
 ## 七、剩余风险与后续建议（不阻塞上线，建议排期）
 
 | # | 级别 | 事项 |
 |---|------|------|
-| R-1 | P1 | **Java Gateway `AuthFilter` 占位实现**：只查 `X-Auth-Token` 存在性。上线前必须做 JWT 验签或在网络层封禁外部直连 Gateway |
-| R-2 | P2 | 12 个 Java 业务微服务为 H2 内存库开发骨架（console 开启、show-sql、ddl-auto: update），生产化需整体切换 PG 配置基线 |
-| R-3 | P2 | 全仓剩余 lint error（unsafe-argument/unsafe-assignment 等 `any` 流）需按域逐步类型化，建议纳入每迭代定额消减 |
+| R-1 | ~~P1~~ | **已解决（第四轮）**：Gateway `AuthFilter` 重写为 JWT 验签（见 6.3），**已用本机 JDK 17 + Maven 3.9.9 编译验证通过**（`mvn -pl jlmedaios-gateway -am compile`，exit 0） |
+| R-2 | ~~P2~~ | **已解决（第四轮复核）**：12 个微服务已是 PG 环境变量化配置基线，并补齐 `JPA_DDL_AUTO` 控制位 |
+| R-3 | P2 | 全仓剩余 lint error 1 291 处（`any` 流类型安全风格项为主）需按域逐步类型化；CI 门禁已锁定基线（退出码 + 计数双判定，只降不升） |
 | R-4 | P2 | 前端测试套件单用例 10–90 s，全量 ~16 分钟，建议排查重渲染开销或分片并行 |
-| R-5 | P3 | `tests/integration` 需要 CI 提供 PG+Redis 服务容器才能纳入门禁 |
-| R-6 | P3 | `bun test <dir>` 子串匹配陷阱：CI 脚本应使用精确路径或分桶执行 |
+| R-5 | P3 | `tests/integration` 需要 CI 提供 PG+Redis 服务容器才能纳入门禁（`CI_WITH_DOCKER=1` 已预留） |
+| R-6 | P3 | `bun test <dir>` 子串匹配陷阱：CI 门禁脚本已按分桶执行规避 |
+| R-7 | ~~P3~~ | **已解决（第四轮）**：本机已定位 JDK 17（`C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`）与 Maven 3.9.9（`~/Tools/apache-maven-3.9.9`），网关模块编译通过 |
+| R-8 | P2 | **仓库混入 967MB 本地 PostgreSQL/pgAdmin 二进制发行版**（`pgsql/`，17 493 个文件已进入 git 索引；当前提交包 22.5MB 说明尚未进入历史，撤出成本低）：已加入 `.gitignore`；需执行 `git rm -r --cached pgsql` 撤出索引（索引变更属 VCS 操作，留给负责人确认执行） |
+| R-9 | P2 | **Prettier 格式债**：4 186 个文件未按 prettier 格式化（历史从未执行过）。建议择机做一次性 `prettier --write` 专项提交（避开在途分支窗口期），随后把 `ci.sh` 第 3 步从建议项改为硬门禁 |
+
+## 八、第四轮新增交付物
+
+- `scripts/ci.sh` — **就地修复并升格既有 CI 脚本为质量门禁**（原脚本 `lint:ci` 因基线必然失败、`test:unit` 踩 bun 子串匹配陷阱，实际从未跑通）：tsc → eslint（退出码判定 + 基线 1291 计数双保险，只降不升）→ prettier → bun 分桶单测 → pytest → vitest（`--fast` 可跳过前端）→ 生产构建；`CI_WITH_DOCKER=1` 自动拉起 PG/Redis 跑集成测试。试跑中曾捕获脚本自身的「tail 空行误判 0 错误」假阳性 bug，已改为以退出码为准、文本计数仅作基线回归判断（这正是门禁脚本必须先自验的典型教训）。
+- `services-java/jlmedaios-gateway/.../AuthFilter.java` — 网关 JWT 验签正式实现（Nimbus HS256，fail-closed 密钥策略，身份头部下发），`mvn compile` 验证通过。
+- `services-java/jlmedaios-gateway/pom.xml` — 新增 `nimbus-jose-jwt:9.37.3` 依赖（Spring Boot BOM 未托管该构件，显式锁版本保证可复现构建）。
+- `services-python/app/core/rate_limit_store.py` — 增强：`RedisRateLimitStore` 增加**运行时降级**（Redis 中途断连自动回落内存计数，不阻断业务）。
+- `services-python/tests/test_rate_limit_store.py` — 限流存储 9 条契约测试（窗口语义、作用域隔离、桶护栏、运行时降级、工厂降级），pytest 全量 **28 passed**。

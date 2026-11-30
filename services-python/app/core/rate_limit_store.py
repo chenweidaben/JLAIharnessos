@@ -106,19 +106,32 @@ class RedisRateLimitStore:
     对齐 BFF ``incrAndExpire`` 原语：Lua 脚本内 ``exists`` 判断，仅在键首次
     创建时 ``PEXPIRE`` 设窗口 TTL；后续访问不续期，键在窗口结束后由 Redis 自动
     回收，固定窗口边界原子、活跃键不会被无限顺延。跨实例配额共享，重启不丢计数。
+
+    运行时容错：Redis 连接中断（非首次装配失败，而是服务运行中途断连）时，
+    自动降级到进程内内存实现并持续尝试恢复——限流语义退化为单机，
+    但业务请求不被基础设施故障阻断（与 BFF ``RateLimiter`` 降级口径一致）。
     """
 
     driver = "redis"
 
     def __init__(self, client: "RedisClientLike") -> None:
         self._client = client
+        self._fallback: Optional[MemoryRateLimitStore] = None
 
     def consume(self, scope: str, identity: str, limit: int, window_sec: int) -> bool:
         key = _cache_key(scope, identity)
-        count = int(
-            self._client.eval(_INCR_EXPIRE_SCRIPT, 1, key, window_sec * 1000, 1)
-        )
-        return count <= limit
+        try:
+            count = int(
+                self._client.eval(_INCR_EXPIRE_SCRIPT, 1, key, window_sec * 1000, 1)
+            )
+            return count <= limit
+        except Exception as exc:  # noqa: BLE001 - 基础设施异常需兜住
+            if self._fallback is None:
+                logger.warning(
+                    "[rate-limit] Redis 运行时故障，降级为内存限流（单机口径）：%s", exc
+                )
+                self._fallback = MemoryRateLimitStore()
+            return self._fallback.consume(scope, identity, limit, window_sec)
 
     def close(self) -> None:
         self._client.close()

@@ -151,3 +151,5 @@ reports/consult-rebuild/
 reports/patrol/patrol-????????-????.md
 !reports/patrol/patrol-*-mainline.md
 !reports/patrol/patrol-*-p5-*.md
+# 本地 PostgreSQL/pgAdmin 安装目录（967MB 二进制发行版，严禁入库；已跟踪文件需 git rm -r --cached pgsql 撤出索引）
+pgsql/
