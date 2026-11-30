@@ -89,8 +89,11 @@ it('tool 节点：切换三个开关', () => {
   const id = setupNode('tool');
   render(<PropertyPanel />);
 
-  const labels = ['只读（可安全并发/重试）', '执行前人工确认', '双人复核（高风险）'];
-  for (const l of labels) fireEvent.click(screen.getByText(l));
+  // 三个开关依次为只读 / 执行前人工确认 / 双人复核；直接操作 Switch 控件，
+  // 不依赖外层标签文字的隐式点击联动。
+  const toolSwitches = switches();
+  expect(toolSwitches).toHaveLength(3);
+  for (const sw of toolSwitches) fireEvent.click(sw);
 
   const cfg = currentCfg(id);
   expect(cfg?.readOnly).toBe(true);
