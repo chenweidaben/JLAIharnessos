@@ -14,6 +14,9 @@ export const jlTheme: ThemeConfig = {
     colorWarning: '#FAAD14',
     colorError: '#F5222D',
     colorLink: '#1890FF',
+    colorTextSecondary: '#8C8C8C',
+    colorBorder: '#E8ECF1',
+    colorBorderSecondary: '#E8ECF1',
     borderRadius: 8,
     colorBgLayout: '#F5F7FA',
     fontFamily:
@@ -32,6 +35,13 @@ export const jlTheme: ThemeConfig = {
     },
     Card: {
       borderRadiusLG: 8,
+      colorBorderSecondary: '#E8ECF1',
+    },
+    Table: {
+      headerBg: '#F0F4F8',
+      headerColor: '#262626',
+      rowHoverBg: 'rgba(30, 95, 140, 0.08)',
+      colorBorderSecondary: '#E8ECF1',
     },
   },
 };

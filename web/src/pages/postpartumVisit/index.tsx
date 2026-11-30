@@ -1,12 +1,14 @@
 import { useState } from 'react';
 
+interface PostpartumRow { id: string; postpartumDay: number; breastfeedingScore: number; jaundiceTcb?: number; jaundiceVisual: string }
+
 export default function PostpartumVisitPage() {
   const [motherVisitId, setMotherVisitId] = useState('');
   const [day, setDay] = useState(1);
   const [bf, setBf] = useState(2);
   const [tcb, setTcb] = useState<number | undefined>(undefined);
   const [visual, setVisual] = useState('none');
-  const [list, setList] = useState<any[]>([]);
+  const [list, setList] = useState<PostpartumRow[]>([]);
 
   async function record() {
     await fetch('/api/v1/postpartum-visits', {
@@ -45,7 +47,7 @@ export default function PostpartumVisitPage() {
       <table border={1} cellPadding={6}>
         <thead><tr><th>日</th><th>喂养</th><th>TcB</th><th>可视</th></tr></thead>
         <tbody>
-          {list.map((r: any) => (
+          {list.map((r: PostpartumRow) => (
             <tr key={r.id}>
               <td>{r.postpartumDay}</td>
               <td>{r.breastfeedingScore}</td>

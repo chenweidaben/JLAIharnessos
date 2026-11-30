@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+interface PacuRow { id: string; createdAt: string; aldrete?: number }
+
 export default function PacuRecordPage() {
   const [visitId, setVisitId] = useState('');
   const [activity, setActivity] = useState(2);
@@ -7,7 +9,7 @@ export default function PacuRecordPage() {
   const [circulation, setCirculation] = useState(2);
   const [consciousness, setConsciousness] = useState(2);
   const [spo2, setSpo2] = useState(2);
-  const [list, setList] = useState<any[]>([]);
+  const [list, setList] = useState<PacuRow[]>([]);
 
   const total = activity + respiration + circulation + consciousness + spo2;
   const ready = total >= 9;
@@ -48,7 +50,7 @@ export default function PacuRecordPage() {
         Aldrete 总分 {total} / 10 — {ready ? '可出 PACU' : '继续观察'}
       </div>
       <button onClick={submit}>记录</button>
-      <ul>{list.map((s: any) => <li key={s.id}>{s.createdAt} aldrete={s.aldrete ?? '?'}</li>)}</ul>
+      <ul>{list.map((s: PacuRow) => <li key={s.id}>{s.createdAt} aldrete={s.aldrete ?? '?'}</li>)}</ul>
     </div>
   );
 }

@@ -10,7 +10,7 @@ export default function TenantsQuotaPage() {
   const [list, setList] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { let alive = true; setLoading(true); fetch('/api/v1/tenants/quota').then((r) => r.json()).then((j) => { if (alive) setList((j.data?.quotas ?? []).map((q: any, i: number) => ({ ...q, id: q.tenantId ?? `Q-${i}` })) as Row[]); }).catch((e: Error) => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); }); return () => { alive = false; }; }, []);
+  useEffect(() => { let alive = true; setLoading(true); fetch('/api/v1/tenants/quota').then((r) => r.json()).then((j) => { if (alive) setList((j.data?.quotas ?? []).map((q: Omit<Row, 'id'>, i: number) => ({ ...q, id: q.tenantId ?? `Q-${i}` })) as Row[]); }).catch((e: Error) => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); }); return () => { alive = false; }; }, []);
   const columns: ColumnsType<Row> = [
     { title: '租户ID', dataIndex: 'tenantId', render: (v: string) => <Tag color="purple">{v}</Tag> },
     { title: 'API/日', dataIndex: 'apiPerDay', render: (v: string) => <Tag color="blue">{v}</Tag> },

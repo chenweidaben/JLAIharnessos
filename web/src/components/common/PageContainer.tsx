@@ -16,12 +16,19 @@ interface PageContainerProps {
 export default function PageContainer({ title, description, extra, children }: PageContainerProps) {
   return (
     <div className="animate-fade-in">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <h2 className="m-0 text-lg font-semibold" style={{ color: '#0A2540' }}>{title}</h2>
-          {description && <p className="mt-1 mb-0 text-sm text-ink-secondary">{description}</p>}
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h2
+            className="m-0 text-lg font-semibold leading-7"
+            style={{ color: 'var(--jl-primary-dark)' }}
+          >
+            {title}
+          </h2>
+          {description && (
+            <p className="mt-1 mb-0 text-sm leading-6 text-ink-secondary">{description}</p>
+          )}
         </div>
-        {extra && <div className="flex items-center gap-2">{extra}</div>}
+        {extra && <div className="flex shrink-0 items-center gap-2">{extra}</div>}
       </div>
       {children}
     </div>

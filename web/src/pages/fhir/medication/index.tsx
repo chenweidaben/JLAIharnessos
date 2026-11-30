@@ -10,7 +10,7 @@ export default function FhirMedicationPage() {
   const [list, setList] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { let alive = true; setLoading(true); fetch('/api/v1/fhir/medication').then((r) => r.json()).then((j) => { if (alive) setList((j.data?.entry ?? []).map((e: any) => e.resource ?? e) as Row[]); }).catch((e: Error) => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); }); return () => { alive = false; }; }, []);
+  useEffect(() => { let alive = true; setLoading(true); fetch('/api/v1/fhir/medication').then((r) => r.json()).then((j) => { if (alive) setList(((j.data?.entry ?? []) as { resource?: Row }[]).map((e) => e.resource ?? (e as unknown as Row)) as Row[]); }).catch((e: Error) => { if (alive) setError(e.message); }).finally(() => { if (alive) setLoading(false); }); return () => { alive = false; }; }, []);
   const columns: ColumnsType<Row> = [
     { title: 'ID', dataIndex: 'id', render: (v: string) => <Tag color="purple">{v}</Tag> },
     { title: '药品名', dataIndex: ['code', 'text'], render: (v: string) => v || '-' },

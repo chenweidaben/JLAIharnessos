@@ -149,7 +149,6 @@ export default function InteropFiveBPage() {
       if (json?.code === 0) {
         const data = json.data as { demo: boolean; reportId: string; sections: { title: string; bullets: string[] }[] };
         message.success(`自评报告已生成（${data.reportId}，DEMO 离线骨架）`);
-        console.log('[interop-five-b] report:', data);
       } else {
         message.error(json?.message ?? '导出失败');
       }

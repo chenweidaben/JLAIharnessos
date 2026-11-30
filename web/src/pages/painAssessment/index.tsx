@@ -1,10 +1,12 @@
 import { useState } from 'react';
 
+interface PainRow { id: string; createdAt: string; score: number; assessType: string }
+
 export default function PainAssessmentPage() {
   const [visitId, setVisitId] = useState('');
   const [score, setScore] = useState(3);
   const [assessType, setAssessType] = useState('admission');
-  const [list, setList] = useState<any[]>([]);
+  const [list, setList] = useState<PainRow[]>([]);
 
   const level = score <= 3 ? 'mild' : score <= 6 ? 'moderate' : 'severe';
   const need = score >= 4;
@@ -40,7 +42,7 @@ export default function PainAssessmentPage() {
       {need && <div style={{ color: 'red', margin: 8 }}>建议通知医师评估镇痛方案</div>}
       <button onClick={submit}>提交评估</button>
       <h3>历史</h3>
-      <ul>{list.map((s: any) => <li key={s.id}>{s.createdAt} NRS={s.score} {s.assessType}</li>)}</ul>
+      <ul>{list.map((s: PainRow) => <li key={s.id}>{s.createdAt} NRS={s.score} {s.assessType}</li>)}</ul>
     </div>
   );
 }

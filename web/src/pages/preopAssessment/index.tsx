@@ -1,12 +1,14 @@
 import { useState } from 'react';
 
+interface PreopRow { id: string; createdAt: string; asaGrade: string }
+
 export default function PreopAssessmentPage() {
   const [visitId, setVisitId] = useState('');
   const [asa, setAsa] = useState('II');
   const [npo, setNpo] = useState(false);
   const [allergy, setAllergy] = useState(false);
   const [consent, setConsent] = useState(false);
-  const [list, setList] = useState<any[]>([]);
+  const [list, setList] = useState<PreopRow[]>([]);
 
   async function submit() {
     await fetch('/api/v1/preop-assessments', {
@@ -40,7 +42,7 @@ export default function PreopAssessmentPage() {
         {complete ? '三项齐全，术前评估完整' : '待补：' + [!npo && '禁食水', !allergy && '过敏史', !consent && '知情同意'].filter(Boolean).join('、')}
       </div>
       <button onClick={submit}>提交访视</button>
-      <ul>{list.map((s: any) => <li key={s.id}>{s.createdAt} ASA={s.asaGrade}</li>)}</ul>
+      <ul>{list.map((s: PreopRow) => <li key={s.id}>{s.createdAt} ASA={s.asaGrade}</li>)}</ul>
     </div>
   );
 }

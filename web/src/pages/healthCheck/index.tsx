@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 
+interface PkgRow { id: string; name: string; items: string[]; priceCents: number }
+interface OrderItemRow { id: string; itemName: string; completed: boolean }
+interface OrderRow { progress: number; items: OrderItemRow[]; reportPushed: boolean; order: { id: string } }
+
 export default function HealthCheckPage() {
-  const [packages, setPackages] = useState<any[]>([]);
-  const [order, setOrder] = useState<any>(null);
+  const [packages, setPackages] = useState<PkgRow[]>([]);
+  const [order, setOrder] = useState<OrderRow | null>(null);
 
   async function loadPkgs() {
     const r = await fetch('/api/v1/healthcheck/packages');
@@ -32,14 +36,14 @@ export default function HealthCheckPage() {
       <h2>体检中心</h2>
       <h3>套餐</h3>
       <ul>
-        {packages.map(p => (
+        {packages.map((p: PkgRow) => (
           <li key={p.id}>{p.name} ({p.items.join(', ')}) - ¥{(p.priceCents / 100).toFixed(0)}</li>
         ))}
       </ul>
       {order && (
         <div>
           <h3>体检单进度：{order.progress}%</h3>
-          {order.items.map((it: any) => (
+          {order.items.map((it: OrderItemRow) => (
             <div key={it.id}>
               <span style={{ color: it.completed ? 'green' : 'black' }}>{it.itemName}</span>
               {!it.completed && <button onClick={() => complete(order.order.id, it.itemName)}>完成</button>}

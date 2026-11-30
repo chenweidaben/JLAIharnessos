@@ -1,11 +1,13 @@
 import { useState } from 'react';
 
+interface SedationRow { id: string; createdAt: string; rassScore: number; targetRass: number; onVentilator: boolean }
+
 export default function IcuSedationPage() {
   const [visitId, setVisitId] = useState('');
   const [rass, setRass] = useState(-1);
   const [target, setTarget] = useState(-1);
   const [vent, setVent] = useState(true);
-  const [list, setList] = useState<any[]>([]);
+  const [list, setList] = useState<SedationRow[]>([]);
 
   async function record() {
     await fetch('/api/v1/icu-sedation', {
@@ -40,7 +42,7 @@ export default function IcuSedationPage() {
       <table border={1} cellPadding={6}>
         <thead><tr><th>时间</th><th>RASS</th><th>目标</th><th>通气</th></tr></thead>
         <tbody>
-          {list.map((r: any) => (
+          {list.map((r: SedationRow) => (
             <tr key={r.id}>
               <td>{r.createdAt}</td>
               <td style={{ color: r.rassScore <= -3 ? 'red' : 'black' }}>{r.rassScore}</td>
