@@ -234,11 +234,11 @@ export default function DiseaseExpandPage() {
             <>
               <div style={{ fontSize: 14, fontWeight: 600, color: C.primary, marginBottom: 12 }}>诊断与患者特征</div>
               <div style={{ marginBottom: 10 }}>
-                <label style={labelStyle}>病种（脑卒中/癫痫/贫血/类风湿关节炎…）</label>
+                <span style={labelStyle}>病种（脑卒中/癫痫/贫血/类风湿关节炎…）</span>
                 <input style={inputStyle} value={dx} onChange={(e) => setDx(e.target.value)} />
               </div>
               <div style={{ marginBottom: 10 }}>
-                <label style={labelStyle}>年龄</label>
+                <span style={labelStyle}>年龄</span>
                 <input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} />
               </div>
               <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -246,7 +246,7 @@ export default function DiseaseExpandPage() {
                 <span style={{ fontSize: 13 }}>存在红旗症状（自动提升检查紧急度）</span>
               </div>
               <div style={{ marginBottom: 12 }}>
-                <label style={labelStyle}>已完成检查（逗号分隔，自动剔除不重复开单）</label>
+                <span style={labelStyle}>已完成检查（逗号分隔，自动剔除不重复开单）</span>
                 <input style={inputStyle} value={completed} onChange={(e) => setCompleted(e.target.value)} />
               </div>
             </>
@@ -256,15 +256,15 @@ export default function DiseaseExpandPage() {
             <>
               <div style={{ fontSize: 14, fontWeight: 600, color: C.primary, marginBottom: 12 }}>新增病种提交</div>
               <div style={{ marginBottom: 10 }}>
-                <label style={labelStyle}>病名</label>
+                <span style={labelStyle}>病名</span>
                 <input style={inputStyle} value={newName} onChange={(e) => setNewName(e.target.value)} />
               </div>
               <div style={{ marginBottom: 10 }}>
-                <label style={labelStyle}>ICD-10 编码</label>
+                <span style={labelStyle}>ICD-10 编码</span>
                 <input style={inputStyle} value={newIcd} onChange={(e) => setNewIcd(e.target.value)} />
               </div>
               <div style={{ marginBottom: 10 }}>
-                <label style={labelStyle}>所属专科</label>
+                <span style={labelStyle}>所属专科</span>
                 <select style={inputStyle} value={newSpecialty} onChange={(e) => setNewSpecialty(e.target.value as typeof newSpecialty)}>
                   <option value="神经">神经</option>
                   <option value="泌尿">泌尿</option>
@@ -273,7 +273,7 @@ export default function DiseaseExpandPage() {
                 </select>
               </div>
               <div style={{ marginBottom: 12 }}>
-                <label style={labelStyle}>典型症状（逗号分隔，至少 1 条）</label>
+                <span style={labelStyle}>典型症状（逗号分隔，至少 1 条）</span>
                 <textarea style={{ ...inputStyle, minHeight: 60 }} value={newSymptoms} onChange={(e) => setNewSymptoms(e.target.value)} />
               </div>
               <div style={{ fontSize: 11, color: C.muted, marginBottom: 8 }}>
@@ -296,7 +296,7 @@ export default function DiseaseExpandPage() {
             <>
               <div style={{ fontSize: 14, fontWeight: 600, color: C.primary, marginBottom: 12 }}>增补鉴别诊断</div>
               <div style={{ marginBottom: 10 }}>
-                <label style={labelStyle}>主诊断病种</label>
+                <span style={labelStyle}>主诊断病种</span>
                 <input style={inputStyle} value={diffDx} onChange={(e) => setDiffDx(e.target.value)} />
               </div>
               <div style={{ marginBottom: 8, fontSize: 12, color: C.muted }}>

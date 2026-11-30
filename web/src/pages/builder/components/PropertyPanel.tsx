@@ -96,15 +96,15 @@ export default function PropertyPanel() {
 
       {node.data.nodeType === 'llm' && (
         <>
-          <label style={labelStyle}>模型</label>
+          <span style={labelStyle}>模型</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.model} options={MODEL_OPTIONS} onChange={(v) => set({ model: v })} />
-          <label style={labelStyle}>温度 {cfg.temperature ?? 0.2}</label>
+          <span style={labelStyle}>温度 {cfg.temperature ?? 0.2}</span>
           <input type="range" min={0} max={1} step={0.05} value={cfg.temperature ?? 0.2} onChange={(e) => set({ temperature: Number(e.target.value) })} style={{ width: '100%', marginBottom: 10 }} />
-          <label style={labelStyle}>最大 Token</label>
+          <span style={labelStyle}>最大 Token</span>
           <InputNumber style={{ width: '100%', marginBottom: 10 }} value={cfg.maxTokens} onChange={(v) => set({ maxTokens: v ?? undefined })} />
-          <label style={labelStyle}>系统提示词</label>
+          <span style={labelStyle}>系统提示词</span>
           <TextArea rows={3} style={{ marginBottom: 10 }} value={cfg.systemPrompt} onChange={(e) => set({ systemPrompt: e.target.value })} placeholder="角色与规则" />
-          <label style={labelStyle}>用户消息模板（支持 ${'{...}'}）</label>
+          <span style={labelStyle}>用户消息模板（支持 ${'{...}'}）</span>
           <TextArea rows={3} style={{ marginBottom: 10 }} value={cfg.userTemplate} onChange={(e) => set({ userTemplate: e.target.value })} placeholder="如：为 ${'{input.chiefComplaint}'} 生成病历" />
           <Switch checked={!!cfg.jsonMode} onChange={(v) => set({ jsonMode: v })} /> <span>结构化 JSON 输出</span>
         </>
@@ -112,7 +112,7 @@ export default function PropertyPanel() {
 
       {node.data.nodeType === 'tool' && (
         <>
-          <label style={labelStyle}>医疗工具</label>
+          <span style={labelStyle}>医疗工具</span>
           <Select
             showSearch
             style={{ width: '100%', marginBottom: 10 }}
@@ -125,45 +125,45 @@ export default function PropertyPanel() {
             }))}
             onChange={(v) => set({ toolName: v })}
           />
-          <label style={labelStyle}>入参映射</label>
+          <span style={labelStyle}>入参映射</span>
           <KeyValueEditor value={cfg.inputMapping ?? {}} onChange={(v) => set({ inputMapping: v })} />
           <Divider style={{ margin: '10px 0' }} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <label><Switch size="small" checked={!!cfg.readOnly} onChange={(v) => set({ readOnly: v })} /> 只读（可安全并发/重试）</label>
-            <label><Switch size="small" checked={!!cfg.requireConfirmation} onChange={(v) => set({ requireConfirmation: v })} /> 执行前人工确认</label>
-            <label><Switch size="small" checked={!!cfg.requireDoubleConfirm} onChange={(v) => set({ requireDoubleConfirm: v })} /> 双人复核（高风险）</label>
+            <span><Switch size="small" checked={!!cfg.readOnly} onChange={(v) => set({ readOnly: v })} /> 只读（可安全并发/重试）</span>
+            <span><Switch size="small" checked={!!cfg.requireConfirmation} onChange={(v) => set({ requireConfirmation: v })} /> 执行前人工确认</span>
+            <span><Switch size="small" checked={!!cfg.requireDoubleConfirm} onChange={(v) => set({ requireDoubleConfirm: v })} /> 双人复核（高风险）</span>
           </div>
         </>
       )}
 
       {node.data.nodeType === 'rag' && (
         <>
-          <label style={labelStyle}>知识库（多选）</label>
+          <span style={labelStyle}>知识库（多选）</span>
           <Select mode="multiple" style={{ width: '100%', marginBottom: 10 }} value={cfg.knowledgeBases} options={KNOWLEDGE_BASES.map((k) => ({ value: k.name, label: k.label }))} onChange={(v) => set({ knowledgeBases: v })} />
-          <label style={labelStyle}>查询表达式</label>
+          <span style={labelStyle}>查询表达式</span>
           <Input style={{ marginBottom: 10 }} value={cfg.query} onChange={(e) => set({ query: e.target.value })} placeholder="如 input.chiefComplaint" />
-          <label style={labelStyle}>召回条数 topK</label>
+          <span style={labelStyle}>召回条数 topK</span>
           <InputNumber min={1} max={50} style={{ width: '100%', marginBottom: 10 }} value={cfg.topK} onChange={(v) => set({ topK: v ?? 5 })} />
-          <label style={labelStyle}>相似度阈值 {cfg.scoreThreshold ?? 0.35}</label>
+          <span style={labelStyle}>相似度阈值 {cfg.scoreThreshold ?? 0.35}</span>
           <input type="range" min={0} max={0.9} step={0.05} value={cfg.scoreThreshold ?? 0.35} onChange={(e) => set({ scoreThreshold: Number(e.target.value) })} style={{ width: '100%', marginBottom: 10 }} />
-          <label style={labelStyle}>检索策略</label>
+          <span style={labelStyle}>检索策略</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.strategy} onChange={(v) => set({ strategy: v })} options={[{ value: 'hybrid', label: '混合（推荐）' }, { value: 'vector', label: '向量' }, { value: 'keyword', label: '关键词' }]} />
-          <label style={labelStyle}>结果变量名</label>
+          <span style={labelStyle}>结果变量名</span>
           <Input value={cfg.outputVariable} onChange={(e) => set({ outputVariable: e.target.value })} />
         </>
       )}
 
       {node.data.nodeType === 'condition' && (
         <>
-          <label style={labelStyle}>模式</label>
+          <span style={labelStyle}>模式</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.mode} onChange={(v) => set({ mode: v })} options={[{ value: 'if-else', label: 'if-else' }, { value: 'switch', label: 'switch' }]} />
           {cfg.mode === 'switch' && (
             <>
-              <label style={labelStyle}>switch 求值表达式</label>
+              <span style={labelStyle}>switch 求值表达式</span>
               <Input style={{ marginBottom: 10 }} value={cfg.switchOn} onChange={(e) => set({ switchOn: e.target.value })} />
             </>
           )}
-          <label style={labelStyle}>分支（右侧端口名）</label>
+          <span style={labelStyle}>分支（右侧端口名）</span>
           {(cfg.branches ?? []).map((b, i) => (
             <div key={i} style={{ marginBottom: 6 }}>
               <Input size="small" style={{ marginBottom: 4 }} addonBefore="端口" value={b.name} onChange={(e) => { const arr = [...(cfg.branches ?? [])]; arr[i] = { ...b, name: e.target.value }; set({ branches: arr }); }} />
@@ -173,44 +173,44 @@ export default function PropertyPanel() {
             </div>
           ))}
           <Button size="small" type="dashed" block style={{ marginBottom: 10 }} onClick={() => set({ branches: [...(cfg.branches ?? []), { name: `branch_${(cfg.branches?.length ?? 0) + 1}`, when: '' }] })}>+ 分支</Button>
-          <label style={labelStyle}>默认出口端口（else/default）</label>
+          <span style={labelStyle}>默认出口端口（else/default）</span>
           <Input value={cfg.defaultPort} onChange={(e) => set({ defaultPort: e.target.value })} />
         </>
       )}
 
       {node.data.nodeType === 'loop' && (
         <>
-          <label style={labelStyle}>循环模式</label>
+          <span style={labelStyle}>循环模式</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.loopMode} onChange={(v) => set({ loopMode: v })} options={[{ value: 'foreach', label: 'foreach 遍历' }, { value: 'while', label: 'while 条件循环' }]} />
           {cfg.loopMode === 'foreach' ? (
             <>
-              <label style={labelStyle}>集合表达式</label>
+              <span style={labelStyle}>集合表达式</span>
               <Input style={{ marginBottom: 10 }} value={cfg.collection} onChange={(e) => set({ collection: e.target.value })} placeholder="如 input.recordIds" />
               <div style={{ display: 'flex', gap: 8 }}>
-                <div style={{ flex: 1 }}><label style={labelStyle}>元素变量</label><Input size="small" value={cfg.itemVariable} onChange={(e) => set({ itemVariable: e.target.value })} /></div>
-                <div style={{ flex: 1 }}><label style={labelStyle}>索引变量</label><Input size="small" value={cfg.indexVariable} onChange={(e) => set({ indexVariable: e.target.value })} /></div>
+                <div style={{ flex: 1 }}><span style={labelStyle}>元素变量</span><Input size="small" value={cfg.itemVariable} onChange={(e) => set({ itemVariable: e.target.value })} /></div>
+                <div style={{ flex: 1 }}><span style={labelStyle}>索引变量</span><Input size="small" value={cfg.indexVariable} onChange={(e) => set({ indexVariable: e.target.value })} /></div>
               </div>
             </>
           ) : (
             <>
-              <label style={labelStyle}>继续条件</label>
+              <span style={labelStyle}>继续条件</span>
               <Input style={{ marginBottom: 10 }} value={cfg.whileCondition} onChange={(e) => set({ whileCondition: e.target.value })} />
             </>
           )}
-          <label style={labelStyle}>循环体入口节点（bodyEntry）</label>
+          <span style={labelStyle}>循环体入口节点（bodyEntry）</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.bodyEntry} options={otherNodes} onChange={(v) => set({ bodyEntry: v })} placeholder="选择循环体首节点" />
-          <label style={labelStyle}>最大迭代次数</label>
+          <span style={labelStyle}>最大迭代次数</span>
           <InputNumber min={1} max={10000} style={{ width: '100%' }} value={cfg.maxIterations} onChange={(v) => set({ maxIterations: v ?? 1000 })} />
         </>
       )}
 
       {node.data.nodeType === 'parallel' && (
         <>
-          <label style={labelStyle}>汇聚策略</label>
+          <span style={labelStyle}>汇聚策略</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.parallelMode} onChange={(v) => set({ parallelMode: v })} options={[{ value: 'all', label: 'all 全部完成' }, { value: 'any', label: 'any 任一完成' }, { value: 'race', label: 'race 最快完成' }]} />
-          <label style={labelStyle}>最大并发</label>
+          <span style={labelStyle}>最大并发</span>
           <InputNumber min={1} max={20} style={{ width: '100%', marginBottom: 10 }} value={cfg.concurrency} onChange={(v) => set({ concurrency: v ?? 4 })} />
-          <label style={labelStyle}>并行分支（入口节点）</label>
+          <span style={labelStyle}>并行分支（入口节点）</span>
           {(cfg.parallelBranches ?? []).map((b, i) => (
             <div key={i} style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
               <Input size="small" style={{ width: '38%' }} addonBefore="名" value={b.name} onChange={(e) => { const arr = [...(cfg.parallelBranches ?? [])]; arr[i] = { ...b, name: e.target.value }; set({ parallelBranches: arr }); }} />
@@ -223,51 +223,51 @@ export default function PropertyPanel() {
 
       {node.data.nodeType === 'human' && (
         <>
-          <label style={labelStyle}>任务标题</label>
+          <span style={labelStyle}>任务标题</span>
           <Input style={{ marginBottom: 10 }} value={cfg.title} onChange={(e) => set({ title: e.target.value })} />
-          <label style={labelStyle}>处理说明</label>
+          <span style={labelStyle}>处理说明</span>
           <TextArea rows={3} style={{ marginBottom: 10 }} value={cfg.instructions} onChange={(e) => set({ instructions: e.target.value })} />
-          <label style={labelStyle}>处理角色</label>
+          <span style={labelStyle}>处理角色</span>
           <Select mode="multiple" style={{ width: '100%', marginBottom: 10 }} value={cfg.assigneeRoles} options={ROLE_OPTIONS} onChange={(v) => set({ assigneeRoles: v })} />
-          <label style={labelStyle}>超时（毫秒，可选）</label>
+          <span style={labelStyle}>超时（毫秒，可选）</span>
           <InputNumber style={{ width: '100%' }} value={cfg.timeoutMs} onChange={(v) => set({ timeoutMs: v ?? undefined })} />
         </>
       )}
 
       {node.data.nodeType === 'subagent' && (
         <>
-          <label style={labelStyle}>目标智能体</label>
+          <span style={labelStyle}>目标智能体</span>
           <Select showSearch style={{ width: '100%', marginBottom: 10 }} value={cfg.agentId} options={MARKET_AGENTS.map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => set({ agentId: v })} placeholder="选择子智能体" />
-          <label style={labelStyle}>协作模式</label>
+          <span style={labelStyle}>协作模式</span>
           <Select style={{ width: '100%', marginBottom: 10 }} value={cfg.collaborationMode} onChange={(v) => set({ collaborationMode: v })} options={[{ value: 'delegate', label: '委派（一次性返回）' }, { value: 'consultation', label: '会诊（多专家并行汇总）' }]} />
           {cfg.collaborationMode === 'consultation' && (
             <>
-              <label style={labelStyle}>会诊专家</label>
+              <span style={labelStyle}>会诊专家</span>
               <Select mode="multiple" style={{ width: '100%', marginBottom: 10 }} value={cfg.consultationAgents} options={MARKET_AGENTS.map((a) => ({ value: a.id, label: a.name }))} onChange={(v) => set({ consultationAgents: v })} />
             </>
           )}
-          <label style={labelStyle}>输入映射</label>
+          <span style={labelStyle}>输入映射</span>
           <KeyValueEditor value={cfg.inputMapping ?? {}} onChange={(v) => set({ inputMapping: v })} />
         </>
       )}
 
       {node.data.nodeType === 'code' && (
         <>
-          <label style={labelStyle}>输出字段 → 安全表达式</label>
+          <span style={labelStyle}>输出字段 → 安全表达式</span>
           <KeyValueEditor value={cfg.assignments ?? {}} onChange={(v) => set({ assignments: v })} valuePlaceholder="安全表达式（无 eval）" />
         </>
       )}
 
       {node.data.nodeType === 'delay' && (
         <>
-          <label style={labelStyle}>延时时长（毫秒）</label>
+          <span style={labelStyle}>延时时长（毫秒）</span>
           <InputNumber min={1} style={{ width: '100%' }} value={cfg.durationMs} onChange={(v) => set({ durationMs: v ?? 1000 })} />
         </>
       )}
 
       {node.data.nodeType === 'end' && (
         <>
-          <label style={labelStyle}>最终输出映射</label>
+          <span style={labelStyle}>最终输出映射</span>
           <KeyValueEditor value={cfg.outputMapping ?? {}} onChange={(v) => set({ outputMapping: v })} valuePlaceholder="表达式" />
         </>
       )}

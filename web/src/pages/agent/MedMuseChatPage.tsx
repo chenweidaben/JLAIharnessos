@@ -187,7 +187,15 @@ function ToolCallCard({ message }: { message: MedmuseMessage }) {
       }}
     >
       <div
+        role="button"
+        tabIndex={0}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }
+        }}
         style={{
           cursor: 'pointer',
           display: 'flex',

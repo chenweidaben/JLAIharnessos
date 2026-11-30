@@ -175,11 +175,11 @@ export default function GuideDxPage() {
           <div style={{ fontSize: 14, fontWeight: 600, color: C.primary, marginBottom: 12 }}>诊断对齐录入</div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>症状（逗号分隔）</label>
+            <span style={labelStyle}>症状（逗号分隔）</span>
             <textarea style={{ ...inputStyle, minHeight: 48 }} value={symptoms} onChange={(e) => setSymptoms(e.target.value)} />
           </div>
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>既往慢性病（逗号分隔）</label>
+            <span style={labelStyle}>既往慢性病（逗号分隔）</span>
             <input style={inputStyle} value={chronic} onChange={(e) => setChronic(e.target.value)} />
           </div>
           <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -190,12 +190,12 @@ export default function GuideDxPage() {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-            <div><label style={labelStyle}>收缩压</label><input style={inputStyle} value={sys} onChange={(e) => setSys(e.target.value)} /></div>
-            <div><label style={labelStyle}>舒张压</label><input style={inputStyle} value={dia} onChange={(e) => setDia(e.target.value)} /></div>
-            <div><label style={labelStyle}>空腹血糖</label><input style={inputStyle} value={fpg} onChange={(e) => setFpg(e.target.value)} /></div>
-            <div><label style={labelStyle}>HbA1c%</label><input style={inputStyle} value={hba1c} onChange={(e) => setHba1c(e.target.value)} /></div>
-            <div><label style={labelStyle}>年龄</label><input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} /></div>
-            <div><label style={labelStyle}>呼吸频率</label><input style={inputStyle} value={rr} onChange={(e) => setRr(e.target.value)} /></div>
+            <div><span style={labelStyle}>收缩压</span><input style={inputStyle} value={sys} onChange={(e) => setSys(e.target.value)} /></div>
+            <div><span style={labelStyle}>舒张压</span><input style={inputStyle} value={dia} onChange={(e) => setDia(e.target.value)} /></div>
+            <div><span style={labelStyle}>空腹血糖</span><input style={inputStyle} value={fpg} onChange={(e) => setFpg(e.target.value)} /></div>
+            <div><span style={labelStyle}>HbA1c%</span><input style={inputStyle} value={hba1c} onChange={(e) => setHba1c(e.target.value)} /></div>
+            <div><span style={labelStyle}>年龄</span><input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} /></div>
+            <div><span style={labelStyle}>呼吸频率</span><input style={inputStyle} value={rr} onChange={(e) => setRr(e.target.value)} /></div>
           </div>
 
           <button onClick={runDiagnose} disabled={loading} style={{
@@ -206,11 +206,11 @@ export default function GuideDxPage() {
           <div style={{ borderTop: `1px dashed ${C.border}`, margin: '14px 0' }} />
           <div style={{ fontSize: 13, fontWeight: 600, color: C.primary, marginBottom: 8 }}>治疗方案核查</div>
           <div style={{ marginBottom: 8 }}>
-            <label style={labelStyle}>诊断</label>
+            <span style={labelStyle}>诊断</span>
             <input style={inputStyle} value={checkDiag} onChange={(e) => setCheckDiag(e.target.value)} />
           </div>
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>实际用药（逗号分隔）</label>
+            <span style={labelStyle}>实际用药（逗号分隔）</span>
             <input style={inputStyle} value={drugs} onChange={(e) => setDrugs(e.target.value)} />
           </div>
           <button onClick={runCheck} disabled={loading} style={{

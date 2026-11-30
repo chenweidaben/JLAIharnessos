@@ -187,11 +187,11 @@ export default function DiagnoseV2Page() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             <div>
-              <label style={labelStyle}>年龄</label>
+              <span style={labelStyle}>年龄</span>
               <input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} />
             </div>
             <div>
-              <label style={labelStyle}>性别</label>
+              <span style={labelStyle}>性别</span>
               <select style={inputStyle} value={gender} onChange={(e) => setGender(e.target.value as typeof gender)}>
                 <option value="male">男</option>
                 <option value="female">女</option>
@@ -201,22 +201,22 @@ export default function DiagnoseV2Page() {
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>症状（逗号分隔）</label>
+            <span style={labelStyle}>症状（逗号分隔）</span>
             <textarea style={{ ...inputStyle, minHeight: 56 }} value={symptoms} onChange={(e) => setSymptoms(e.target.value)} />
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>既往病史（逗号分隔）</label>
+            <span style={labelStyle}>既往病史（逗号分隔）</span>
             <input style={inputStyle} value={history} onChange={(e) => setHistory(e.target.value)} />
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>化验结果（格式：名称 high/low/normal/positive/negative）</label>
+            <span style={labelStyle}>化验结果（格式：名称 high/low/normal/positive/negative）</span>
             <textarea style={{ ...inputStyle, minHeight: 56 }} value={labs} onChange={(e) => setLabs(e.target.value)} />
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>已下诊断（用于治疗推荐，可选）</label>
+            <span style={labelStyle}>已下诊断（用于治疗推荐，可选）</span>
             <input style={inputStyle} value={targetDiagnosis} onChange={(e) => setTargetDiagnosis(e.target.value)} placeholder="如：脑梗死 / 类风湿关节炎 / 慢性肾病" />
           </div>
 

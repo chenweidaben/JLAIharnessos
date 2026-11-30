@@ -183,7 +183,7 @@ export default function OnlineConsultPage() {
             ))}
           </div>
 
-          <label style={{ fontSize: 14, color: '#666' }}>就诊科室</label>
+          <span style={{ fontSize: 14, color: '#666' }}>就诊科室</span>
           <input
             value={dept}
             onChange={(e) => setDept(e.target.value)}
@@ -191,7 +191,7 @@ export default function OnlineConsultPage() {
             style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: 10, border: '1px solid #cdd9e5', fontSize: 16, margin: '6px 0 14px' }}
           />
 
-          <label style={{ fontSize: 14, color: '#666' }}>症状描述</label>
+          <span style={{ fontSize: 14, color: '#666' }}>症状描述</span>
           <textarea
             value={symptoms}
             onChange={(e) => setSymptoms(e.target.value)}

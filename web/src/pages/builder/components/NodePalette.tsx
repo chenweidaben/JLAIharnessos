@@ -71,8 +71,16 @@ export default function NodePalette() {
               <div
                 key={n.type}
                 draggable
+                role="button"
+                tabIndex={0}
                 onDragStart={(e) => onDragStart(e, n.type)}
                 onClick={() => setPaletteType(active ? null : n.type)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setPaletteType(active ? null : n.type);
+                  }
+                }}
                 title={`${n.description}（拖拽到画布，或点击选中后双击画布放置）`}
                 style={{
                   display: 'flex',

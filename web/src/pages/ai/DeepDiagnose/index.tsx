@@ -184,11 +184,11 @@ export default function DeepDiagnosePage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
             <div>
-              <label style={labelStyle}>年龄</label>
+              <span style={labelStyle}>年龄</span>
               <input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} />
             </div>
             <div>
-              <label style={labelStyle}>性别</label>
+              <span style={labelStyle}>性别</span>
               <select style={inputStyle} value={gender} onChange={(e) => setGender(e.target.value as typeof gender)}>
                 <option value="male">男</option>
                 <option value="female">女</option>
@@ -198,21 +198,21 @@ export default function DeepDiagnosePage() {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 10 }}>
-            <div><label style={labelStyle}>体温℃</label><input style={inputStyle} value={temp} onChange={(e) => setTemp(e.target.value)} /></div>
-            <div><label style={labelStyle}>收缩压</label><input style={inputStyle} value={sys} onChange={(e) => setSys(e.target.value)} /></div>
-            <div><label style={labelStyle}>舒张压</label><input style={inputStyle} value={dia} onChange={(e) => setDia(e.target.value)} /></div>
-            <div><label style={labelStyle}>心率</label><input style={inputStyle} value={hr} onChange={(e) => setHr(e.target.value)} /></div>
-            <div><label style={labelStyle}>SpO₂%</label><input style={inputStyle} value={spo2} onChange={(e) => setSpo2(e.target.value)} /></div>
-            <div><label style={labelStyle}>病程(h)</label><input style={inputStyle} value={durationHours} onChange={(e) => setDurationHours(e.target.value)} /></div>
+            <div><span style={labelStyle}>体温℃</span><input style={inputStyle} value={temp} onChange={(e) => setTemp(e.target.value)} /></div>
+            <div><span style={labelStyle}>收缩压</span><input style={inputStyle} value={sys} onChange={(e) => setSys(e.target.value)} /></div>
+            <div><span style={labelStyle}>舒张压</span><input style={inputStyle} value={dia} onChange={(e) => setDia(e.target.value)} /></div>
+            <div><span style={labelStyle}>心率</span><input style={inputStyle} value={hr} onChange={(e) => setHr(e.target.value)} /></div>
+            <div><span style={labelStyle}>SpO₂%</span><input style={inputStyle} value={spo2} onChange={(e) => setSpo2(e.target.value)} /></div>
+            <div><span style={labelStyle}>病程(h)</span><input style={inputStyle} value={durationHours} onChange={(e) => setDurationHours(e.target.value)} /></div>
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>症状（逗号分隔）</label>
+            <span style={labelStyle}>症状（逗号分隔）</span>
             <textarea style={{ ...inputStyle, minHeight: 56 }} value={symptoms} onChange={(e) => setSymptoms(e.target.value)} />
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>既往慢性病（逗号分隔）</label>
+            <span style={labelStyle}>既往慢性病（逗号分隔）</span>
             <input style={inputStyle} value={chronic} onChange={(e) => setChronic(e.target.value)} />
           </div>
 

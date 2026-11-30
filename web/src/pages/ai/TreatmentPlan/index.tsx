@@ -146,20 +146,20 @@ export default function TreatmentPlanPage() {
           <div style={{ fontSize: 14, fontWeight: 600, color: C.primary, marginBottom: 12 }}>患者与诊断录入</div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>患者 ID</label>
+            <span style={labelStyle}>患者 ID</span>
             <input style={inputStyle} value={patientId} onChange={(e) => setPatientId(e.target.value)} />
           </div>
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>诊断（高血压 / 2型糖尿病 / 肺炎 / 冠心病）</label>
+            <span style={labelStyle}>诊断（高血压 / 2型糖尿病 / 肺炎 / 冠心病）</span>
             <input style={inputStyle} value={diagnosis} onChange={(e) => setDiagnosis(e.target.value)} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
-            <div><label style={labelStyle}>年龄</label><input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} /></div>
-            <div><label style={labelStyle}>体重 kg</label><input style={inputStyle} value={weight} onChange={(e) => setWeight(e.target.value)} /></div>
-            <div><label style={labelStyle}>eGFR</label><input style={inputStyle} value={egfr} onChange={(e) => setEgfr(e.target.value)} /></div>
+            <div><span style={labelStyle}>年龄</span><input style={inputStyle} value={age} onChange={(e) => setAge(e.target.value)} /></div>
+            <div><span style={labelStyle}>体重 kg</span><input style={inputStyle} value={weight} onChange={(e) => setWeight(e.target.value)} /></div>
+            <div><span style={labelStyle}>eGFR</span><input style={inputStyle} value={egfr} onChange={(e) => setEgfr(e.target.value)} /></div>
             <div>
-              <label style={labelStyle}>肝功分级 0-3</label>
+              <span style={labelStyle}>肝功分级 0-3</span>
               <input style={inputStyle} value={hepatic} onChange={(e) => setHepatic(e.target.value)} />
             </div>
           </div>
@@ -170,11 +170,11 @@ export default function TreatmentPlanPage() {
           </div>
 
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>过敏药物（逗号分隔）</label>
+            <span style={labelStyle}>过敏药物（逗号分隔）</span>
             <input style={inputStyle} value={allergies} onChange={(e) => setAllergies(e.target.value)} />
           </div>
           <div style={{ marginBottom: 12 }}>
-            <label style={labelStyle}>当前在用用药（逗号分隔）</label>
+            <span style={labelStyle}>当前在用用药（逗号分隔）</span>
             <input style={inputStyle} value={currentMeds} onChange={(e) => setCurrentMeds(e.target.value)} />
           </div>
 

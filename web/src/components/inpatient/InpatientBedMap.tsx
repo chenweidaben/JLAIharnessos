@@ -192,6 +192,12 @@ function BedTile({
       role="button"
       tabIndex={occ ? 0 : -1}
       onClick={() => occ && canView && onOpen(occ.visitId)}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && occ && canView) {
+          e.preventDefault();
+          onOpen(occ.visitId);
+        }
+      }}
       className="relative flex h-24 flex-col rounded-md border p-1.5"
       style={{
         background: meta.bg,

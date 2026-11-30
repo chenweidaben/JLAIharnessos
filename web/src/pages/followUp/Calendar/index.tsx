@@ -136,7 +136,15 @@ export default function FollowUpCalendarPage() {
             {cells.map((c) => (
               <div
                 key={c.key}
+                role="button"
+                tabIndex={c.inMonth ? 0 : -1}
                 onClick={() => c.inMonth && setSelected(c.key)}
+                onKeyDown={(ev) => {
+                  if ((ev.key === 'Enter' || ev.key === ' ') && c.inMonth) {
+                    ev.preventDefault();
+                    setSelected(c.key);
+                  }
+                }}
                 style={{
                   minHeight: 64,
                   border: `1px solid ${c.key === selected ? VI.accent : VI.light}`,

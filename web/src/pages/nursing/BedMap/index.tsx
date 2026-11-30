@@ -183,7 +183,15 @@ function BedTile({ bed, onClick }: { bed: BedMapRow; onClick: (b: BedMapRow) => 
   const color = BED_STATUS_COLOR[bed.status];
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onClick(bed)}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          onClick(bed);
+        }
+      }}
       title={`${bed.roomNo}-${bed.bedNo}床 · ${BED_STATUS_LABEL[bed.status]}`}
       style={{
         width: 72,

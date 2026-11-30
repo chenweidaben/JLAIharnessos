@@ -147,7 +147,15 @@ export default function HelpManualPage() {
         {(manual?.toc ?? []).map((item) => (
           <div
             key={item.id}
+            role="button"
+            tabIndex={0}
             onClick={() => setActiveChapterId(item.id)}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                setActiveChapterId(item.id);
+              }
+            }}
             style={{
               padding: '8px 16px',
               cursor: 'pointer',

@@ -34,7 +34,15 @@ export default function EmrLanding() {
         {EMR_ENTRIES.map((e) => (
           <div
             key={e.path}
+            role="button"
+            tabIndex={0}
             onClick={() => navigate(e.path)}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                navigate(e.path);
+              }
+            }}
             style={{
               cursor: 'pointer',
               padding: 16,

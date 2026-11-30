@@ -158,7 +158,15 @@ export default function NotificationsPage(): ReactElement {
           return (
             <div
               key={n.id}
+              role="button"
+              tabIndex={0}
               onClick={() => void markRead(n)}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault();
+                  void markRead(n);
+                }
+              }}
               style={{
                 padding: '10px 12px',
                 borderLeft: `3px solid ${unread ? SEA_BLUE : 'transparent'}`,
