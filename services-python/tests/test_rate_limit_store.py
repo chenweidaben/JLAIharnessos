@@ -15,6 +15,7 @@ from app.core.rate_limit_store import (
     MemoryRateLimitStore,
     RateLimitStore,
     RedisRateLimitStore,
+    _cache_key,
     create_rate_limit_store,
 )
 
@@ -122,3 +123,35 @@ def test_check_ip_rate_limit_rejects_over_limit(isolated_store):
     for _ in range(api_key_auth.IP_RATE_LIMIT_PER_MIN):
         assert api_key_auth.check_ip_rate_limit("203.0.113.7") is True
     assert api_key_auth.check_ip_rate_limit("203.0.113.7") is False
+
+
+class _CountingStore:
+    """记录 consume 调用次数的桩存储，用于验证短路分支未触达配额计数。"""
+
+    driver = "memory"
+
+    def __init__(self) -> None:
+        self.consume_calls = 0
+
+    def consume(self, scope: str, identity: str, limit: int, window_sec: int) -> bool:
+        self.consume_calls += 1
+        return True
+
+    def close(self) -> None:
+        pass
+
+
+def test_check_rate_limit_unknown_key_rejects_without_consuming_quota():
+    counting = _CountingStore()
+    api_key_auth._set_store(counting)
+    try:
+        assert api_key_auth.check_rate_limit("ak_bogus_key") is False
+        # 未知 key 在鉴权层即短路拒绝，不消耗限流配额
+        assert counting.consume_calls == 0
+    finally:
+        api_key_auth._set_store(None)
+
+
+def test_cache_key_naming():
+    assert _cache_key("api", "key-a") == "jianlan:ratelimit:api:key-a"
+    assert _cache_key("ip", "203.0.113.7") == "jianlan:ratelimit:ip:203.0.113.7"
