@@ -289,7 +289,7 @@ export default function MuseHomePage() {
                           <span style={{ color: OUTCOME_COLOR[t.outcome] }}>
                             ［{OUTCOME_TAG[t.outcome] ?? t.outcome}］
                           </span>
-                          {t.date}　{t.decision}
+                          {t.date} {t.decision}
                         </Text>
                         {t.lesson && (
                           <div>

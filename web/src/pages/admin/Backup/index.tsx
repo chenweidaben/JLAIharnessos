@@ -176,7 +176,7 @@ export default function BackupPage() {
           <Card title="恢复清单预览" size="small">
             <Paragraph>
               <Text strong>信封版本：</Text>
-              {preview.version}　<Text strong>导出时刻：</Text>
+              {preview.version} <Text strong>导出时刻：</Text>
               {preview.exportedAt}
             </Paragraph>
             <Table

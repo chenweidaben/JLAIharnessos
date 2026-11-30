@@ -42,7 +42,7 @@ export default function MarketPage() {
     setLoading(true);
     try {
       setMine(await listBuilderAgentsApi());
-    } catch (e) {
+    } catch {
       // 列表加载失败（如断库）：不冒充数据，清空并提示
       setMine([]);
     } finally {

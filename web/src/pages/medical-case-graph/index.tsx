@@ -106,7 +106,7 @@ export default function MedicalCaseGraphPage() {
           setNodes(nodesResp.nodes ?? []);
           setEdges(edgesResp.edges ?? []);
         }
-      } catch (e) {
+      } catch {
         if (!cancelled) message.error('图谱数据加载失败');
       } finally {
         if (!cancelled) setLoading(false);

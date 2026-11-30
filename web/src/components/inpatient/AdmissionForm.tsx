@@ -84,7 +84,7 @@ export default function AdmissionForm() {
       };
     }
     const item = await admit(payload);
-    setDone(`入院登记成功：${item.nameMasked}　${item.wardName} ${item.bedNo}床（就诊号 ${item.visitNo}）`);
+    setDone(`入院登记成功：${item.nameMasked} ${item.wardName} ${item.bedNo}床（就诊号 ${item.visitNo}）`);
     form.resetFields();
     setWardId(undefined);
     setPatientKind('new');

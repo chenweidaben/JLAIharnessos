@@ -6,7 +6,7 @@
  * Copyright (c) 杭州健澜科技有限公司
  */
 import { useEffect, useState } from "react";
-import { Card, Input, Layout, Table, Typography, message } from "antd";
+import { Card, Input, Layout, Table, Typography, Button, message } from "antd";
 import { tokenStorage } from "@/utils/auth";
 
 const { Content } = Layout;
@@ -76,7 +76,7 @@ export default function EmrQcAuditLogRecordPage() {
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
             onPressEnter={search}
-            addonAfter={<a onClick={search}>搜索</a>}
+            addonAfter={<Button type="link" size="small" onClick={search}>搜索</Button>}
           />
         </Card>
         <Card headStyle={{ background: VI.mid, color: "#fff" }} title="操作日志列表">

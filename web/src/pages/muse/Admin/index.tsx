@@ -311,7 +311,7 @@ export default function AdminMusePage() {
                           <span style={{ color: OUTCOME_COLOR[t.outcome] }}>
                             ［{OUTCOME_TAG[t.outcome] ?? t.outcome}］
                           </span>
-                          {t.date}　【{t.decisionType}】{t.action || '（未填写动作）'}
+                          {t.date} 【{t.decisionType}】{t.action || '（未填写动作）'}
                         </Text>
                         <div>
                           <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12 }}>

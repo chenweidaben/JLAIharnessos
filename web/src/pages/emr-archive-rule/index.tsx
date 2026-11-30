@@ -46,8 +46,10 @@ export default function EmrArchiveRulePage() {
   }, []);
 
   const checkEligibility = () => {
-    // 演示：出院 45 天 + 已审核 → 符合归档条件
-    const isEligible = 45 >= 30 && true;
+    // 演示 mock：出院天数达到阈值且已审核即符合归档条件
+    const daysSinceDischarge = 45;
+    const reviewed = true;
+    const isEligible = daysSinceDischarge >= 30 && reviewed;
     setEligible(isEligible);
     message.success(isEligible ? "符合归档条件" : "不符合归档条件");
   };

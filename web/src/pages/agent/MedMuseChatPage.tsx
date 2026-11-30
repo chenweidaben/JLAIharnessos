@@ -420,7 +420,7 @@ export default function MedMuseChatPage() {
               })),
           },
         );
-      } catch (e) {
+      } catch {
         // 流式失败：撤掉空气泡，回退到一次性发送（保留旧行为）
         setMessages((prev) => prev.filter((m) => m.id !== streamId));
         try {

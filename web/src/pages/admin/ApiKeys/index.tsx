@@ -284,7 +284,7 @@ export default function ApiKeysPage() {
                 {created.key}
               </Text>
               <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-                <Text strong>对接方：</Text>{created.name}　
+                <Text strong>对接方：</Text>{created.name} 
                 <Text strong>过期时刻：</Text>{created.expires_at.replace('T', ' ').slice(0, 19)}
                 <br />
                 <Text strong>已授权：</Text>

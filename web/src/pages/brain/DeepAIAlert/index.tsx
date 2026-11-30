@@ -326,8 +326,8 @@ export default function DeepAIAlertPage() {
                     </div>
                     <div style={{ color: C.text, fontSize: 12, marginTop: 6 }}>
                       责任岗：<span style={{ color: '#fff' }}>{act.owner}</span>
-                      　·　SLA：<span style={{ color: C.high }}>{act.slaHours}h</span>
-                      　·　目标：<span style={{ color: C.low }}>{act.target}</span>
+                       · SLA：<span style={{ color: C.high }}>{act.slaHours}h</span>
+                       · 目标：<span style={{ color: C.low }}>{act.target}</span>
                     </div>
                     <div style={{ color: C.dim, fontSize: 12, marginTop: 4 }}>
                       第一步（30 分钟内）：{act.firstStep}

@@ -7,7 +7,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 import { useRef, useState, useCallback } from "react";
-import { Layout, Typography, Card, Row, Col, Select, Input, Space, Tag, message } from "antd";
+import { Layout, Typography, Card, Row, Col, Select, Input, Space, Tag, Button, message } from "antd";
 import { EmrEditor, EmrEditorRef } from "@/components/medical/EmrEditor";
 
 const { Content } = Layout;
@@ -104,12 +104,12 @@ export default function EmrEditorPage() {
             </Col>
             <Col span={4} style={{ textAlign: "right" }}>
               <Space size="small">
-                <a onClick={() => setReadOnly(!readOnly)} style={{ fontSize: 13 }}>
+                <Button type="link" size="small" onClick={() => setReadOnly(!readOnly)} style={{ fontSize: 13 }}>
                   {readOnly ? "退出只读" : "只读"}
-                </a>
-                <a onClick={() => setReviseMode(!reviseMode)} style={{ fontSize: 13 }}>
+                </Button>
+                <Button type="link" size="small" onClick={() => setReviseMode(!reviseMode)} style={{ fontSize: 13 }}>
                   {reviseMode ? "关闭修订" : "修订"}
-                </a>
+                </Button>
               </Space>
             </Col>
           </Row>

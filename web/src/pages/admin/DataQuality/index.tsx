@@ -205,7 +205,7 @@ export default function DataQualityAdminPage() {
                   {statusTag.text}
                 </Tag>
                 <Text type="secondary">
-                  巡检表：{report.table}　周期：{report.period}　
+                  巡检表：{report.table} 周期：{report.period} 
                   通过 {report.summary.total - report.summary.failed} / {report.summary.total} 维
                 </Text>
               </Space>

@@ -123,7 +123,7 @@ export async function streamAiMessage(
       `BFF 返回 ${response.status}：${detail.slice(0, 200) || '请确认 BFF 已启动且已登录'}`,
     );
     return;
-1 }
+  }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

@@ -138,8 +138,8 @@ it('新建申请：必填校验 + 提交调用 apply', async () => {
   await waitFor(() => expect(within(dlg).getByText('请输入就诊ID')).toBeTruthy());
   expect(m.applyTransfusion).not.toHaveBeenCalled();
 
-  within(dlg).getByPlaceholderText('住院就诊 UUID') &&
-    fireEvent.change(within(dlg).getByPlaceholderText('住院就诊 UUID'), { target: { value: 'visit-1' } });
+  const visitInput = within(dlg).getByPlaceholderText('住院就诊 UUID');
+  fireEvent.change(visitInput, { target: { value: 'visit-1' } });
   fireEvent.change(within(dlg).getByPlaceholderText('患者 UUID'), { target: { value: 'patient-1' } });
   // 成分 / 血型 / 剂量 / 紧急度
   await pickSelect('血液成分', '红细胞');

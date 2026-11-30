@@ -509,6 +509,7 @@ export default function LoginPage() {
                   placeholder="6 位动态码 / XXXX-XXXX 备份码"
                   value={mfaToken}
                   onChange={(e) => setMfaToken(e.target.value)}
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- MFA 第二步自动聚焦动态码框，属登录流程标准交互
                   autoFocus
                   onPressEnter={() => void onFinishMfa()}
                 />

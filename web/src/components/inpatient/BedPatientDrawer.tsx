@@ -117,7 +117,7 @@ export default function BedPatientDrawer() {
       onClose={() => void selectVisit(null)}
       title={
         detail
-          ? `${detail.wardName ?? ''} · ${detail.bedNo ?? ''}　${detail.nameMasked}`
+          ? `${detail.wardName ?? ''} · ${detail.bedNo ?? ''} ${detail.nameMasked}`
           : '患者摘要'
       }
       destroyOnClose

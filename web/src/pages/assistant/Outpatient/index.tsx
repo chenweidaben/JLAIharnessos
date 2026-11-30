@@ -190,7 +190,7 @@ export default function OutpatientAssistantPanel(props: OutpatientAssistantPanel
               <Text strong style={{ color: 'var(--jl-primary, #0a4d8c)' }}>患者摘要</Text>
               <div style={{ marginTop: 4 }}>
                 <Text strong>{summary?.name ?? '待确认患者'}</Text>
-                <Text type="secondary">　{summary?.gender} · {summary?.ageText}</Text>
+                <Text type="secondary"> {summary?.gender} · {summary?.ageText}</Text>
               </div>
               <div style={{ marginTop: 4 }}>
                 {(summary?.chronicTags ?? []).map((t) => (

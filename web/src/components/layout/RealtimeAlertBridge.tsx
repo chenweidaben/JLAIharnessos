@@ -37,7 +37,7 @@ export default function RealtimeAlertBridge() {
       if (seenRef.current.has(a.id)) return;
       seenRef.current.add(a.id);
 
-      const patientLabel = a.patientName ? `${a.patientName}　` : '';
+      const patientLabel = a.patientName ? `${a.patientName} ` : '';
       const title = a.title || '危急值告警';
 
       // 1) 写入通知中心
