@@ -7,6 +7,7 @@
 """
 
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,9 +17,17 @@ from app.api import health, nlp, cdss, imaging, encounter_memory, ai_qc, ai_tria
 from app.core.api_key_auth import API_KEYS, check_rate_limit, check_ip_rate_limit
 from app.core.audit_middleware import AuditMiddleware
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """应用生命周期：启动就绪后输出服务日志，yield 后由框架回收资源。"""
+    print("AI service started on :8000")
+    yield
+
+
 app = FastAPI(
     title="健澜AI原生医院操作系统OS",
-    version="0.1.0"
+    version="0.1.0",
+    lifespan=lifespan,
 )
 
 # P0 修复：CORS 白名单从环境变量读取（AI_CORS_ORIGINS，逗号分隔）。
@@ -319,9 +328,3 @@ app.include_router(ai_hearing_screening.router)
 
 # AI 口腔辅助诊断
 app.include_router(ai_dental_diagnosis.router)
-
-
-@app.on_event("startup")
-async def startup_event():
-    """启动时打印日志。"""
-    print("AI service started on :8000")

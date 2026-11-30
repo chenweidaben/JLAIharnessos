@@ -148,7 +148,7 @@
 
 ## 八、第四轮新增交付物
 
-- `scripts/ci.sh` — **就地修复并升格既有 CI 脚本为质量门禁**（原脚本 `lint:ci` 因基线必然失败、`test:unit` 踩 bun 子串匹配陷阱，实际从未跑通）：tsc → eslint（退出码判定 + 基线 1291 计数双保险，只降不升）→ prettier → bun 分桶单测 → pytest → vitest（`--fast` 可跳过前端）→ 生产构建；`CI_WITH_DOCKER=1` 自动拉起 PG/Redis 跑集成测试。试跑中曾捕获脚本自身的「tail 空行误判 0 错误」假阳性 bug，已改为以退出码为准、文本计数仅作基线回归判断（这正是门禁脚本必须先自验的典型教训）。
+- `scripts/ci.sh` — **就地修复并升格既有 CI 脚本为质量门禁**（原脚本 `lint:ci` 因基线必然失败、`test:unit` 踩 bun 子串匹配陷阱，实际从未跑通）：tsc → eslint（退出码判定 + 基线 1291 计数双保险，只降不升）→ prettier → bun 分桶单测 → pytest → vitest（`--fast` 可跳过前端）→ 生产构建；`CI_WITH_DOCKER=1` 自动拉起 PG/Redis 跑集成测试。试跑中先后捕获并修复两个脚本自身缺陷（tail 空行假阳性、"potentially fixable" 尾行遮蔽计数行），最终 `bash scripts/ci.sh --fast` 全绿通过（tsc / eslint 基线分支 / bun 分桶 / pytest / 构建），prettier 按 R-9 暂为建议项。
 - `services-java/jlmedaios-gateway/.../AuthFilter.java` — 网关 JWT 验签正式实现（Nimbus HS256，fail-closed 密钥策略，身份头部下发），`mvn compile` 验证通过。
 - `services-java/jlmedaios-gateway/pom.xml` — 新增 `nimbus-jose-jwt:9.37.3` 依赖（Spring Boot BOM 未托管该构件，显式锁版本保证可复现构建）。
 - `services-python/app/core/rate_limit_store.py` — 增强：`RedisRateLimitStore` 增加**运行时降级**（Redis 中途断连自动回落内存计数，不阻断业务）。

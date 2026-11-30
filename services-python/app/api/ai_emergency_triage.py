@@ -2,9 +2,13 @@
 健澜科技 jlmedaios - 急诊智能分诊
 Copyright (c) 杭州健澜科技有限公司
 """
+import logging
+
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from typing import Optional
+
+logger = logging.getLogger("ai_emergency_triage")
 
 # 急诊智能分诊：当前规则 mock，生产接 vLLM + 生命体征实时监测
 
@@ -47,7 +51,8 @@ async def emergency_triage(req: EmergencyTriageRequest):
         try:
             bp_systolic = int(vs.bp.split("/")[0])
         except ValueError:
-            pass
+            # 血压非数字时按保守降级处理（收缩压记 0，触发危重侧判定），并留痕追溯
+            logger.warning("unparseable blood pressure input: %r", vs.bp)
 
     if vs.spo2 < 90 or bp_systolic < 90:
         reasons = []

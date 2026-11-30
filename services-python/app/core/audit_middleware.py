@@ -11,12 +11,15 @@
 
 import asyncio
 import json
+import logging
 import time
 from datetime import datetime
 from pathlib import Path
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+
+logger = logging.getLogger("audit")
 
 AUDIT_DIR = Path("./data")
 
@@ -92,8 +95,8 @@ class AuditMiddleware(BaseHTTPMiddleware):
         # 同步文件 I/O 放到线程池，避免阻塞事件循环
         try:
             await asyncio.to_thread(_write_audit, entry)
-        except Exception:
-            # 审计写盘失败不应中断业务响应
-            pass
+        except Exception as e:
+            # 审计写盘失败不应中断业务响应，但必须留痕以便合规追溯
+            logger.warning("audit write failed: %s", e)
 
         return response
