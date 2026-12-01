@@ -17,7 +17,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { KnowledgeGraph } from '@/knowledge-platform/graph/KnowledgeGraph.js';
-import type { SourceProvenance } from '@/knowledge-platform/types.js';
+import type { GraphEntity, SourceProvenance } from '@/knowledge-platform/types.js';
 
 const provenance: SourceProvenance = {
   sourceId: 'probe-kg',
@@ -25,6 +25,12 @@ const provenance: SourceProvenance = {
   license: 'internal',
   fetchedAt: '2026-12-01T00:00:00.000Z',
 };
+
+type EntityInput = Omit<GraphEntity, 'id' | 'provenance'> & { id?: string; provenance?: SourceProvenance };
+
+function entityInput(name: string, type: GraphEntity['type'], extra: Partial<Omit<GraphEntity, 'id' | 'provenance'>> = {}): EntityInput {
+  return { name, type, aliases: [], codes: {}, properties: {}, ...extra };
+}
 
 function newGraph(): KnowledgeGraph {
   return new KnowledgeGraph();
@@ -38,7 +44,7 @@ describe('KnowledgeGraph 实体管理', () => {
 
   it('upsertEntity 新增实体，规范名与别名均可解析，类型计入聚合', () => {
     const g = newGraph();
-    const ent = g.upsertEntity({ name: '高血压', type: 'disease', aliases: ['原发性高血压'], codes: { icd10: 'I10' } }, provenance);
+    const ent = g.upsertEntity(entityInput('高血压', 'disease', { aliases: ['原发性高血压'], codes: { icd10: 'I10' } }), provenance);
 
     expect(g.resolve('高血压')).toBe(ent.id);
     expect(g.resolve('原发性高血压')).toBe(ent.id);
@@ -49,8 +55,8 @@ describe('KnowledgeGraph 实体管理', () => {
 
   it('同名二次 upsert 合并别名 / 编码 / 属性，不重复建实体', () => {
     const g = newGraph();
-    const first = g.upsertEntity({ name: '高血压', type: 'disease', aliases: ['原发性高血压'], codes: { icd10: 'I10' } }, provenance);
-    g.upsertEntity({ name: '高血压', type: 'disease', aliases: ['血压高'], codes: { loinc: 'x' }, properties: { risk: 'high' } }, provenance);
+    const first = g.upsertEntity(entityInput('高血压', 'disease', { aliases: ['原发性高血压'], codes: { icd10: 'I10' } }), provenance);
+    g.upsertEntity(entityInput('高血压', 'disease', { aliases: ['血压高'], codes: { loinc: 'x' }, properties: { risk: 'high' } }), provenance);
 
     expect(g.entities.size).toBe(1);
     const merged = g.getEntity(first.id);
@@ -63,8 +69,8 @@ describe('KnowledgeGraph 实体管理', () => {
 describe('KnowledgeGraph 关系与邻接', () => {
   it('两端实体存在时建边；缺失端点返回 undefined', () => {
     const g = newGraph();
-    const d = g.upsertEntity({ name: '高血压', type: 'disease' }, provenance);
-    const s = g.upsertEntity({ name: '头痛', type: 'symptom' }, provenance);
+    const d = g.upsertEntity(entityInput('高血压', 'disease'), provenance);
+    const s = g.upsertEntity(entityInput('头痛', 'symptom'), provenance);
 
     const rel = g.addRelation(d.id, s.id, 'has_symptom', provenance, 0.8);
     expect(rel?.type).toBe('has_symptom');
@@ -74,8 +80,8 @@ describe('KnowledgeGraph 关系与邻接', () => {
 
   it('同源同类型同端点关系去重，权重取较大值', () => {
     const g = newGraph();
-    const d = g.upsertEntity({ name: '高血压', type: 'disease' }, provenance);
-    const s = g.upsertEntity({ name: '头痛', type: 'symptom' }, provenance);
+    const d = g.upsertEntity(entityInput('高血压', 'disease'), provenance);
+    const s = g.upsertEntity(entityInput('头痛', 'symptom'), provenance);
 
     g.addRelation(d.id, s.id, 'has_symptom', provenance, 0.8);
     const dup = g.addRelation(d.id, s.id, 'has_symptom', provenance, 0.95);
@@ -86,9 +92,9 @@ describe('KnowledgeGraph 关系与邻接', () => {
 
   it('neighbors 按关系类型过滤', () => {
     const g = newGraph();
-    const d = g.upsertEntity({ name: '高血压', type: 'disease' }, provenance);
-    const s = g.upsertEntity({ name: '头痛', type: 'symptom' }, provenance);
-    const dr = g.upsertEntity({ name: '氨氯地平', type: 'drug' }, provenance);
+    const d = g.upsertEntity(entityInput('高血压', 'disease'), provenance);
+    const s = g.upsertEntity(entityInput('头痛', 'symptom'), provenance);
+    const dr = g.upsertEntity(entityInput('氨氯地平', 'drug'), provenance);
     g.addRelation(d.id, s.id, 'has_symptom', provenance, 0.8);
     g.addRelation(dr.id, d.id, 'treats', provenance, 0.7);
 
@@ -102,8 +108,8 @@ describe('KnowledgeGraph 关系与邻接', () => {
 describe('KnowledgeGraph 图遍历', () => {
   it('expand 多跳返回邻居、深度与路径；未知名返回空', () => {
     const g = newGraph();
-    const d = g.upsertEntity({ name: '高血压', type: 'disease' }, provenance);
-    const s = g.upsertEntity({ name: '头痛', type: 'symptom' }, provenance);
+    const d = g.upsertEntity(entityInput('高血压', 'disease'), provenance);
+    const s = g.upsertEntity(entityInput('头痛', 'symptom'), provenance);
     g.addRelation(d.id, s.id, 'has_symptom', provenance, 0.8);
 
     const out = g.expand('高血压', 1);
@@ -116,9 +122,9 @@ describe('KnowledgeGraph 图遍历', () => {
 
   it('shortestPath 可达时返回含两端实体的路径；不可达返回空', () => {
     const g = newGraph();
-    const dr = g.upsertEntity({ name: '氨氯地平', type: 'drug' }, provenance);
-    const d = g.upsertEntity({ name: '高血压', type: 'disease' }, provenance);
-    const s = g.upsertEntity({ name: '头痛', type: 'symptom' }, provenance);
+    const dr = g.upsertEntity(entityInput('氨氯地平', 'drug'), provenance);
+    const d = g.upsertEntity(entityInput('高血压', 'disease'), provenance);
+    const s = g.upsertEntity(entityInput('头痛', 'symptom'), provenance);
     g.addRelation(dr.id, d.id, 'treats', provenance, 0.7);
     g.addRelation(d.id, s.id, 'has_symptom', provenance, 0.8);
 
