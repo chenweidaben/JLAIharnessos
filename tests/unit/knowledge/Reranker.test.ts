@@ -131,6 +131,18 @@ describe('Reranker 可信度提示', () => {
     expect(stale[0].caution).toContain('超过3年');
     expect(fresh[0].caution).toBeUndefined();
   });
+
+  it('经验知识即使过期也标注经验提示，不降级为过期文案', async () => {
+    const reranker = new Reranker();
+    const out = await reranker.rerank(
+      '胸痛',
+      [makeCandidate(0.8, { level: 'L5', publishDate: '2021-09-01' })],
+      NOW,
+    );
+
+    expect(out[0].caution).toContain('经验知识');
+    expect(out[0].caution).not.toContain('超过3年');
+  });
 });
 
 describe('Reranker Cross-encoder 注入', () => {
@@ -149,6 +161,33 @@ describe('Reranker Cross-encoder 注入', () => {
     expect(calls[0]?.[0]).toBe('胸痛');
     // 相似度被替换为 0.2；权威 1.0、时效 1.0
     expect(out[0].finalScore).toBeCloseTo(0.2 * 0.6 + 1.0 * 0.2 + 1.0 * 0.2, 5);
+  });
+});
+
+describe('Reranker 自定义权重覆盖', () => {
+  it('注入权重覆盖默认值，综合分按新权重合成', async () => {
+    const reranker = new Reranker({ weights: { similarity: 1, authority: 0, timeliness: 0 } });
+    const out = await reranker.rerank('胸痛', [makeCandidate(0.8)], NOW);
+
+    // 权威 / 时效权重归零，finalScore 即相似度 0.8
+    expect(out[0].finalScore).toBeCloseTo(0.8, 5);
+  });
+});
+
+describe('Reranker 日期兜底与空候选', () => {
+  it('非法发布日期兜底时效分 0.5、不置 stale、无过期提示', async () => {
+    const reranker = new Reranker();
+    const out = await reranker.rerank('胸痛', [makeCandidate(0.8, { publishDate: 'not-a-date' })], NOW);
+
+    expect(out[0].timeliness).toBeCloseTo(0.5, 5);
+    expect(out[0].caution).toBeUndefined();
+  });
+
+  it('空候选列表返回空数组，不抛错', async () => {
+    const reranker = new Reranker();
+    const out = await reranker.rerank('胸痛', [], NOW);
+
+    expect(out).toHaveLength(0);
   });
 });
 
