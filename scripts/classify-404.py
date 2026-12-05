@@ -4,8 +4,9 @@ v5.0试点扩展（M184角色验证）e2e 404 路由三分类脚本（只读）�
 读取 reports/e2e-404.txt + 扫描 src/bff/routes 的 path 字面量，输出分类统计与 A 类清单。
 """
 import os, re, json, glob
+from pathlib import Path
 
-ROOT = r"C:\Users\lenovo\Doubao\chats\2026-09-14\new-chat-1"
+ROOT = str(Path(__file__).resolve().parent.parent)
 
 # 1. 读 404 清单
 routes = []

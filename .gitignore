@@ -10,6 +10,7 @@ node_modules/
 dist/
 build/
 out/
+**/target/
 *.tsbuildinfo
 tsconfig.tsbuildinfo
 
@@ -151,5 +152,26 @@ reports/consult-rebuild/
 reports/patrol/patrol-????????-????.md
 !reports/patrol/patrol-*-mainline.md
 !reports/patrol/patrol-*-p5-*.md
+# 其余另路巡检过程快照（专题切片 p0–p4、两小时报、轮次归档、扫描取证、专题冒烟），非主线 mainline/p5 交付物，不入库
+reports/patrol/_scan_*.md
+reports/patrol/round*-*.md
+reports/patrol/patrol-*-two-hour.md
+reports/patrol/patrol-*-workbench-smoke.md
+reports/patrol/patrol-*-his-emr.md
+reports/patrol/patrol-*-p1p2.md
+reports/patrol/patrol-*-p2-five.md
+reports/patrol/patrol-*-m86p.md
+reports/patrol/patrol-*-verify.md
+reports/patrol/patrol-*-login-demo.md
+reports/patrol/patrol-*-p0-*.md
+reports/patrol/patrol-*-p1-*.md
+reports/patrol/patrol-*-p2-*.md
+reports/patrol/patrol-*-p3-*.md
+reports/patrol/patrol-*-p4-*.md
+# 根目录迁移/探测临时脚本与临时文本（本地保留，不入库）
+/_mig_probe.ts
+/_serial_rep.ps1
+/_sweep.ps1
+services-java/_rep_*.txt
 # 本地 PostgreSQL/pgAdmin 安装目录（967MB 二进制发行版，严禁入库；已跟踪文件需 git rm -r --cached pgsql 撤出索引）
 pgsql/

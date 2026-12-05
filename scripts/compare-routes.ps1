@@ -1,5 +1,5 @@
 # Compare routes/*.ts files vs imports in server.ts
-$root = 'C:\Users\lenovo\Doubao\chats\2026-09-14\new-chat-1'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $root
 
 $serverContent = [System.IO.File]::ReadAllText('src\bff\server.ts')

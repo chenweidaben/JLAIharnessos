@@ -2,9 +2,11 @@
 """提取docx中的所有图片"""
 import zipfile
 import os
+from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent.parent
 DOC_PATH = r"C:\claudecode5.1.118\全诊产品说明.docx"
-OUT_DIR = r"C:\Users\lenovo\Doubao\chats\2026-09-14\new-chat-1\docs\requirements\images"
+OUT_DIR = str(ROOT / "docs" / "requirements" / "images")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 with zipfile.ZipFile(DOC_PATH, 'r') as z:

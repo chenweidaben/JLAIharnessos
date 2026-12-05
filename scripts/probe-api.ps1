@@ -1,6 +1,6 @@
 # Probe all API paths called by frontend against local BFF
 $ErrorActionPreference = 'Continue'
-$root = 'C:\Users\lenovo\Doubao\chats\2026-09-14\new-chat-1'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $root
 
 $files = Get-ChildItem -Recurse -Path 'web\src' -Include *.ts,*.tsx -File

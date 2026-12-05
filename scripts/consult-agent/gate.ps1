@@ -22,7 +22,7 @@
 # ============================================================================
 
 $ErrorActionPreference = "Continue"
-$root = "C:\Users\lenovo\Doubao\chats\2026-09-14\new-chat-1"
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $root
 
 $logDir = Join-Path $root "reports\consult-deepen\round1-gate"
