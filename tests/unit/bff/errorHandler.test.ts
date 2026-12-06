@@ -67,11 +67,12 @@ describe('withErrorHandler - 正常透传与异常收敛', () => {
       throw new Error('boom-secret-stack-trace / select * from secret');
     });
     expect(res.status).toBe(500);
-    const body = await readBody(res);
+    // json 走 clone 副本、text 走原响应，避免同一 body 被重复消费而加锁
+    const body = (await res.clone().json()) as ApiResponse<unknown>;
     expect(body.code).toBe(ErrorCode.INTERNAL_ERROR);
     expect(body.message).toBe('服务器内部错误，请联系管理员');
     expect(body.traceId).toBe('trc_err_test');
-    const text = await res.clone().text();
+    const text = await res.text();
     expect(text).not.toContain('boom-secret');
     expect(text).not.toContain('secret');
   });

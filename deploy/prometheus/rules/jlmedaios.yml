@@ -1,6 +1,6 @@
 # ============================================================================
 # 健澜AI原生医院操作系统OS — Prometheus 告警规则
-# 指标来源：BFF /metrics。注意：当前指标名仍带 gangos_ 前缀（由 src BFF 上报，
+# 指标来源：BFF /metrics。注意：当前指标名仍带 jianlan_ 前缀（由 src BFF 上报，
 # 与前端监控表达式耦合；指标前缀统一改名随 src 侧重构一并处理，本文件不单独替换 expr）。
 # exporter（PG/Redis/Kafka/Nginx）接入后可在本文件追加对应规则。阈值为基线建议，
 # 生产请按科室 SLO 调整。
@@ -22,7 +22,7 @@ groups:
           description: 'Prometheus 连续 2 分钟无法抓取 BFF /metrics，请检查 Pod/容器、网络与发布状态。'
 
       - alert: JlmedaiosBFFRestarted
-        expr: resets(gangos_up[1h]) > 0
+        expr: resets(jianlan_up[1h]) > 0
         for: 0m
         labels:
           severity: warning
@@ -37,9 +37,9 @@ groups:
       - alert: JlmedaiosHighErrorRate
         expr: |
           (
-            sum(rate(gangos_http_requests_total{job="bff",code=~"5.."}[5m]))
+            sum(rate(jianlan_http_requests_total{job="bff",code=~"5.."}[5m]))
             /
-            clamp_min(sum(rate(gangos_http_requests_total{job="bff"}[5m])), 1e-9)
+            clamp_min(sum(rate(jianlan_http_requests_total{job="bff"}[5m])), 1e-9)
           ) > 0.05
         for: 5m
         labels:
@@ -52,7 +52,7 @@ groups:
       - alert: JlmedaiosHighLatencyP95
         expr: |
           histogram_quantile(0.95,
-            sum by (le) (rate(gangos_http_request_duration_seconds_bucket{job="bff"}[5m]))
+            sum by (le) (rate(jianlan_http_request_duration_seconds_bucket{job="bff"}[5m]))
           ) > 1
         for: 5m
         labels:
@@ -63,7 +63,7 @@ groups:
           description: '近 5 分钟 P95={{ $value }}s，关注 HIS/LIS 聚合接口、数据库与缓存。'
 
       - alert: JlmedaiosRateLimited
-        expr: sum(rate(gangos_http_requests_total{job="bff",code="429"}[5m])) > 0.5
+        expr: sum(rate(jianlan_http_requests_total{job="bff",code="429"}[5m])) > 0.5
         for: 10m
         labels:
           severity: warning
@@ -78,9 +78,9 @@ groups:
       - alert: JlmedaiosAgentFailureRate
         expr: |
           (
-            sum(rate(gangos_agent_runs_total{status="failed"}[10m]))
+            sum(rate(jianlan_agent_runs_total{status="failed"}[10m]))
             /
-            clamp_min(sum(rate(gangos_agent_runs_total[10m])), 1e-9)
+            clamp_min(sum(rate(jianlan_agent_runs_total[10m])), 1e-9)
           ) > 0.1
         for: 10m
         labels:
@@ -93,7 +93,7 @@ groups:
       - alert: JlmedaiosAgentRunTooLong
         expr: |
           histogram_quantile(0.95,
-            sum by (le) (rate(gangos_agent_run_duration_seconds_bucket[10m]))
+            sum by (le) (rate(jianlan_agent_run_duration_seconds_bucket[10m]))
           ) > 30
         for: 10m
         labels:
@@ -106,9 +106,9 @@ groups:
       - alert: JlmedaiosToolFailureRate
         expr: |
           (
-            sum(rate(gangos_tool_calls_total{result!="success"}[10m]))
+            sum(rate(jianlan_tool_calls_total{result!="success"}[10m]))
             /
-            clamp_min(sum(rate(gangos_tool_calls_total[10m])), 1e-9)
+            clamp_min(sum(rate(jianlan_tool_calls_total[10m])), 1e-9)
           ) > 0.1
         for: 10m
         labels:
@@ -122,7 +122,7 @@ groups:
   - name: jlmedaios-clinical-safety
     rules:
       - alert: JlmedaiosCriticalValueBurst
-        expr: sum(increase(gangos_cds_alerts_total{severity="critical"}[15m])) > 20
+        expr: sum(increase(jianlan_cds_alerts_total{severity="critical"}[15m])) > 20
         for: 0m
         labels:
           severity: warning

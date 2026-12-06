@@ -32,9 +32,9 @@ describe('业务指标埋点', () => {
       }),
     ).toBeGreaterThanOrEqual(1);
     const out = renderMetrics();
-    expect(out).toContain('gangos_agent_runs_total');
+    expect(out).toContain('jianlan_agent_runs_total');
     expect(out).toContain('agent="metrics-test-agent"');
-    expect(out).toContain('gangos_agent_run_duration_seconds_count');
+    expect(out).toContain('jianlan_agent_run_duration_seconds_count');
   });
 
   it('记录医疗工具调用结果分类', () => {
@@ -48,7 +48,7 @@ describe('业务指标埋点', () => {
     recordToolCall({ tool: 'metrics_test_tool', category: 'test', risk: 'high', result: 'success' });
     recordToolCall({ tool: 'metrics_test_tool', category: 'test', risk: 'high', result: 'denied' });
     expect(businessMetrics.toolCalls.getValue(labels)).toBe(before + 1);
-    expect(renderMetrics()).toContain('gangos_tool_calls_total');
+    expect(renderMetrics()).toContain('jianlan_tool_calls_total');
   });
 
   it('记录 CDS 提醒的类型与级别', () => {
@@ -57,7 +57,7 @@ describe('业务指标埋点', () => {
     recordCdsAlert({ kind: 'block', severity: 'critical' });
     recordCdsAlert({ kind: 'alert', severity: 'warning' });
     expect(businessMetrics.cdsAlerts.getValue(labels)).toBe(before + 1);
-    expect(renderMetrics()).toContain('gangos_cds_alerts_total');
+    expect(renderMetrics()).toContain('jianlan_cds_alerts_total');
   });
 
   it('记录人工任务处置结局', () => {
@@ -68,6 +68,6 @@ describe('业务指标埋点', () => {
     recordHumanTask('cancelled');
     expect(businessMetrics.humanTasks.getValue({ outcome: 'approved' })).toBe(before + 1);
     expect(businessMetrics.humanTasks.getValue({ outcome: 'rejected' })).toBeGreaterThanOrEqual(1);
-    expect(renderMetrics()).toContain('gangos_human_tasks_total');
+    expect(renderMetrics()).toContain('jianlan_human_tasks_total');
   });
 });

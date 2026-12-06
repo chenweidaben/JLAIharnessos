@@ -81,7 +81,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum(rate(gangos_http_requests_total{job=\"bff\"}[5m]))",
+          "expr": "sum(rate(jianlan_http_requests_total{job=\"bff\"}[5m]))",
           "refId": "A"
         }
       ]
@@ -128,7 +128,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum(rate(gangos_http_requests_total{job=\"bff\",code=~\"5..\"}[5m])) / clamp_min(sum(rate(gangos_http_requests_total{job=\"bff\"}[5m])), 1e-9)",
+          "expr": "sum(rate(jianlan_http_requests_total{job=\"bff\",code=~\"5..\"}[5m])) / clamp_min(sum(rate(jianlan_http_requests_total{job=\"bff\"}[5m])), 1e-9)",
           "refId": "A"
         }
       ]
@@ -175,7 +175,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(gangos_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(jianlan_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
           "refId": "A"
         }
       ]
@@ -222,7 +222,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "gangos_ws_connections",
+          "expr": "jianlan_ws_connections",
           "refId": "A"
         }
       ]
@@ -287,7 +287,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum by (route) (rate(gangos_http_requests_total{job=\"bff\"}[5m]))",
+          "expr": "sum by (route) (rate(jianlan_http_requests_total{job=\"bff\"}[5m]))",
           "refId": "A",
           "legendFormat": "{{route}}"
         }
@@ -336,7 +336,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum by (code) (rate(gangos_http_requests_total{job=\"bff\"}[5m]))",
+          "expr": "sum by (code) (rate(jianlan_http_requests_total{job=\"bff\"}[5m]))",
           "refId": "A",
           "legendFormat": "{{code}}"
         }
@@ -385,7 +385,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "histogram_quantile(0.50, sum by (le) (rate(gangos_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(jianlan_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
           "refId": "A",
           "legendFormat": "P50"
         },
@@ -394,7 +394,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(gangos_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(jianlan_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
           "refId": "B",
           "legendFormat": "P95"
         },
@@ -403,7 +403,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(gangos_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(jianlan_http_request_duration_seconds_bucket{job=\"bff\"}[5m])))",
           "refId": "C",
           "legendFormat": "P99"
         }
@@ -469,7 +469,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum by (agent) (rate(gangos_agent_runs_total[10m]))",
+          "expr": "sum by (agent) (rate(jianlan_agent_runs_total[10m]))",
           "refId": "A",
           "legendFormat": "{{agent}}"
         }
@@ -518,7 +518,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum(rate(gangos_agent_runs_total{status=\"failed\"}[10m])) / clamp_min(sum(rate(gangos_agent_runs_total[10m])), 1e-9)",
+          "expr": "sum(rate(jianlan_agent_runs_total{status=\"failed\"}[10m])) / clamp_min(sum(rate(jianlan_agent_runs_total[10m])), 1e-9)",
           "refId": "A",
           "legendFormat": "失败率"
         }
@@ -567,7 +567,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(gangos_agent_run_duration_seconds_bucket[10m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(jianlan_agent_run_duration_seconds_bucket[10m])))",
           "refId": "A",
           "legendFormat": "P95"
         }
@@ -616,7 +616,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum by (outcome) (rate(gangos_human_tasks_total[10m]))",
+          "expr": "sum by (outcome) (rate(jianlan_human_tasks_total[10m]))",
           "refId": "A",
           "legendFormat": "{{outcome}}"
         }
@@ -682,7 +682,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum by (category) (rate(gangos_tool_calls_total[10m]))",
+          "expr": "sum by (category) (rate(jianlan_tool_calls_total[10m]))",
           "refId": "A",
           "legendFormat": "{{category}}"
         }
@@ -731,7 +731,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum(rate(gangos_tool_calls_total{result!=\"success\"}[10m])) / clamp_min(sum(rate(gangos_tool_calls_total[10m])), 1e-9)",
+          "expr": "sum(rate(jianlan_tool_calls_total{result!=\"success\"}[10m])) / clamp_min(sum(rate(jianlan_tool_calls_total[10m])), 1e-9)",
           "refId": "A",
           "legendFormat": "失败率"
         }
@@ -780,7 +780,7 @@
             "type": "prometheus",
             "uid": "jianlan-prometheus"
           },
-          "expr": "sum by (severity) (increase(gangos_cds_alerts_total[15m]))",
+          "expr": "sum by (severity) (increase(jianlan_cds_alerts_total[15m]))",
           "refId": "A",
           "legendFormat": "{{severity}}"
         }

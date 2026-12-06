@@ -55,7 +55,7 @@ describe('MfaSettings', () => {
     status.mockResolvedValue({ enabled: false, remainingBackupCodes: 0 });
     enroll.mockResolvedValue({
       secret: 'JBSWY3DPK5XXE3DE',
-      otpauthUri: 'otpauth://totp/test?secret=JBSWY3DPK5XXE3DE&issuer=gangos',
+      otpauthUri: 'otpauth://totp/test?secret=JBSWY3DPK5XXE3DE&issuer=jianlan',
     });
     confirm.mockResolvedValue({ backupCodes: BACKUP });
     renderMfa();

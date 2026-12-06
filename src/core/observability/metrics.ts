@@ -5,7 +5,7 @@
  * BFF 层（src/bff/observability/metrics.ts）复用同一进程级注册中心补充
  * HTTP/WebSocket 指标并统一渲染暴露给 Prometheus。
  *
- * 指标名统一使用 gangos_ 前缀。标签基数控制：严禁把 patientId、traceId、
+ * 指标名统一使用 jianlan_ 前缀。标签基数控制：严禁把 patientId、traceId、
  * 自由文本作为标签值，避免时序爆炸。
  *
  * Copyright (c) 2026 健澜科技. Licensed under Apache-2.0.
@@ -203,27 +203,27 @@ export const registry = new MetricsRegistry();
 /** 业务与运行时指标集合（Grafana / 告警规则以此处指标名为准） */
 export const businessMetrics = {
   agentRuns: registry.register(
-    new Counter('gangos_agent_runs_total', '智能体运行次数', ['agent', 'status', 'trigger']),
+    new Counter('jianlan_agent_runs_total', '智能体运行次数', ['agent', 'status', 'trigger']),
   ),
   agentRunDuration: registry.register(
     new Histogram(
-      'gangos_agent_run_duration_seconds',
+      'jianlan_agent_run_duration_seconds',
       '智能体运行时长（秒）',
       ['agent', 'trigger'],
     ),
   ),
   toolCalls: registry.register(
     new Counter(
-      'gangos_tool_calls_total',
+      'jianlan_tool_calls_total',
       '医疗工具调用次数',
       ['tool', 'category', 'risk', 'result'],
     ),
   ),
   humanTasks: registry.register(
-    new Counter('gangos_human_tasks_total', '人工在环任务处理次数', ['outcome']),
+    new Counter('jianlan_human_tasks_total', '人工在环任务处理次数', ['outcome']),
   ),
   cdsAlerts: registry.register(
-    new Counter('gangos_cds_alerts_total', 'CDS 临床决策提醒次数', ['kind', 'severity']),
+    new Counter('jianlan_cds_alerts_total', 'CDS 临床决策提醒次数', ['kind', 'severity']),
   ),
 };
 

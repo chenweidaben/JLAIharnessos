@@ -80,11 +80,11 @@ describe('MetricsRegistry', () => {
   it('单例渲染包含内置指标与 up=1', () => {
     recordHttpRequest({ method: 'GET', route: '/health', code: 200, durationSeconds: 0.001 });
     const out = renderMetrics();
-    expect(out).toContain('gangos_up 1');
-    expect(out).toContain('gangos_http_requests_total');
-    expect(out).toContain('gangos_http_request_duration_seconds_bucket');
+    expect(out).toContain('jianlan_up 1');
+    expect(out).toContain('jianlan_http_requests_total');
+    expect(out).toContain('jianlan_http_request_duration_seconds_bucket');
     // 路由使用模板标签，不泄露高基数路径
     expect(out).toContain('route="/health"');
-    expect(metrics.httpRequests.name).toBe('gangos_http_requests_total');
+    expect(metrics.httpRequests.name).toBe('jianlan_http_requests_total');
   });
 });

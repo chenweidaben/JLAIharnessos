@@ -31,14 +31,17 @@ export interface KeyOp {
 export type KeyOpInput = Omit<KeyOp, 'at'>;
 
 // 进程启动时生成一次：hostname-pid-rand6，保证多实例不撞文件
-// 注意：Math.random().toString(36) 在极罕见情况下可能短于 6 字符（甚至空串），
+// 注意 1：Math.random().toString(36) 在极罕见情况下可能短于 6 字符（甚至空串），
 // 会导致文件名出现连续 "--"，清理正则永远匹配不到、文件永久滞留。
 // 这里兜底到固定长度，保证文件名稳定可解析。
+// 注意 2：hostname 可能是中文等非 ASCII 名（如部分内网主机名），清洗字母数字后
+// 段落会变空，同样会产生连续 "--" 并使清理正则失配；空段回退固定标识 "host"。
 function randomSuffix(): string {
   const s = Math.random().toString(36).slice(2, 8);
   return s.length >= 6 ? s : (s + '000000').slice(0, 6);
 }
-const INSTANCE_ID = `${hostname().replace(/[^a-zA-Z0-9]/g, '')}-${process.pid}-${randomSuffix()}`;
+const hostPart = hostname().replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'host';
+const INSTANCE_ID = `${hostPart}-${process.pid}-${randomSuffix()}`;
 
 function storeDir(): string {
   return process.env.WORM_STORE_DIR ?? 'logs/worm-store';
