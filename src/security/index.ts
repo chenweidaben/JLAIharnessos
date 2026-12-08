@@ -88,6 +88,7 @@ export {
   ID_CARD_RULE,
   maskAddress,
   maskEmail,
+  maskIp,
   maskName,
   maskString,
   MEDICAL_RECORD_NO_RULE,

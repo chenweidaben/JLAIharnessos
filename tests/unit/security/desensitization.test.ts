@@ -7,10 +7,12 @@
 import { describe, expect, test } from 'bun:test';
 import {
   DesensitizationEngine,
+  applyRuleToValue,
   maskString,
   maskName,
   maskEmail,
   maskAddress,
+  maskIp,
   generalizeAge,
   generalizeDate,
   hashDesensitize,
@@ -267,5 +269,74 @@ describe('DesensitizationEngine', () => {
   test('工厂函数创建引擎', () => {
     const e = new (require('../../../src/security').DesensitizationEngine)();
     expect(e).toBeDefined();
+  });
+});
+
+describe('DesensitizationUtils - maskIp', () => {
+  test('IPv4 保留前两段', () => {
+    expect(maskIp('192.168.1.100')).toBe('192.168.*.*');
+  });
+
+  test('IPv6 保留首段', () => {
+    expect(maskIp('2001:db8::1')).toBe('2001:****');
+  });
+
+  test('非法格式整体掩码', () => {
+    expect(maskIp('abc')).toBe('***');
+  });
+
+  test('空字符串返回空', () => {
+    expect(maskIp('')).toBe('');
+  });
+});
+
+describe('DesensitizationUtils - applyRuleToValue', () => {
+  test('默认手机号分派：保留前3后4', () => {
+    expect(applyRuleToValue('13812345678', SensitiveFieldType.PHONE)).toBe('138****5678');
+  });
+
+  test('默认身份证分派：保留前6后4', () => {
+    expect(applyRuleToValue('110101199001011234', SensitiveFieldType.ID_CARD)).toBe(
+      '110101********1234',
+    );
+  });
+
+  test('自定义规则覆盖前缀/后缀/掩码字符', () => {
+    expect(
+      applyRuleToValue(
+        '13812345678',
+        SensitiveFieldType.PHONE,
+        {
+          fieldType: SensitiveFieldType.PHONE,
+          keepPrefix: 4,
+          keepSuffix: 2,
+          maskChar: '#',
+        } as never,
+      ),
+    ).toBe('1381#####78');
+  });
+
+  test('年龄为数字时按区间泛化', () => {
+    expect(applyRuleToValue('47', SensitiveFieldType.AGE)).toBe('45-49岁');
+  });
+
+  test('年龄为非数字时原值返回', () => {
+    expect(applyRuleToValue('未知', SensitiveFieldType.AGE)).toBe('未知');
+  });
+
+  test('出生日期按年泛化', () => {
+    expect(applyRuleToValue('1990-01-15', SensitiveFieldType.DATE_OF_BIRTH)).toBe('1990年');
+  });
+
+  test('IP 地址走 maskIp 分派', () => {
+    expect(applyRuleToValue('10.0.0.8', SensitiveFieldType.IP_ADDRESS)).toBe('10.0.*.*');
+  });
+
+  test('空值原样返回', () => {
+    expect(applyRuleToValue('', SensitiveFieldType.PHONE)).toBe('');
+  });
+
+  test('未知类型整体掩码', () => {
+    expect(applyRuleToValue('abc', 'unknown' as never)).toBe('***');
   });
 });

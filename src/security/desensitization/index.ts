@@ -23,6 +23,7 @@ export {
   hashDesensitize,
   maskAddress,
   maskEmail,
+  maskIp,
   maskName,
   maskString,
 } from './DesensitizationUtils';
