@@ -143,7 +143,7 @@
 | R-5 | P3 | `tests/integration` 需要 CI 提供 PG+Redis 服务容器才能纳入门禁（`CI_WITH_DOCKER=1` 已预留） |
 | R-6 | P3 | `bun test <dir>` 子串匹配陷阱：CI 门禁脚本已按分桶执行规避 |
 | R-7 | ~~P3~~ | **已解决（第四轮）**：本机已定位 JDK 17（`C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`）与 Maven 3.9.9（`~/Tools/apache-maven-3.9.9`），网关模块编译通过 |
-| R-8 | P2 | **仓库混入 967MB 本地 PostgreSQL/pgAdmin 二进制发行版**（`pgsql/`，17 493 个文件已进入 git 索引；当前提交包 22.5MB 说明尚未进入历史，撤出成本低）：已加入 `.gitignore`；需执行 `git rm -r --cached pgsql` 撤出索引（索引变更属 VCS 操作，留给负责人确认执行） |
+| R-8 | ~~P2~~ | **已解决**：`pgsql/` 本地 PostgreSQL/pgAdmin 二进制发行版（17 493 个跟踪文件、本地约 910MB）已执行 `git rm -r --cached pgsql` 撤出索引；本地文件保留，`.gitignore` 的 `pgsql/` 规则就位，后续 clone 不再随源码下发，二进制由部署方自备 |
 | R-9 | P2 | **Prettier 格式债**：4 186 个文件未按 prettier 格式化（历史从未执行过）。建议择机做一次性 `prettier --write` 专项提交（避开在途分支窗口期），随后把 `ci.sh` 第 3 步从建议项改为硬门禁 |
 
 ## 八、第四轮新增交付物
