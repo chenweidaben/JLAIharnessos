@@ -15,6 +15,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHmac } from 'node:crypto';
+
 import { afterEach, describe, expect, it, mock } from 'bun:test';
 
 import {
@@ -92,6 +94,52 @@ describe('signJwt / verifyJwt - 签验往返与拒绝分支', () => {
   it('expiresInSec=0 令牌即过期，验签返回 null', () => {
     const token = signJwt({ sub: 'u-1', name: '李四', roles: ['doctor'] }, 0);
     expect(verifyJwt(token)).toBeNull();
+  });
+
+  describe('签名正确但负载不合规的令牌一律拒绝', () => {
+    const b64url = (s: string): string => Buffer.from(s).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+    /** 用与运行时相同的算法为任意负载 JSON 文本签名（签名有效，仅负载字段不合规） */
+    const craftRaw = (payloadJson: string): string => {
+      const header = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+      const body = b64url(payloadJson);
+      const sig = createHmac('sha256', process.env.JWT_SECRET as string).update(`${header}.${body}`).digest();
+      return `${header}.${body}.${sig.toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')}`;
+    };
+    const craft = (payload: Record<string, unknown>): string => craftRaw(JSON.stringify(payload));
+    const now = Math.floor(Date.now() / 1000);
+
+    it('对照组：字段齐全的签名负载可通过', () => {
+      process.env.JWT_SECRET = 'hardening-test-secret';
+      expect(verifyJwt(craft({ sub: 'u-1', name: 'x', roles: ['doctor'], iss: 'jianlan-bff', nbf: now - 1, exp: now + 600 }))).not.toBeNull();
+    });
+
+    it('缺少 exp（永不过期令牌）→ null', () => {
+      process.env.JWT_SECRET = 'hardening-test-secret';
+      expect(verifyJwt(craft({ sub: 'u-1', name: 'x', roles: ['admin'], iss: 'jianlan-bff', nbf: now - 1 }))).toBeNull();
+    });
+
+    it('exp 为字符串 / 非数值 → null', () => {
+      process.env.JWT_SECRET = 'hardening-test-secret';
+      expect(verifyJwt(craft({ sub: 'u-1', name: 'x', roles: [], iss: 'jianlan-bff', exp: String(now + 600) }))).toBeNull();
+      expect(verifyJwt(craft({ sub: 'u-1', name: 'x', roles: [], iss: 'jianlan-bff', exp: 'never' }))).toBeNull();
+    });
+
+    it('exp 为溢出数值（JSON 解析为 Infinity，等价永不过期）→ null', () => {
+      process.env.JWT_SECRET = 'hardening-test-secret';
+      expect(verifyJwt(craftRaw(`{"sub":"u-1","name":"x","roles":[],"iss":"jianlan-bff","exp":1e400}`))).toBeNull();
+    });
+
+    it('缺少 sub 或 sub 为空串 / 非字符串 → null', () => {
+      process.env.JWT_SECRET = 'hardening-test-secret';
+      expect(verifyJwt(craft({ name: 'x', roles: ['admin'], iss: 'jianlan-bff', exp: now + 600 }))).toBeNull();
+      expect(verifyJwt(craft({ sub: '', name: 'x', roles: ['admin'], iss: 'jianlan-bff', exp: now + 600 }))).toBeNull();
+      expect(verifyJwt(craft({ sub: 42, name: 'x', roles: ['admin'], iss: 'jianlan-bff', exp: now + 600 }))).toBeNull();
+    });
+
+    it('nbf 为非数值 → null', () => {
+      process.env.JWT_SECRET = 'hardening-test-secret';
+      expect(verifyJwt(craft({ sub: 'u-1', name: 'x', roles: [], iss: 'jianlan-bff', nbf: 'soon', exp: now + 600 }))).toBeNull();
+    });
   });
 });
 

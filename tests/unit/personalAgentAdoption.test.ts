@@ -88,8 +88,11 @@ describe('computeAdoptionRate', () => {
   });
 
   it('时间窗口外的数据被过滤', () => {
+    // 窗口起点取 1.5 天前：夹具行为 1 天前（窗口内）与 2~6 天前（窗口外），
+    // 两侧与边界各留 ≥0.5 天余量。此前取 2 天前会与第 2 条夹具行「恰好落在边界」，
+    // 夹具构造与断言执行处于同一毫秒时该行被纳入窗口，造成偶发失败。
     const result = computeAdoptionRate(rows, doctorA, {
-      from: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
+      from: new Date(Date.now() - 1.5 * 24 * 3600 * 1000).toISOString(),
     });
     // 只有 1 天前的 adopted 一条
     expect(result.totalResolved).toBe(1);

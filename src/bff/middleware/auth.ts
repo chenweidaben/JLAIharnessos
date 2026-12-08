@@ -13,6 +13,7 @@
 import * as crypto from 'node:crypto';
 
 import { isProductionEnv } from '../config/runtimeEnv';
+import { sanitizeTraceId } from '../http/requestGuards';
 import { type ApiResponse, type Ctx, ErrorCode, fail, json, newTraceId } from '../types';
 
 /* ------------------------------------------------------------------ */
@@ -114,8 +115,12 @@ export function verifyJwt(token: string): JwtPayload | null {
 
   const now = Math.floor(Date.now() / 1000);
   if (payload.iss !== JWT_ISSUER) return null;
+  // 必须携带有效期与主体：缺少 exp 的令牌等于永不过期，缺少 sub 的令牌无法归属到用户
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) return null;
+  if (typeof payload.sub !== 'string' || payload.sub.length === 0) return null;
+  if (payload.nbf !== undefined && (typeof payload.nbf !== 'number' || !Number.isFinite(payload.nbf))) return null;
   if (payload.nbf && now < payload.nbf) return null;
-  if (payload.exp && now >= payload.exp) return null;
+  if (now >= payload.exp) return null;
   return payload;
 }
 
@@ -354,6 +359,7 @@ export function newCtx(
       }
     },
     user: null,
-    traceId: req.headers.get('x-trace-id') ?? newTraceId(),
+    // 客户端 traceId 经规范化后才回显（限长、拒绝控制字符），避免日志注入与超大回显
+    traceId: sanitizeTraceId(req.headers.get('x-trace-id'), newTraceId),
   };
 }

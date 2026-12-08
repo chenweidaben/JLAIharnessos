@@ -1,29 +1,35 @@
-# 健澜科技数智医院智能体 - 本地 CI 脚本
-# Copyright (c) 2026 健澜科技. All rights reserved.
+# 健澜AI原生医院操作系统OS - 本地 CI 质量门禁（PowerShell 入口）
+# Copyright (c) 2026 健澜科技有限公司. Licensed under Apache-2.0.
 #
-# 在本地完整跑一遍 CI 流水线：类型检查 → Lint → 格式 → 单测 → 构建
-# 用法：powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
+# PowerShell 侧只做转发：门禁的步骤、判定口径与基线全部以 scripts/ci.sh 为单一事实来源，
+# 避免 PowerShell 与 Bash 两套脚本各自演化后判定不一致（旧版本地脚本调用 lint:ci /
+# format:check，在基线上必然失败，从未跑通）。
+#
+# 用法：
+#   powershell -ExecutionPolicy Bypass -File scripts/ci.ps1            # 全部门禁
+#   powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 -Fast      # 跳过前端 vitest
+#
+# 可选环境变量（与 scripts/ci.sh 一致）：
+#   CI_WITH_DOCKER=1   拉起 PG/Redis 容器并运行 tests/integration
+#   CI_SKIP_PYTHON=1   跳过 services-python 的 pytest
+
+param(
+    [switch]$Fast
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-function Invoke-Step {
-    param([string]$Name, [scriptblock]$Action)
-    Write-Host "`n[CI] ===> $Name" -ForegroundColor Cyan
-    & $Action
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "[CI] ✗ 步骤失败：$Name" -ForegroundColor Red
-        exit $LASTEXITCODE
-    }
+$bash = Get-Command bash -ErrorAction SilentlyContinue
+if (-not $bash) {
+    Write-Host "[CI] 未找到 bash（需安装 Git for Windows 并确保其 usr\bin 在 PATH 中）" -ForegroundColor Red
+    exit 2
 }
 
-Write-Host "[CI] 健澜科技数智医院智能体 - 本地 CI 流水线" -ForegroundColor Green
+$args = @('scripts/ci.sh')
+if ($Fast) { $args += '--fast' }
 
-Invoke-Step 'TypeScript 类型检查' { bun run typecheck }
-Invoke-Step 'ESLint 检查' { bun run lint:ci }
-Invoke-Step 'Prettier 格式检查' { bun run format:check }
-Invoke-Step '单元测试' { bun run test:unit }
-Invoke-Step '生产构建' { bun run build }
-
-Write-Host "`n[CI] ✓ 全部步骤通过，可以提交并推送。" -ForegroundColor Green
+Write-Host "[CI] 健澜AI原生医院操作系统OS - 本地 CI 质量门禁（转发到 scripts/ci.sh）" -ForegroundColor Green
+& $bash.Source @args
+exit $LASTEXITCODE

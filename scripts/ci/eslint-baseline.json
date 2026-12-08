@@ -1,0 +1,1707 @@
+{
+  "src/bff/agents/agentAdmission.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/agents/agentEngine.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/agents/inpatient/dischargeSchema.ts": {
+    "@typescript-eslint/restrict-template-expressions": 1
+  },
+  "src/bff/agents/inpatient/types.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 1
+  },
+  "src/bff/agents/modelHealthProbe.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/agents/modelProvider.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/agents/modelRegistry.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/agents/modelRouter.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/agents/outpatient/draftSchema.ts": {
+    "@typescript-eslint/restrict-template-expressions": 1
+  },
+  "src/bff/agents/roundReportService.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/agentContextAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/agentRuntimeAggregator.ts": {
+    "@typescript-eslint/no-unsafe-enum-comparison": 4,
+    "@typescript-eslint/no-empty-function": 1
+  },
+  "src/bff/aggregators/apiGatewayAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 1,
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/autoLearnAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 7
+  },
+  "src/bff/aggregators/backupAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 1
+  },
+  "src/bff/aggregators/billAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/bff/aggregators/bloodQualityAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/budgetDeepAggregator.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/aggregators/chatAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1,
+    "@typescript-eslint/no-empty-function": 1
+  },
+  "src/bff/aggregators/consultationAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1,
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/dataImportAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 1
+  },
+  "src/bff/aggregators/dataMaskingAggregator.ts": {
+    "@typescript-eslint/no-unsafe-return": 1
+  },
+  "src/bff/aggregators/deepPrescriptionReviewAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/bff/aggregators/deptCockpitAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/diagnosisSuggestionAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/dischargePlanAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/drgAuditAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 5
+  },
+  "src/bff/aggregators/drugReviewAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/e2eTestAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/bff/aggregators/eInvoicePaymentV5ReportAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/emergencyTriageAssistantAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/bff/aggregators/exportCsv.ts": {
+    "no-irregular-whitespace": 3
+  },
+  "src/bff/aggregators/exportReportAggregator.ts": {
+    "no-irregular-whitespace": 6,
+    "@typescript-eslint/prefer-for-of": 1,
+    "@typescript-eslint/no-redundant-type-constituents": 1,
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/federatedLearningV5Aggregator.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/aggregators/fhirR4ResourcesAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/followupApptAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/groupMultiHospitalAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 10
+  },
+  "src/bff/aggregators/guideDxAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/bff/aggregators/hrDeepAggregator.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/aggregators/icuNotesAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/inpatientAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 6
+  },
+  "src/bff/aggregators/inpatientCareAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/internetPrescriptionAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/knowledgeAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1,
+    "@typescript-eslint/no-empty-function": 1
+  },
+  "src/bff/aggregators/knowledgeLinkV13Aggregator.ts": {
+    "no-useless-escape": 2
+  },
+  "src/bff/aggregators/lessonRecordAggregator.ts": {
+    "@typescript-eslint/no-base-to-string": 2
+  },
+  "src/bff/aggregators/logisticsDeepAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/mdtTreatmentPlanAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/medAdminAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/medicalGraphAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 5
+  },
+  "src/bff/aggregators/medicalQaAggregator.ts": {
+    "no-useless-escape": 1
+  },
+  "src/bff/aggregators/medicalRecordDraftAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/migrationStatusAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 3
+  },
+  "src/bff/aggregators/mobileNursingAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/monthlyWisdomReportAggregator.ts": {
+    "no-irregular-whitespace": 2
+  },
+  "src/bff/aggregators/notificationCenterAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/nurseHandoffAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/nursingDeepAggregator.ts": {
+    "@typescript-eslint/prefer-find": 2
+  },
+  "src/bff/aggregators/nursingHandoverAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1,
+    "@typescript-eslint/prefer-nullish-coalescing": 1,
+    "no-irregular-whitespace": 5
+  },
+  "src/bff/aggregators/opsForecastAggregator.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/aggregators/opsPredictAggregator.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/aggregators/outpatientAssistantAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/outpatientRegisterTradeAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 2
+  },
+  "src/bff/aggregators/pathwayAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/pathwayVarianceAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/patientFeedbackAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/patientGuideAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2,
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/patientMobileAggregator.ts": {
+    "no-control-regex": 1
+  },
+  "src/bff/aggregators/patientPortalV2Aggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/performanceBenchmarkAggregator.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2
+  },
+  "src/bff/aggregators/pharmacyAssistantAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/pulmonologyV5ReportAggregator.ts": {
+    "no-dupe-else-if": 1
+  },
+  "src/bff/aggregators/qcRectificationAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/aggregators/rectificationAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/rehabTreatmentAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/reportExportAggregator.ts": {
+    "no-irregular-whitespace": 3,
+    "@typescript-eslint/restrict-template-expressions": 1,
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/aggregators/risAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1,
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/satisfactionAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/satisfactionAiAggregator.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/aggregators/satisfactionDeepAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/satisfactionLoopAggregator.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/aggregators/smartTriageAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/staffMuseContextAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/systemLogAggregator.ts": {
+    "@typescript-eslint/no-unsafe-return": 1
+  },
+  "src/bff/aggregators/teachingAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/teachingOnlineAggregator.ts": {
+    "@typescript-eslint/no-base-to-string": 2
+  },
+  "src/bff/aggregators/transfusionAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 2
+  },
+  "src/bff/aggregators/treatmentPlanAggregator.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/bff/aggregators/voiceMedicalAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/aggregators/voiceRecordAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/aggregators/wardRoundSignoffAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/aggregators/webhookAggregator.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/prompt/assetRegistry.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1,
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/prompt/metricsAggregator.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/prompt/promptLoader.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/prompt/schemaGuard.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/adminApiKeys.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/adminConfig.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/adminWebhooks.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/admissionNote.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/aiDecision.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/aiFeedback.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/routes/aiIcuMonitor.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/aiNoteDraft.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/aiNursingPlan.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/aiRecord.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/alerts.ts": {
+    "@typescript-eslint/consistent-type-definitions": 1
+  },
+  "src/bff/routes/amDashboard.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/apiGateway.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/assistantDeepReview.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/assistantEmergency.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/assistantInsurance.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/assistantOutpatient.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/auditEvents.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/budgetDeep.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/cdsChecks.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3,
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/cdssDeep.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/chat.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/clinicalPathway.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/clinicalSignature.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/consentForm.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/consultRequest.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/dataGovernance.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/dataMartDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/dataWarehouse.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/deepDiagnose.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/deployConfig.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/routes/diagnoseDeep.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/diagnoseV2.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/diagnosisSuggestion.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/digitalTwin.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/digitalTwinDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/dischargeSummary.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/dispute.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/drugLifecycle.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/eSign.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/eSignature.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/edObservation.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/emrAccessAuditLogV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAccessAuditV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 4
+  },
+  "src/bff/routes/emrAccessRequestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiAdverseEventDetectV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiAnesthesiaDepthSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiArchiveCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiChronicCarePlanRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiClinicalGraphV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiClinicalGuidelineRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiClinicalPathwayRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiClinicalQaV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiCostRationalAuditV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDefectPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDefectRootCauseV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrAiDiagnosisDiffV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDietScriptRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDiffDxV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDipGroupPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDischargeFollowupRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDischargeMedRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDischargeSummaryGenV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDischargeSummaryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDrgGroupPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDrgPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDrugInteractionDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDrugInteractionV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiDxCodingV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiEmergencyObsNoteGenV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiEmergencyTriageRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiEnteralNutritionSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiExamApplyRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiExamReportSummaryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiFallRiskAssessV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiFollowupPlanRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiFollowupRemindV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiFrontpageQcCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiFrontpageQcV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiFrontpageSmartCodingV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiGenerationAssistV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrAiHaiRiskAlertV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiIcdRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiKGraphReasoningV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrAiKnowledgeRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiLabApplyAuditV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiLabCriticalAlertV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiLabInterpretDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiLabInterpretV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiMedRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiMedicationConsultReplyV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiMedicationErrorAlertV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiNursingNoteGenV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiNursingPlanRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiNursingRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiNursingRiskAssessV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiNursingSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiNutritionRiskScreenV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOpCodingV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOpRecordQcV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOrderExecTrackV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOrderRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOrderSmartReviewV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOutpatientFollowupRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOutpatientPreTriageV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiOutpatientRecordGenV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiParenteralNutritionRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPathwayRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPatientEduV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPostopAnalgesiaRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPostopProgressTrackV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPrePrescriptionReviewV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPreopAssessRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPreopAssessmentV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPreopRiskAssessV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiPrescriptionRationalAuditV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcAnnualReportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcAnomalyMonitorV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcMonthlyReportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcQuarterlyReportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcRealtimeAlertV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcRiskScoreV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcTrendForecastV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQcWeeklyReportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiQualityPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrAiRationalMedicationAuditV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRecordCompletenessCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRecordConsistencyCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRecordDefectAlertV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRecordHomogeneityCompareV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRecordQualityScoreV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRecordUtilizationAnalysisV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiReferralSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRehabAssessRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiRehabPlanRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiScoringV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiSettlementListQcV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiShiftReportGenV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiSpecialPopulationMedRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiSuggestionV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiSurgeryCodeRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiSurgeryPlanRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiTreatmentPlanRecoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAiWritingSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAllergyHistoryNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrArchiveAppointV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrArchiveAutoCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrArchiveCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrArchiveIndexV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrArchiveIntegrityV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrArchiveSearchV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrAssessment.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/emrBorrowRecordV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrChiefComplaintNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrCopyRequestApplyV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrCopyRequestManageV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrCourseNodeV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrDefectClosedLoopV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 5
+  },
+  "src/bff/routes/emrDeidentifyOutputV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrDestroyApplyV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrDiagnosisCompleteV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrDiagnosisNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrDipPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrDrgPredictV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrEventTimelineV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrExternalAuditV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrFinalQcScoreV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrFineGrainedAuthV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 5,
+    "@typescript-eslint/no-unsafe-call": 2
+  },
+  "src/bff/routes/emrGrade5.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/emrHomepageCompleteV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrHomepageLogicV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrHpiNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrLabAlertV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrLabExamNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrLoanReturnV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrMedicationNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrMedicationReviewV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrNlpEntityNormalizeV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrNlpNegationDetectV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrNlpTermStandardizeV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrNlpTimeRelationV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrPastHistoryNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrPathwayCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrPhysicalExamNlpV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/bff/routes/emrQcAiDefectClassifyDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 2,
+    "@typescript-eslint/no-unsafe-argument": 1
+  },
+  "src/bff/routes/emrQcAiDefectClassifyV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 2,
+    "@typescript-eslint/no-unsafe-argument": 1
+  },
+  "src/bff/routes/emrQcAiQaAssistantV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 2,
+    "@typescript-eslint/no-unsafe-argument": 2
+  },
+  "src/bff/routes/emrQcAiQaV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 2,
+    "@typescript-eslint/no-unsafe-argument": 2
+  },
+  "src/bff/routes/emrQcAiSimilarRecordDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 2,
+    "@typescript-eslint/no-unsafe-argument": 1
+  },
+  "src/bff/routes/emrQcAiWritingSuggestDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-argument": 4
+  },
+  "src/bff/routes/emrQcAiWritingSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 2,
+    "@typescript-eslint/no-unsafe-argument": 1
+  },
+  "src/bff/routes/emrQcAnesthesiaRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcAntibioticLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcAutoArchiveV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 6
+  },
+  "src/bff/routes/emrQcAutoDispatchV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 5,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcBestPracticeV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcClinicalPathwayLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcComplaintLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcComprehensiveDashboardV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQcConsultLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcCriticalValueLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcDataDictDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcDefectAutoRouteV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 5,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcDefectCaseLibraryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcDentistryRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcDeptImproveSuggestV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-argument": 2
+  },
+  "src/bff/routes/emrQcDeptMonthlyReportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 6
+  },
+  "src/bff/routes/emrQcDeptRankListV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQcDermatologyRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcDischargeSummaryLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcDoctorProfileV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQcEmergencyRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcEntRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcExpertLibraryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcExpertOnlineReviewV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 5,
+    "@typescript-eslint/no-unsafe-member-access": 8,
+    "@typescript-eslint/no-unsafe-argument": 4
+  },
+  "src/bff/routes/emrQcHomepageLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcIcuRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcInternalMedRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcLabExamLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcMobileApprovalV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcMobileNotifyV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcMobileRectifyV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcMobileViewV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcNormLibraryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcNursingAssessmentLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcNursingLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcNutritionRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcNutritionScreenLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcObgynRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcOnlineExamV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcOphthalmologyRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcOrderLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcPainAssessmentLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcPainRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcPathologyRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcPatientSatisfactionV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcPdcaPlanV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcPdcaReportAutoV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 5
+  },
+  "src/bff/routes/emrQcPediatricsRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcPermissionDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcPersonalProfileV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 6
+  },
+  "src/bff/routes/emrQcPressureUlcerLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcQualityProjectV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcRectificationNoticeV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 7
+  },
+  "src/bff/routes/emrQcRectificationTrackingV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 5
+  },
+  "src/bff/routes/emrQcRehabRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcRuleCompareV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 6
+  },
+  "src/bff/routes/emrQcRuleEditorV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcRuleRecommendationV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcRuleSimulatorV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 4
+  },
+  "src/bff/routes/emrQcRuleVersionV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 4
+  },
+  "src/bff/routes/emrQcSignatureLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcStandardLibraryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrQcSurgeryAuthLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcSurgeryLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcSurgeryRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcSysParamDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcTcmRulesV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcTrainingCourseV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-argument": 3
+  },
+  "src/bff/routes/emrQcTransferLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcTransfusionLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQcTrendAnalysisV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQcVteLinkV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrQualityCompareV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQualityImproveV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQualityScoreComprehensiveV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQualityTrendV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrQuickPhraseV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrRetentionRemindV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrReturnRemindV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrStructCompareV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrStructExportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrStructQueryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrStructStatsV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrStructuredInputV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrTemplate.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/emrTemplateAdmissionDetailV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrTemplateApprovalV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrTemplateClinicalPathV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 4,
+    "@typescript-eslint/no-unsafe-member-access": 6,
+    "@typescript-eslint/no-unsafe-call": 3
+  },
+  "src/bff/routes/emrTemplateDeptPersonalV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-call": 2
+  },
+  "src/bff/routes/emrTemplateDischargeStdV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrTemplateDiseaseRecommendV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrTemplateDoctorPrefV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrTemplateEffectEvalV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrTemplateOutpatientLibraryV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2,
+    "@typescript-eslint/no-unsafe-member-access": 3,
+    "@typescript-eslint/no-unsafe-call": 1
+  },
+  "src/bff/routes/emrTemplateRecommendV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrTemplateSurgerySpecV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 4
+  },
+  "src/bff/routes/emrTemplateUsageStatsV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrTemplateVersionCompareV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3,
+    "@typescript-eslint/no-unsafe-member-access": 4,
+    "@typescript-eslint/no-unsafe-call": 2
+  },
+  "src/bff/routes/emrTemplateVersionV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrTimelineExportV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrTimelineGenerateV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrVersions.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3,
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/emrWarehouseCheckV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/bff/routes/emrWatermarkTraceV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/emrWritingTimeLimitV14.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1,
+    "@typescript-eslint/no-unsafe-member-access": 3
+  },
+  "src/bff/routes/engagement.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 5
+  },
+  "src/bff/routes/fhirR4Resources.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/finance.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/financeDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/forensic.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/healthCheckup.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 1
+  },
+  "src/bff/routes/healthPlan.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/hrDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/routes/icuNotes.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 4
+  },
+  "src/bff/routes/infectionDashboard.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/inpatientConcierge.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 6
+  },
+  "src/bff/routes/inpatientDepositSettleTrade.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 4
+  },
+  "src/bff/routes/integrationDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 7
+  },
+  "src/bff/routes/losPrediction.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/m203Routes.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/m603Routes.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 7
+  },
+  "src/bff/routes/m604Routes.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/m605Routes.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/routes/m609Routes.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/m610Routes.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/medReview.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/medicalArchive.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/medicalCopy.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/medicalGraph.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/bff/routes/medicalHeader.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/medicalQc.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/medicationVerification.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 8,
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/medmuse.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2,
+    "@typescript-eslint/prefer-optional-chain": 4
+  },
+  "src/bff/routes/monthlyReport.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/multimodality.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/museSearch.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/notifyConfig.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/nqi.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/nurseHandoff.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/nurseStationTrade.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/nurseStationWard.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/nursingDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/nursingRecord.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/oaApproval.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 5
+  },
+  "src/bff/routes/opsAnalysis.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/routes/order.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/orderCpoe.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 4
+  },
+  "src/bff/routes/orderSheetPrint.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/outpatientRegisterTrade.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 6
+  },
+  "src/bff/routes/partyUnion.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/routes/pathwayRecommendation.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/patientEducation.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 4
+  },
+  "src/bff/routes/patientPortalV2.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/patientTimelineAggregated.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/pharmacyDispenseTrade.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 6
+  },
+  "src/bff/routes/prescriptionReview.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/progressNote.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/qcRectification.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/researchAi.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2,
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/researchLit.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/resourceOptimize.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/roadmap.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/roadmapV5.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/satisfaction.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/selfLearning.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/selfScheduling.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/sessions.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/routes/skills.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 4
+  },
+  "src/bff/routes/smartFollowup.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/smartTriageV2.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 2
+  },
+  "src/bff/routes/surgeryChecklist.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/surgeryRecord.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/surgeryWorkflow.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 5
+  },
+  "src/bff/routes/surgicalChecklist.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/teaching.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/teachingDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/routes/timeliness.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/transfusionWorkflow.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 6
+  },
+  "src/bff/routes/twin3D.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/bff/routes/twin3DInpatient.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 4
+  },
+  "src/bff/routes/twinDeep.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 3
+  },
+  "src/bff/routes/userPref.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/userSettings.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/vitalsSheet.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/voiceRecord.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 1
+  },
+  "src/bff/routes/wardRoundSignoff.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion": 3
+  },
+  "src/bff/routes/weightEvolution.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/bff/utils/mask.ts": {
+    "@typescript-eslint/no-unsafe-return": 1
+  },
+  "src/cache/DistributedLock.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/data/clinicalData.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/db/repositories/adminUserRepo.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/db/repositories/admissionNoteRepo.ts": {
+    "no-irregular-whitespace": 1
+  },
+  "src/db/repositories/dashboardStatsRepo.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 22
+  },
+  "src/db/repositories/delegationRepo.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/db/repositories/helpers.ts": {
+    "@typescript-eslint/no-unsafe-return": 1
+  },
+  "src/db/repositories/internetPatientRepo.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/db/repositories/medmuseMessageRepo.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/db/repositories/reportRepo.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 3
+  },
+  "src/db/repositories/tenantRepo.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 1
+  },
+  "src/internet-hospital/realname/index.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/internet-hospital/wechat/index.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/knowledge-platform/citation/retrievalAdapter.ts": {
+    "@typescript-eslint/no-unsafe-argument": 2,
+    "@typescript-eslint/no-unsafe-member-access": 1
+  },
+  "src/knowledge-platform/isolation/patientIsolation.ts": {
+    "@typescript-eslint/restrict-template-expressions": 1,
+    "@typescript-eslint/prefer-optional-chain": 2,
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/knowledge-platform/lifecycle/knowledgeRegistry.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/knowledge-platform/processing/pipeline.ts": {
+    "no-irregular-whitespace": 1,
+    "no-empty-character-class": 1
+  },
+  "src/knowledge-platform/types.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 2
+  },
+  "src/knowledge-platform/util.ts": {
+    "no-useless-escape": 1,
+    "@typescript-eslint/prefer-optional-chain": 1,
+    "no-irregular-whitespace": 1
+  },
+  "src/knowledge/qc/configurableQcRules.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/knowledge/qc/medicalRecordQc.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/medical-tools/interpret/interpretEngine.ts": {
+    "@typescript-eslint/restrict-template-expressions": 4
+  },
+  "src/medical-tools/research/cohortRuleEngine.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/orchestrator/dsl/loader.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 3,
+    "@typescript-eslint/no-unsafe-enum-comparison": 1
+  },
+  "src/orchestrator/engine/engine.ts": {
+    "@typescript-eslint/prefer-promise-reject-errors": 1,
+    "@typescript-eslint/no-empty-function": 4
+  },
+  "src/orchestrator/engine/toolQuota.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/orchestrator/nodes/controlExecutors.ts": {
+    "@typescript-eslint/no-unsafe-assignment": 2
+  },
+  "src/orchestrator/nodes/registry.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/orchestrator/pack/AgentPackManager.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 1
+  },
+  "src/orchestrator/trigger/TriggerManager.ts": {
+    "@typescript-eslint/no-misused-promises": 1
+  },
+  "src/security/audit/aiAudit.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 1
+  },
+  "src/skills/loader.ts": {
+    "no-irregular-whitespace": 1
+  },
+  "src/skills/registry.ts": {
+    "@typescript-eslint/prefer-optional-chain": 1
+  },
+  "src/tenant/TenantContextResolver.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/voice/providers/OpenAICompatibleAsrProvider.ts": {
+    "@typescript-eslint/prefer-nullish-coalescing": 2
+  },
+  "src/voice/types.ts": {
+    "@typescript-eslint/no-redundant-type-constituents": 5
+  }
+}

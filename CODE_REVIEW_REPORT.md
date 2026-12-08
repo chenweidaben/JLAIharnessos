@@ -153,3 +153,42 @@
 - `services-java/jlmedaios-gateway/pom.xml` — 新增 `nimbus-jose-jwt:9.37.3` 依赖（Spring Boot BOM 未托管该构件，显式锁版本保证可复现构建）。
 - `services-python/app/core/rate_limit_store.py` — 增强：`RedisRateLimitStore` 增加**运行时降级**（Redis 中途断连自动回落内存计数，不阻断业务）。
 - `services-python/tests/test_rate_limit_store.py` — 限流存储 9 条契约测试（窗口语义、作用域隔离、桶护栏、运行时降级、工厂降级），pytest 全量 **28 passed**。
+
+## 九、第五轮：生产化加固（2026-12-08，基线 `5c57c054`）
+
+完整分析、分阶段计划与验证记录见 `docs/architecture/07-生产化加固技术开发文档.md`，本节仅摘要。
+
+### 9.1 新发现与修复
+
+| 级别 | 问题 | 修复 |
+|---|---|---|
+| **P1** | CI 门禁只执行了 `tests/unit` 下 28 个子目录（222 个文件），平铺在根目录的 1 967 个测试文件从未被门禁执行 | 新增 `scripts/ci/run-unit-tests.mjs`：全量发现、显式路径分批执行、文件数对账 |
+| **P1** | 门禁假通过：bun 子进程崩溃被当作 0 fail；pytest / vitest 用文本匹配判定，`N failed` 同样判 PASS | `scripts/ci.sh` 全部步骤改为按退出码判定 |
+| **P1** | GitHub Actions 的 lint / unit-test / integration-test 作业 `continue-on-error: true`，失败不阻断；步骤命令在基线上必然失败 | `.github/workflows/ci.yml` 改为阻断并复用同一门禁口径（远端运行待合并后确认） |
+| **P1** | 22 条临床前缀路由（`/api/v1/emr/`、`/api/v1/pharmacy/`、`/api/v1/nursing/`）声明 `auth: false` 或未声明，可匿名访问 | 新增 `src/bff/routing/accessPolicy.ts`：临床前缀下无论 auth 标志均要求登录与医护角色 |
+| P2 | 请求体大小无上限 | 新增上限（缺省 16 MiB，`MAX_BODY_BYTES`），超限 413 |
+| P2 | 非法路径编码触发 `URIError` 返回 500 | 路由匹配器分类为 `bad_path`，返回 400 |
+| P2 | 生产环境 `/metrics` 可无令牌访问，且比较非常量时间 | 时序安全比较；生产未配置 `METRICS_TOKEN` 即拒绝 |
+| P2 | `/ready` 在数据库迁移与审计自检完成前即返回 200 | 新增 `ReadinessGate`，未就绪返回 503 并附带 `startup` / `startupChecks` |
+| P2 | 优雅停机 500 ms 强制退出，截断在途请求 | 新增 `ShutdownController`：排空 + 宽限期（`SHUTDOWN_GRACE_MS`）+ 重复信号立即退出 |
+| P2 | JWT 验签不强制 `exp` / `sub` | 缺少或类型不合规一律拒绝 |
+| P2 | 每个请求对全部约 5 500 条路由逐条正则匹配；模式字面量未转义 | `src/bff/routing/routeMatcher.ts`：按方法分桶、字面量全量转义 |
+| P3 | flaky 用例 `personalAgentAdoption.test.ts`（窗口起点与夹具行重合） | 窗口起点改为 1.5 天前 |
+| P3 | ESLint 单数字基线可被"A 增 B 减"抵消 | 新增 `scripts/ci/eslint-gate.mjs` 按文件 × 规则棘轮（基线 511 个文件 / 1 291 个 error） |
+| P3 | `bff/server.ts` 7 145 行 | 路由注册表、匹配器、访问策略、请求守卫、生命周期外移，降至 500 行 |
+
+### 9.2 登记未处理
+
+- 注册表存在 110 组"同方法 + 同路径"重复注册（118 条多余），其中 5 组 `auth` 标志不一致；访问策略已保证无论哪条先命中都受同样约束，去重排入下一阶段。
+- 86 条路由未显式声明 `auth`；`/api/v1/events/*-detail` 6 条演示桩路由为 `auth: false`（返回演示数据，不含患者信息）。
+- `package.json` / CI / 本机 Bun 版本口径不一致，待统一评估升级。
+
+### 9.3 验证记录
+
+- `tsc --noEmit`：0 错误；ESLint 棘轮门禁：基线与当前一致（1 291 / 511）；本轮改动与新增源文件 ESLint 0 error。
+- 后端单测全量：2 194 个文件、17 053 个用例全部通过，文件数对账一致。
+- `pytest`：28 passed；`bun run build`：成功。
+- 前端 vitest 全量：182 个文件、1 466 个用例全部通过；门禁中限制 8 worker + 静默输出以规避本机高核数低内存下的资源争抢假失败（详见技术文档 6.4）。
+- **完整门禁 `bash scripts/ci.sh`：退出码 0，全部 7 步通过。**
+- BFF 实例冒烟：就绪门、413、400、`/metrics` 鉴权、临床前缀匿名拒绝均符合预期。
+- 未执行：远端 GitHub Actions、`tests/integration`（需 PG / Redis）、Java 编译。
