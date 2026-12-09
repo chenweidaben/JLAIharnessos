@@ -48,9 +48,29 @@ export interface WorkbenchResult {
   demo: boolean;
 }
 
+/**
+ * 响应形状校验：后端 /doctor/workbench 当前返回的是管理员看板结构
+ * （openTasksCount / summary / departmentKpis），与本页需要的
+ * { doctor, dept, todo[] } 不同源。两者同路径不同语义，HTTP 200 不代表
+ * 契约匹配——必须校验后再用，否则页面读到 undefined 字段直接崩溃。
+ */
+function isDoctorWorkbenchShape(v: unknown): v is DoctorWorkbench {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.doctor === 'string' &&
+    typeof o.dept === 'string' &&
+    Array.isArray(o.todo)
+  );
+}
+
 export async function fetchDoctorWorkbench(): Promise<WorkbenchResult> {
   try {
     const res = await get<DoctorWorkbench>('/doctor/workbench');
+    if (!isDoctorWorkbenchShape(res)) {
+      // 契约不匹配：降级到演示待办，不把异构结构当成真数据渲染
+      return { data: DEMO, demo: true };
+    }
     return { data: res, demo: false };
   } catch {
     return { data: DEMO, demo: true };

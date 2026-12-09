@@ -21,6 +21,10 @@
  */
 
 import { rootLogger } from '../../core/logging/Logger.js';
+import {
+  type HospitalBaselineView,
+  normalizeKnowledgeRole,
+} from '../aggregators/knowledgePromotionAggregator';
 import { requirePermissionCode } from '../middleware/auth';
 import { pgKnowledgePromotionStore } from '../repositories/knowledgePromotionRepo';
 import {
@@ -120,6 +124,27 @@ async function readBody(c: Ctx): Promise<Record<string, unknown>> {
   return body && typeof body === 'object' ? body : {};
 }
 
+/**
+ * 演示模式下的医院层基线：结构完整、条目为空。
+ *
+ * 口径与 agentBuilder / agentRuntime 的 DEMO 兜底一致——演示模式无 PostgreSQL，
+ * 聚合器会触发 DB 连接错误并被本路由 catch 转成 500；这里在进入聚合器之前
+ * 显式返回结构化默认值，保证工作台页面不再出现红色 500 报错。
+ * 注意：这里不伪造任何知识条目（空基线 = 无晋升记录），避免假数据被误当真。
+ */
+function demoHospitalBaseline(c: Ctx): HospitalBaselineView {
+  const rawRole = c.query.get('role') ?? '';
+  const role = normalizeKnowledgeRole(rawRole);
+  const deptCode = (c.query.get('deptCode') ?? '').trim();
+  return {
+    role,
+    deptCode,
+    tier: 'hospital',
+    entries: [],
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 export const knowledgePromotionRoutes: RouteDef[] = [
   {
     method: 'POST',
@@ -140,7 +165,9 @@ export const knowledgePromotionRoutes: RouteDef[] = [
     path: '/api/v1/medmuse/knowledge/hospital',
     auth: true,
     handle: async (c: Ctx): Promise<Response> =>
-      guardedRead(c, () => listHospitalKnowledge(pgKnowledgePromotionStore)),
+      guardedRead(c, () =>
+        isDemo ? Promise.resolve([]) : listHospitalKnowledge(pgKnowledgePromotionStore),
+      ),
   },
   {
     method: 'GET',
@@ -148,10 +175,12 @@ export const knowledgePromotionRoutes: RouteDef[] = [
     auth: true,
     handle: async (c: Ctx): Promise<Response> =>
       guardedRead(c, () =>
-        listPromotionLineage(pgKnowledgePromotionStore, {
-          deptCode: c.query.get('deptCode') ?? undefined,
-          limit: c.query.get('limit') ?? undefined,
-        }),
+        isDemo
+          ? Promise.resolve([])
+          : listPromotionLineage(pgKnowledgePromotionStore, {
+              deptCode: c.query.get('deptCode') ?? undefined,
+              limit: c.query.get('limit') ?? undefined,
+            }),
       ),
   },
   {
@@ -160,10 +189,12 @@ export const knowledgePromotionRoutes: RouteDef[] = [
     auth: true,
     handle: async (c: Ctx): Promise<Response> =>
       guardedRead(c, () =>
-        loadHospitalBaseline(pgKnowledgePromotionStore, {
-          role: c.query.get('role') ?? undefined,
-          deptCode: c.query.get('deptCode') ?? undefined,
-        }),
+        isDemo
+          ? Promise.resolve(demoHospitalBaseline(c))
+          : loadHospitalBaseline(pgKnowledgePromotionStore, {
+              role: c.query.get('role') ?? undefined,
+              deptCode: c.query.get('deptCode') ?? undefined,
+            }),
       ),
   },
 ];

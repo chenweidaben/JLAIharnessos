@@ -5,17 +5,17 @@
  *
  * Copyright (c) 2026 杭州健澜科技有限公司. Licensed under Apache-2.0.
  */
-import { useEffect } from 'react';
 import { Alert, Button, Card, List, Space, Spin, Tag, Typography } from 'antd';
+import { useEffect } from 'react';
 
 import { PageContainer } from '@/components/common';
 import DemoModeBanner from '@/components/common/DemoModeBanner';
 import { usePageTitle } from '@/hooks';
-import { useDoctorWorkbenchM674Store } from '@/store/doctorWorkbenchM674Store';
 import {
-  TODO_KIND_META,
   type DoctorTodo,
+  TODO_KIND_META,
 } from '@/services/api/doctorWorkbenchM674';
+import { useDoctorWorkbenchM674Store } from '@/store/doctorWorkbenchM674Store';
 
 export default function DoctorWorkbenchM674Page() {
   usePageTitle('医生站工作台');
@@ -46,26 +46,37 @@ export default function DoctorWorkbenchM674Page() {
         </Space>
       </Card>
 
-      <Card size="small" title={`今日待办（${data?.todo.length ?? 0}）`}>
+      <Card size="small" title={`今日待办（${data?.todo?.length ?? 0}）`}>
         <Spin spinning={loading}>
           <List<DoctorTodo>
             size="small"
             dataSource={data?.todo ?? []}
-            renderItem={(item) => (
-              <List.Item
-                actions={[
-                  item.urgent ? <Tag color="red">紧急</Tag> : <Tag>普通</Tag>,
-                  <Button type="link" size="small">处理</Button>,
-                ]}
-              >
-                <Space>
-                  <Tag color={TODO_KIND_META[item.kind].color}>{TODO_KIND_META[item.kind].label}</Tag>
-                  <Typography.Text>{item.title}</Typography.Text>
-                  <Typography.Text type="secondary">{item.patientId}</Typography.Text>
-                  <Typography.Text type="secondary">· {item.dueAt}</Typography.Text>
-                </Space>
-              </List.Item>
-            )}
+            renderItem={(item) => {
+              // 未知 kind 不得让整页崩溃：缺省为「普通」
+              const kindMeta = TODO_KIND_META[item.kind] ?? {
+                label: '待办',
+                color: 'default',
+              };
+              return (
+                <List.Item
+                  actions={[
+                    item.urgent ? (
+                      <Tag key="urgency" color="red">紧急</Tag>
+                    ) : (
+                      <Tag key="urgency">普通</Tag>
+                    ),
+                    <Button key="handle" type="link" size="small">处理</Button>,
+                  ]}
+                >
+                  <Space>
+                    <Tag color={kindMeta.color}>{kindMeta.label}</Tag>
+                    <Typography.Text>{item.title}</Typography.Text>
+                    <Typography.Text type="secondary">{item.patientId}</Typography.Text>
+                    <Typography.Text type="secondary">· {item.dueAt}</Typography.Text>
+                  </Space>
+                </List.Item>
+              );
+            }}
           />
         </Spin>
       </Card>

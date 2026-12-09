@@ -415,6 +415,16 @@ export function resolveDefaultStrategy(
   return resolveStrategyForSubject(store, DEFAULT_STRATEGY_NAME, subject);
 }
 
+/** 策略版本列表（只读）：返回该策略的全部版本与当前灰度/生效状态 */
+export async function listStrategyVersions(
+  store: StrategyRolloutStore,
+  strategyName: unknown,
+): Promise<StrategyVersionRow[]> {
+  const name = normalizeStrategyName(strategyName);
+  const versions = await store.listVersions(name);
+  return versions.slice().sort((a, b) => b.version - a.version);
+}
+
 /** 审计查询（只读） */
 export function listStrategyAudit(
   store: StrategyRolloutStore,

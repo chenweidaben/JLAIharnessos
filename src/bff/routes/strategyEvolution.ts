@@ -25,6 +25,7 @@
 
 import { rootLogger } from '../../core/logging/Logger.js';
 import { getDb } from '../../db/pool.js';
+import { clearAgentContextCache } from '../agents/agentContext';
 import {
   adoptionRateOf,
   expectedAdoptionRate,
@@ -33,7 +34,6 @@ import {
   type StrategyWeights,
   type TypeFeedbackCount,
 } from '../aggregators/strategyEvolutionAggregator';
-import { clearAgentContextCache } from '../agents/agentContext';
 import { DEFAULT_STRATEGY_NAME, type RolloutErrorCode } from '../aggregators/strategyRolloutAggregator';
 import { requirePermissionCode } from '../middleware/auth';
 import { pgStrategyRolloutStore } from '../repositories/strategyRolloutRepo';
@@ -41,6 +41,7 @@ import {
   createStrategyVersion,
   evolveWeeklyStrategy,
   listStrategyAudit,
+  listStrategyVersions,
   promoteStrategyCanary,
   publishStrategy,
   resolveStrategyForSubject,
@@ -327,6 +328,35 @@ export const strategyEvolutionRoutes: RouteDef[] = [
   },
 
   /* --- S2：版本写入 / 发布 / 灰度 / 回滚 --- */
+
+  {
+    method: 'GET',
+    path: '/api/v1/medmuse/strategy/versions',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, 'medmuse:view');
+      if (denied) return denied;
+      const strategyName = queryStrategyName(c);
+      // 演示模式无 PostgreSQL：版本列表是纯只读视图，诚实返回空列表而非 503。
+      // 灰度解析 / 审计查询仍走 handleRead 的 fail-closed（那两者依赖真实落库数据，
+      // 返回假结果会掩盖未落库的事实）。
+      if (isDemo) return json(ok([], 'ok', c.traceId));
+      try {
+        return json(ok(await listStrategyVersions(pgStrategyRolloutStore, strategyName), 'ok', c.traceId));
+      } catch (err) {
+        rootLogger.error('[strategyEvolution] GET /versions 失败', {
+          method: c.req.method,
+          url: c.req.url,
+          traceId: c.traceId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        return json(
+          fail(ErrorCode.INTERNAL_ERROR, err instanceof Error ? err.message : '策略版本查询失败', c.traceId),
+          500,
+        );
+      }
+    },
+  },
 
   {
     method: 'POST',
