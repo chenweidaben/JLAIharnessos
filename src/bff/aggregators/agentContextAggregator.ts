@@ -32,28 +32,32 @@ import type {
 /* 类型                                                                */
 /* ------------------------------------------------------------------ */
 
-/** 上下文段的来源标识（五路：原三路 + 反馈进化 + S2 策略权重） */
+/** 上下文段的来源标识（六路：原三路 + 反馈进化 + S2 策略权重 + S3 组织记忆） */
 export type AgentContextKind =
   | 'patientProfile'
   | 'doctorPreference'
   | 'feedbackWeight'
   | 'strategyWeight'
+  | 'hospitalKnowledge'
   | 'deptKnowledge';
 
 /**
  * 优先级权重：患者画像(30) > 医生偏好(20) > 反馈进化(15)
- * > 策略权重(14) > 科室知识(10)。
+ * > 策略权重(14) > 组织记忆(12) > 科室知识(10)。
  * 数字越大越靠前；取间隔值便于日后插入新来源而不重排既有相对顺序。
  *
  * 反馈进化是「本医生对建议类型的信任倾向」；策略权重是「当前发布 / 灰度版本
- * 决定的展示优先级」。两者都弱于医生本人开方习惯，强于科室通用知识；
- * 个人反馈略高于全院策略，避免一次灰度发布覆盖医生长期偏好。
+ * 决定的展示优先级」。两者都弱于医生本人开方习惯。
+ *
+ * 组织记忆（S3 医院层晋升结果）略高于科室知识：它承载跨科室的失败教训，
+ * 置顶可避免同类错误重演；同时条数受控（≤5），不淹没本科室的具体沉淀。
  */
 export const CONTEXT_PRIORITY: Readonly<Record<AgentContextKind, number>> = {
   patientProfile: 30,
   doctorPreference: 20,
   feedbackWeight: 15,
   strategyWeight: 14,
+  hospitalKnowledge: 12,
   deptKnowledge: 10,
 };
 
@@ -227,6 +231,19 @@ export function renderStrategySectionText(section: string | null | undefined): s
   return section?.trim() ?? '';
 }
 
+/**
+ * 渲染 S3 组织记忆段（第六路学习上下文）。
+ *
+ * 文本由 knowledgePromotionAggregator.renderHospitalKnowledgeSection 生成，
+ * 已完成类型筛选、教训置顶与安全提示；这里只做透传并 trim。
+ *
+ * @param section 已渲染的组织记忆段文本（空串表示无晋升知识）
+ * @returns 段文本
+ */
+export function renderHospitalKnowledgeSectionText(section: string | null | undefined): string {
+  return section?.trim() ?? '';
+}
+
 /* ------------------------------------------------------------------ */
 /* priorityOrder（纯函数）                                              */
 /* ------------------------------------------------------------------ */
@@ -269,25 +286,26 @@ const EMPTY_FALLBACK =
   '【学习上下文】暂无可复用的学习数据（患者画像 / 医生偏好 / 科室知识均为空），本次属冷启动场景，请优先采集现病史、过敏史与用药史。';
 
 /**
- * buildAgentContext：聚合五路学习数据为一段 system prompt 上下文文本。
+ * buildAgentContext：聚合六路学习数据为一段 system prompt 上下文文本。
  *
  * 流程：
- *  1. 五路数据分别渲染为独立段（空数据段文本为空串）；
- *  2. priorityOrder 按 患者画像 > 医生偏好 > 反馈进化 > 策略权重 > 科室知识 排序，
- *     空段沉底；
+ *  1. 六路数据分别渲染为独立段（空数据段文本为空串）；
+ *  2. priorityOrder 按 患者画像 > 医生偏好 > 反馈进化 > 策略权重 > 组织记忆
+ *     > 科室知识 排序，空段沉底；
  *  3. 剔除空段后用抬头 + 段文本拼装；全空时返回冷启动兜底文案。
  *
  * 纯函数：不修改入参；任一参数为 null / undefined / 空结构时对应段被剔除，
- *   绝不抛错。第 5 参数可选，既有四参数 / 三参数调用完全兼容。
+ *   绝不抛错。第 5、6 参数可选，既有四参数 / 三参数调用完全兼容。
  *
  * 脱敏（依据宪法第三章）：输出仅含临床标签，不携带 patientId / 患者姓名等
  *   直接标识符；清单截断防 prompt 膨胀。
  *
- * @param doctorPref      医生偏好聚合结果（可空）
- * @param patientProfile  患者学习画像（可空）
- * @param deptKnowledge   科室知识条目列表（可空，建议已按成功率排序）
- * @param feedbackSection 反馈进化段文本（可空，由 feedbackWeightAggregator 渲染）
- * @param strategySection S2 策略权重段文本（可空，由 strategyRolloutAggregator 渲染）
+ * @param doctorPref            医生偏好聚合结果（可空）
+ * @param patientProfile        患者学习画像（可空）
+ * @param deptKnowledge         科室知识条目列表（可空，建议已按成功率排序）
+ * @param feedbackSection       反馈进化段文本（可空，由 feedbackWeightAggregator 渲染）
+ * @param strategySection       S2 策略权重段文本（可空，由 strategyRolloutAggregator 渲染）
+ * @param hospitalKnowledgeSection S3 组织记忆段文本（可空，由 knowledgePromotionAggregator 渲染）
  * @returns 可直接拼入 system prompt 的上下文文本
  */
 export function buildAgentContext(
@@ -296,6 +314,7 @@ export function buildAgentContext(
   deptKnowledge: DeptKnowledgeEntry[] | null | undefined,
   feedbackSection?: string | null,
   strategySection?: string | null,
+  hospitalKnowledgeSection?: string | null,
 ): string {
   const sections: AgentContextSection[] = [
     {
@@ -317,6 +336,11 @@ export function buildAgentContext(
       kind: 'strategyWeight',
       priority: CONTEXT_PRIORITY.strategyWeight,
       text: renderStrategySectionText(strategySection),
+    },
+    {
+      kind: 'hospitalKnowledge',
+      priority: CONTEXT_PRIORITY.hospitalKnowledge,
+      text: renderHospitalKnowledgeSectionText(hospitalKnowledgeSection),
     },
     {
       kind: 'deptKnowledge',

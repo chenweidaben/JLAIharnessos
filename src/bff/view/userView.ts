@@ -153,6 +153,8 @@ export const ROLE_PERMISSIONS: Record<string, string[]> = {
     'data_warehouse:read', 'data_warehouse:admin',
     'data_governance:read', 'data_governance:admin',
     'medmuse:chat', 'medmuse:admin', 'medmuse:nurse', 'medmuse:pharmacist', 'medmuse:insurance', 'medmuse:patient',
+    // S3：知识晋升（科室→医院）属高危组织记忆写操作，仅管理员授予
+    'medmuse:knowledge:promote',
     'ai_note:generate', 'ai_note:review',
     'med_review:view', 'med_review:override',
     'ai_diagnosis:view', 'ai_pathway:view', 'ai_los_pred:view',

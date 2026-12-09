@@ -221,3 +221,32 @@ describe('S2 策略权重段接入（第五路）', () => {
     expect(CONTEXT_PRIORITY.strategyWeight).toBeGreaterThan(CONTEXT_PRIORITY.deptKnowledge);
   });
 });
+
+describe('S3 组织记忆段接入（第六路）', () => {
+  it('第 6 参数可选：旧调用保持既有输出', () => {
+    expect(buildAgentContext(null, null, null)).toContain('暂无可复用的学习数据');
+  });
+
+  it('组织记忆段参与排序：策略权重 > 组织记忆 > 科室知识', () => {
+    const text = buildAgentContext(
+      null,
+      null,
+      deptEntries(),
+      '■ 反馈进化段',
+      '■ 策略权重段',
+      '■ 组织记忆段',
+    );
+    const iStrategy = text.indexOf('■ 策略权重段');
+    const iHospital = text.indexOf('■ 组织记忆段');
+    const iDept = text.indexOf('■ 科室知识沉淀');
+    expect(iHospital).toBeGreaterThan(-1);
+    // priority 越大越靠前：策略权重(14) > 组织记忆(12) > 科室知识(10)
+    expect(iStrategy).toBeLessThan(iHospital);
+    expect(iHospital).toBeLessThan(iDept);
+  });
+
+  it('新增 CONTEXT_PRIORITY.hospitalKnowledge 位于策略权重与科室知识之间', () => {
+    expect(CONTEXT_PRIORITY.strategyWeight).toBeGreaterThan(CONTEXT_PRIORITY.hospitalKnowledge);
+    expect(CONTEXT_PRIORITY.hospitalKnowledge).toBeGreaterThan(CONTEXT_PRIORITY.deptKnowledge);
+  });
+});

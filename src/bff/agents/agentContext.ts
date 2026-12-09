@@ -18,24 +18,27 @@
  */
 
 import { getDb } from '../../db/pool.js';
-import {
-  getStoredPreference,
-  type DoctorPreference,
-} from '../aggregators/doctorPreferenceAggregator';
 import { buildAgentContext } from '../aggregators/agentContextAggregator';
-import {
-  aggregateFeedbackWeights,
-  renderFeedbackWeightSection,
-} from '../aggregators/feedbackWeightAggregator';
-import { renderStrategySection } from '../aggregators/strategyRolloutAggregator';
-import { resolveDefaultStrategy } from '../services/strategyRolloutService';
-import { pgStrategyRolloutStore } from '../repositories/strategyRolloutRepo';
 import type { Feedback } from '../aggregators/aiFeedbackAggregator';
-import type { PatientProfile } from '../aggregators/patientProfileAggregator';
 import type {
   DeptKnowledgeEntry,
   KnowledgeType,
 } from '../aggregators/deptKnowledgeAggregator';
+import {
+  type DoctorPreference,
+  getStoredPreference,
+} from '../aggregators/doctorPreferenceAggregator';
+import {
+  aggregateFeedbackWeights,
+  renderFeedbackWeightSection,
+} from '../aggregators/feedbackWeightAggregator';
+import { renderHospitalKnowledgeSection } from '../aggregators/knowledgePromotionAggregator';
+import type { PatientProfile } from '../aggregators/patientProfileAggregator';
+import { renderStrategySection } from '../aggregators/strategyRolloutAggregator';
+import { pgKnowledgePromotionStore } from '../repositories/knowledgePromotionRepo';
+import { pgStrategyRolloutStore } from '../repositories/strategyRolloutRepo';
+import { listHospitalKnowledge } from '../services/knowledgePromotionService';
+import { resolveDefaultStrategy } from '../services/strategyRolloutService';
 import { createCache } from '../utils/queryCache.js';
 
 /* ------------------------------------------------------------------ */
@@ -293,21 +296,44 @@ async function safeStrategySection(
   }
 }
 
+/**
+ * 读取医院层组织记忆（S3 晋升结果）并渲染为第六路 prompt 段。
+ *
+ * 设计口径：
+ *  - 全院共享、与当前患者无关，按「全院」口径读取；
+ *  - 内容本身已脱敏（医院层不落个人标识符），渲染时再取上限防 prompt 膨胀；
+ *  - 断库 / 表未迁移 / 无晋升记录一律降级为空串，绝不影响主诊疗流程。
+ *
+ * @returns 已渲染的组织记忆段文本；无数据或失败时返回空串
+ */
+async function safeHospitalKnowledgeSection(): Promise<string> {
+  try {
+    const entries = await listHospitalKnowledge(pgKnowledgePromotionStore);
+    return renderHospitalKnowledgeSection(entries);
+  } catch (e) {
+    console.warn(
+      '[agent-context] 医院层组织记忆读取失败，降级为空:',
+      e instanceof Error ? e.message : e,
+    );
+    return '';
+  }
+}
+
 /* ------------------------------------------------------------------ */
-/* getAgentContext：五路并发读取 + 拼装                                 */
+/* getAgentContext：六路并发读取 + 拼装                                 */
 /* ------------------------------------------------------------------ */
 
 /**
- * getAgentContext：异步读取五路学习数据并拼装为 agent system prompt 上下文。
+ * getAgentContext：异步读取六路学习数据并拼装为 agent system prompt 上下文。
  *
- * 并发口径：五路读取 Promise.all 并发，任一失败降级为空（见 safe* 系列），
+ * 并发口径：六路读取 Promise.all 并发，任一失败降级为空（见 safe* 系列），
  *   整体绝不抛出——agent 编排层可直接 await 并拼到 system prompt。
  *
  * 脱敏（依据宪法第三章）：只读取已沉淀的脱敏快照，输出文本由
  *   buildAgentContext 保证不含患者直接标识符。
  *
  * 缓存口径：同一 doctor+patient（+deptCode）组合 30s 内直接复用上一次
- *   聚合结果（含冷启动兜底），不重复打库五路读取；学习数据 / 策略版本
+ *   聚合结果（含冷启动兜底），不重复打库六路读取；学习数据 / 策略版本
  *   重算沉淀后可调用 clearAgentContextCache() 强制失效。
  *
  * @param doctorId 医生用户 ID（可空；空则医生偏好 / 反馈 / 策略路降级为空）
@@ -326,12 +352,20 @@ export async function getAgentContext(
   const hit = agentContextCache.get(cacheKey);
   if (hit) return hit;
 
-  const [pref, profile, knowledge, feedbackSection, strategySection] = await Promise.all([
+  const [
+    pref,
+    profile,
+    knowledge,
+    feedbackSection,
+    strategySection,
+    hospitalKnowledgeSection,
+  ] = await Promise.all([
     safeStoredPreference(doctorId),
     safePatientProfile(patientId),
     safeDeptKnowledge(deptCode),
     safeFeedbackSection(doctorId),
     safeStrategySection(doctorId),
+    safeHospitalKnowledgeSection(),
   ]);
 
   const contextText = buildAgentContext(
@@ -340,10 +374,11 @@ export async function getAgentContext(
     knowledge,
     feedbackSection,
     strategySection,
+    hospitalKnowledgeSection,
   );
   const empty =
     pref === null && profile === null && knowledge.length === 0 &&
-    feedbackSection === '' && strategySection === '';
+    feedbackSection === '' && strategySection === '' && hospitalKnowledgeSection === '';
   const bundle: AgentContextBundle = { contextText, empty };
 
   // 写缓存失败绝不影响主流程（缓存仅为性能优化，旁路语义）

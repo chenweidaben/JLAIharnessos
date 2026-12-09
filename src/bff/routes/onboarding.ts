@@ -26,8 +26,8 @@
  */
 
 import { getUserById, getUserRoleLinks } from '@/db/repositories/userRepo';
-import { buildAuthView, type AuthView } from '../view/userView.js';
-import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types';
+
+import { rootLogger } from '../../core/logging/Logger.js';
 import {
   buildOnboardingGuide,
   getOnboardingProgress,
@@ -35,7 +35,10 @@ import {
   personalizeHomepage,
   recordOnboardingProgress,
 } from '../aggregators/onboardingAggregator.js';
-import { rootLogger } from '../../core/logging/Logger.js';
+import { pgKnowledgePromotionStore } from '../repositories/knowledgePromotionRepo.js';
+import { loadHospitalBaseline } from '../services/knowledgePromotionService.js';
+import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types';
+import { type AuthView,buildAuthView } from '../view/userView.js';
 
 /** iam 原始角色码 → onboarding 角色（未知回落 doctor，与 aggregator 对齐） */
 function toOnboardingRole(rawRoles: readonly string[]): string {
@@ -60,6 +63,33 @@ async function requester(c: Ctx): Promise<AuthView | null> {
   return buildAuthView(user, await getUserRoleLinks(user.id));
 }
 
+/**
+ * S3：加载医院层组织记忆基线（个人→科室→医院第三级）。
+ *
+ * 降级口径：断库 / 表未迁移 / 无晋升记录一律返回空数组——入职向导是旁路体验，
+ * 不能因为组织记忆缺失就让新员工打不开入职页。
+ */
+async function loadOnboardingBaseline(
+  role: string,
+  deptCode: string,
+): Promise<{ title: string; content: string; isLesson: boolean }[]> {
+  try {
+    const baseline = await loadHospitalBaseline(pgKnowledgePromotionStore, { role, deptCode });
+    return baseline.entries.map((e) => ({
+      title: e.title,
+      content: e.content,
+      isLesson: e.isLesson,
+    }));
+  } catch (e) {
+    rootLogger.warn('[user-onboarding] 医院层组织记忆加载失败，降级为空', {
+      role,
+      deptCode,
+      error: e instanceof Error ? e.message : String(e),
+    });
+    return [];
+  }
+}
+
 export const onboardingRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -79,6 +109,9 @@ export const onboardingRoutes: RouteDef[] = [
         const currentSteps = buildOnboardingGuide(role, days);
         const homepage = personalizeHomepage(staffId, role);
         const shortcuts = getShortcuts(role, 'workbench');
+        // S3：入职即加载医院层组织记忆（失败经验优先 + 本岗位经验），
+        // 断库 / 未晋升时降级为空数组，绝不阻断入职向导。
+        const hospitalBaseline = await loadOnboardingBaseline(role, view.deptCode);
         return json(
           ok({
             staffId,
@@ -92,6 +125,7 @@ export const onboardingRoutes: RouteDef[] = [
             currentSteps,
             homepage,
             shortcuts,
+            hospitalBaseline,
           }),
         );
       } catch (err) {

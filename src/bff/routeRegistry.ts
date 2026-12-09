@@ -880,6 +880,7 @@ import { opsDeepRoutes } from './routes/opsDeep'; // M172-C：【安全质量与
 import { opsAnalysisRoutes } from './routes/opsAnalysis'; // M180-B：【质量与体验】医院运营分析深化 GET /api/v1/admin/ops/analysis?dept=&period=&trendType=&days=（多期趋势/标杆对标/线性回归预测含置信区间，运营要有数据不拍脑袋）
 import { officeDeepRoutes } from './routes/officeDeep'; // M178-C：【财务人力行政党建】医院行政办公深化 GET /api/v1/admin/office（公文/会议/档案/督办，节点到人不踢皮球）
 import { strategyEvolutionRoutes } from './routes/strategyEvolution';
+import { knowledgePromotionRoutes } from './routes/knowledgePromotion'; // S3：知识晋升（个人→科室→医院）与链路追溯
 import { museSystemIntelligenceRoutes } from './routes/museSystemIntelligence';
 import { operationalInsightRoutes } from './routes/operationalInsight';
 import { inpatientInsightRoutes } from './routes/inpatientInsight';
@@ -6640,4 +6641,5 @@ export const allRoutes: RouteDef[] = [
   ...nurseStationWardRoutes, // P0-3：护士站工作台补全（PDA按单执行/体征/护理记录/执行单汇总）
   ...pharmacyDispenseTradeRoutes, // P0-4：药房发药交易（摆药批次/双人核对发药/退药审批）
   ...inpatientDepositSettleTradeRoutes, // P0-5：住院押金/出院结算交易（预交金缴纳/押金预警/出院结算一日清单）
+  ...knowledgePromotionRoutes, // S3：知识晋升（个人→科室→医院）与链路追溯、入职基线
 ];
