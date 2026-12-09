@@ -29,6 +29,8 @@ tsconfig.tsbuildinfo
 coverage/
 *.lcov
 .nyc_output/
+# CI 临时目录（Vitest 缓存写入，避免依赖系统 Temp 的 ACL 抖动）
+.ci-tmp/
 
 # 日志
 logs/

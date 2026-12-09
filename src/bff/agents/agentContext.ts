@@ -27,6 +27,9 @@ import {
   aggregateFeedbackWeights,
   renderFeedbackWeightSection,
 } from '../aggregators/feedbackWeightAggregator';
+import { renderStrategySection } from '../aggregators/strategyRolloutAggregator';
+import { resolveDefaultStrategy } from '../services/strategyRolloutService';
+import { pgStrategyRolloutStore } from '../repositories/strategyRolloutRepo';
 import type { Feedback } from '../aggregators/aiFeedbackAggregator';
 import type { PatientProfile } from '../aggregators/patientProfileAggregator';
 import type {
@@ -261,24 +264,53 @@ async function safeFeedbackSection(
   }
 }
 
+/**
+ * 读取 S2 当前命中的推荐策略权重并渲染为第五路 prompt 段。
+ *
+ * 设计口径：
+ *  - 版本 / 灰度 / 回滚状态由 strategyRolloutService 统一解析，agent 侧不重复实现；
+ *  - 主体固定为 doctorId，与医生反馈个性化同维度，灰度不会在同一医生会话内抖动；
+ *  - 断库 / 表未迁移 / 无版本时整路降级为空串，绝不影响主诊疗流程；
+ *  - 渲染文本只含类型权重与版本号，不含主体 ID 或患者标识。
+ *
+ * @param doctorId 医生用户 ID（可空；空则降级为空串）
+ * @returns 已渲染的策略权重段文本；无生效策略或失败时返回空串
+ */
+async function safeStrategySection(
+  doctorId: string | null | undefined,
+): Promise<string> {
+  const subject = (doctorId ?? '').trim();
+  if (!subject) return '';
+  try {
+    const resolved = await resolveDefaultStrategy(pgStrategyRolloutStore, subject);
+    return renderStrategySection(resolved);
+  } catch (e) {
+    console.warn(
+      '[agent-context] 策略权重读取失败，降级为空:',
+      e instanceof Error ? e.message : e,
+    );
+    return '';
+  }
+}
+
 /* ------------------------------------------------------------------ */
-/* getAgentContext：四路并发读取 + 拼装                                 */
+/* getAgentContext：五路并发读取 + 拼装                                 */
 /* ------------------------------------------------------------------ */
 
 /**
- * getAgentContext：异步读取三路学习数据并拼装为 agent system prompt 上下文。
+ * getAgentContext：异步读取五路学习数据并拼装为 agent system prompt 上下文。
  *
- * 并发口径：三路读取 Promise.all 并发，任一失败降级为空（见 safe* 系列），
+ * 并发口径：五路读取 Promise.all 并发，任一失败降级为空（见 safe* 系列），
  *   整体绝不抛出——agent 编排层可直接 await 并拼到 system prompt。
  *
  * 脱敏（依据宪法第三章）：只读取已沉淀的脱敏快照，输出文本由
  *   buildAgentContext 保证不含患者直接标识符。
  *
  * 缓存口径：同一 doctor+patient（+deptCode）组合 30s 内直接复用上一次
- *   聚合结果（含冷启动兜底），不重复打库三路读取；学习数据重算沉淀后可
- *   调用 clearAgentContextCache() 强制失效。
+ *   聚合结果（含冷启动兜底），不重复打库五路读取；学习数据 / 策略版本
+ *   重算沉淀后可调用 clearAgentContextCache() 强制失效。
  *
- * @param doctorId 医生用户 ID（可空；空则医生偏好路降级为空）
+ * @param doctorId 医生用户 ID（可空；空则医生偏好 / 反馈 / 策略路降级为空）
  * @param patientId 院内脱敏患者主键（可空；空则患者画像路降级为空）
  * @param deptCode 科室编码（可空；空则科室知识路降级为空）
  * @returns 上下文文本与是否冷启动标志
@@ -290,20 +322,28 @@ export async function getAgentContext(
 ): Promise<AgentContextBundle> {
   const cacheKey = contextCacheKey(doctorId, patientId, deptCode);
 
-  // 30s 内同一组合直接命中，跳过三路聚合
+  // 30s 内同一组合直接命中，跳过五路聚合
   const hit = agentContextCache.get(cacheKey);
   if (hit) return hit;
 
-  const [pref, profile, knowledge, feedbackSection] = await Promise.all([
+  const [pref, profile, knowledge, feedbackSection, strategySection] = await Promise.all([
     safeStoredPreference(doctorId),
     safePatientProfile(patientId),
     safeDeptKnowledge(deptCode),
     safeFeedbackSection(doctorId),
+    safeStrategySection(doctorId),
   ]);
 
-  const contextText = buildAgentContext(pref, profile, knowledge, feedbackSection);
+  const contextText = buildAgentContext(
+    pref,
+    profile,
+    knowledge,
+    feedbackSection,
+    strategySection,
+  );
   const empty =
-    pref === null && profile === null && knowledge.length === 0 && feedbackSection === '';
+    pref === null && profile === null && knowledge.length === 0 &&
+    feedbackSection === '' && strategySection === '';
   const bundle: AgentContextBundle = { contextText, empty };
 
   // 写缓存失败绝不影响主流程（缓存仅为性能优化，旁路语义）

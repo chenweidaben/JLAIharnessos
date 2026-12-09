@@ -7,15 +7,24 @@
  *      byType      按建议类型聚合的 采纳/修改/拒绝 计数与采纳率；
  *      comparison  各激活策略的期望采纳率排名、头名与 A/B 判定。
  *
- * 医疗安全：本端点只读，不触发权重发布；策略切换（active 变更）须运营确认。
- * 权限：medmuse:view。
+ * 医疗安全：GET 只读；所有写操作（版本创建 / 周进化 / 发布 / 灰度 / 转正 / 回滚）
+ * 需 medmuse:strategy:publish 权限并与业务同事务写 audit.audit_logs 哈希链。
+ *
+ * S2 端点（追加在 /metrics 之后，不改变既有路由相对顺序）：
+ *  - POST /strategy/versions   新建权重版本（不自动生效）
+ *  - POST /strategy/evolve     按最近 7 天反馈进化出新版本（不自动生效）
+ *  - POST /strategy/publish    指定版本 100% 生效
+ *  - POST /strategy/canary     开启 / 调整 A/B 灰度（1..99%）
+ *  - POST /strategy/promote    灰度转正
+ *  - POST /strategy/rollback   一键回滚（缺省回上次生效版本）
+ *  - GET  /strategy/resolve    解析某主体命中的版本与权重（观测用）
+ *  - GET  /strategy/audit      查询策略发布审计链
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import { rootLogger } from '../../core/logging/Logger.js';
 import { getDb } from '../../db/pool.js';
-import { requirePermissionCode } from '../middleware/auth';
-import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types';
 import {
   adoptionRateOf,
   expectedAdoptionRate,
@@ -24,7 +33,23 @@ import {
   type StrategyWeights,
   type TypeFeedbackCount,
 } from '../aggregators/strategyEvolutionAggregator';
-import { rootLogger } from '../../core/logging/Logger.js';
+import { clearAgentContextCache } from '../agents/agentContext';
+import { DEFAULT_STRATEGY_NAME, type RolloutErrorCode } from '../aggregators/strategyRolloutAggregator';
+import { requirePermissionCode } from '../middleware/auth';
+import { pgStrategyRolloutStore } from '../repositories/strategyRolloutRepo';
+import {
+  createStrategyVersion,
+  evolveWeeklyStrategy,
+  listStrategyAudit,
+  promoteStrategyCanary,
+  publishStrategy,
+  resolveStrategyForSubject,
+  rollbackStrategy,
+  startStrategyCanary,
+  type StrategyActor,
+  StrategyRolloutError,
+} from '../services/strategyRolloutService';
+import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types';
 
 /** 无 DB 演示模式：返回样例对比，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
@@ -166,6 +191,114 @@ function demoView(): unknown {
   return { strategies, byType, feedbackTotal: 220, comparison: { ranked, winner, verdict } };
 }
 
+/* ------------------------------------------------------------------ */
+/* S2 写接口公共守卫                                                    */
+/* ------------------------------------------------------------------ */
+
+/** 策略发布类操作权限：比 medmuse:view 高一级，仅 admin 默认持有 */
+const WRITE_PERMISSION = 'medmuse:strategy:publish';
+
+function actorFromCtx(c: Ctx): StrategyActor {
+  return {
+    id: c.user?.id ?? '',
+    name: c.user?.name ?? 'unknown',
+    roles: c.user?.roles ?? [],
+    ip: c.clientIp,
+    userAgent: c.req.headers.get('user-agent'),
+    traceId: c.traceId,
+  };
+}
+
+function mapRolloutErrorCode(code: RolloutErrorCode): ErrorCode {
+  if (code === 'INVALID_WEIGHTS' || code === 'INVALID_PERCENT' || code === 'INVALID_STRATEGY') {
+    return ErrorCode.BAD_REQUEST;
+  }
+  if (code === 'VERSION_NOT_FOUND' || code === 'NO_BASELINE') return ErrorCode.NOT_FOUND;
+  return ErrorCode.CONFLICT;
+}
+
+async function handleWrite(
+  c: Ctx,
+  action: (actor: StrategyActor) => Promise<unknown>,
+): Promise<Response> {
+  const denied = requirePermissionCode(c, WRITE_PERMISSION);
+  if (denied) return denied;
+  // 演示模式没有真实 PG 与审计链：明确拒绝写入，禁止用假成功掩盖未落库
+  if (isDemo) {
+    return json(
+      fail(ErrorCode.SERVICE_UNAVAILABLE, '演示模式不支持策略写入，请连接 PostgreSQL 后重试', c.traceId),
+      503,
+    );
+  }
+  try {
+    const data = await action(actorFromCtx(c));
+    // 发布 / 灰度 / 回滚必须立刻对下一轮 Agent 生效，不能等 30s 学习上下文缓存自然过期
+    clearAgentContextCache();
+    return json(ok(data, 'ok', c.traceId));
+  } catch (err) {
+    if (err instanceof StrategyRolloutError) {
+      return json(
+        fail(mapRolloutErrorCode(err.code), err.message, c.traceId),
+        err.status,
+      );
+    }
+    rootLogger.error('[strategyEvolution] 策略写入失败', {
+      method: c.req.method,
+      url: c.req.url,
+      traceId: c.traceId,
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+    });
+    return json(
+      fail(ErrorCode.INTERNAL_ERROR, err instanceof Error ? err.message : '策略操作失败', c.traceId),
+      500,
+    );
+  }
+}
+
+/** 只读接口统一守卫：视图权限 + 服务异常映射 */
+async function handleRead(c: Ctx, action: () => Promise<unknown>): Promise<Response> {
+  const denied = requirePermissionCode(c, 'medmuse:view');
+  if (denied) return denied;
+  if (isDemo) {
+    return json(
+      fail(ErrorCode.SERVICE_UNAVAILABLE, '演示模式不支持策略灰度解析与审计查询', c.traceId),
+      503,
+    );
+  }
+  try {
+    return json(ok(await action(), 'ok', c.traceId));
+  } catch (err) {
+    if (err instanceof StrategyRolloutError) {
+      return json(fail(mapRolloutErrorCode(err.code), err.message, c.traceId), err.status);
+    }
+    rootLogger.error('[strategyEvolution] 策略读取失败', {
+      method: c.req.method,
+      url: c.req.url,
+      traceId: c.traceId,
+      error: err instanceof Error ? err.message : String(err),
+      stack: err instanceof Error ? err.stack : undefined,
+    });
+    return json(
+      fail(ErrorCode.INTERNAL_ERROR, err instanceof Error ? err.message : '策略查询失败', c.traceId),
+      500,
+    );
+  }
+}
+
+/** 从请求体安全取字段（c.body 解析失败时返回空对象） */
+async function readBody(c: Ctx): Promise<Record<string, unknown>> {
+  const body = await c.body<Record<string, unknown>>();
+  return body && typeof body === 'object' ? body : {};
+}
+
+/** 查询参数策略名：空串按默认策略处理 */
+function queryStrategyName(c: Ctx): string {
+  const name = c.query.get('strategyName')?.trim();
+  if (name) return name;
+  return DEFAULT_STRATEGY_NAME;
+}
+
 export const strategyEvolutionRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -190,6 +323,138 @@ export const strategyEvolutionRoutes: RouteDef[] = [
           500,
         );
       }
+    },
+  },
+
+  /* --- S2：版本写入 / 发布 / 灰度 / 回滚 --- */
+
+  {
+    method: 'POST',
+    path: '/api/v1/medmuse/strategy/versions',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const body = await readBody(c);
+      return handleWrite(c, (actor) =>
+        createStrategyVersion(pgStrategyRolloutStore, actor, {
+          strategyName: body.strategyName,
+          weights: body.weights,
+          targetRole: body.targetRole,
+          note: body.note,
+        }),
+      );
+    },
+  },
+
+  {
+    method: 'POST',
+    path: '/api/v1/medmuse/strategy/evolve',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const body = await readBody(c);
+      return handleWrite(c, (actor) =>
+        evolveWeeklyStrategy(pgStrategyRolloutStore, actor, {
+          strategyName: body.strategyName,
+          note: body.note,
+        }),
+      );
+    },
+  },
+
+  {
+    method: 'POST',
+    path: '/api/v1/medmuse/strategy/publish',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const body = await readBody(c);
+      return handleWrite(c, (actor) =>
+        publishStrategy(pgStrategyRolloutStore, actor, {
+          strategyName: body.strategyName,
+          version: body.version,
+          note: body.note,
+        }),
+      );
+    },
+  },
+
+  {
+    method: 'POST',
+    path: '/api/v1/medmuse/strategy/canary',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const body = await readBody(c);
+      return handleWrite(c, (actor) =>
+        startStrategyCanary(pgStrategyRolloutStore, actor, {
+          strategyName: body.strategyName,
+          version: body.version,
+          percent: body.percent,
+          note: body.note,
+        }),
+      );
+    },
+  },
+
+  {
+    method: 'POST',
+    path: '/api/v1/medmuse/strategy/promote',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const body = await readBody(c);
+      return handleWrite(c, (actor) =>
+        promoteStrategyCanary(pgStrategyRolloutStore, actor, {
+          strategyName: body.strategyName,
+          note: body.note,
+        }),
+      );
+    },
+  },
+
+  {
+    method: 'POST',
+    path: '/api/v1/medmuse/strategy/rollback',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const body = await readBody(c);
+      return handleWrite(c, (actor) =>
+        rollbackStrategy(pgStrategyRolloutStore, actor, {
+          strategyName: body.strategyName,
+          version: body.version,
+          note: body.note,
+        }),
+      );
+    },
+  },
+
+  {
+    method: 'GET',
+    path: '/api/v1/medmuse/strategy/resolve',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, 'medmuse:view');
+      if (denied) return denied;
+      // 分桶主体默认取会话身份；只有管理员可显式观测其他主体，防越权探测
+      const requested = c.query.get('subject')?.trim();
+      const subject = requested && c.user?.roles.includes('admin')
+        ? requested
+        : (c.user?.id ?? '');
+      if (!subject) {
+        return json(fail(ErrorCode.BAD_REQUEST, '缺少可解析的主体标识', c.traceId), 400);
+      }
+      const strategyName = queryStrategyName(c);
+      return handleRead(c, () =>
+        resolveStrategyForSubject(pgStrategyRolloutStore, strategyName, subject),
+      );
+    },
+  },
+
+  {
+    method: 'GET',
+    path: '/api/v1/medmuse/strategy/audit',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const strategyName = queryStrategyName(c);
+      const rawLimit = Number(c.query.get('limit') ?? '50');
+      const limit = Number.isFinite(rawLimit) ? rawLimit : 50;
+      return handleRead(c, () => listStrategyAudit(pgStrategyRolloutStore, strategyName, limit));
     },
   },
 ];

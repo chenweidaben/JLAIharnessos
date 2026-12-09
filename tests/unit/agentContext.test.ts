@@ -194,3 +194,30 @@ describe('priorityOrder 优先级排序', () => {
     expect(priorityOrder([])).toEqual([]);
   });
 });
+
+describe('S2 策略权重段接入（第五路）', () => {
+  it('第 5 参数可选：旧三参数调用保持冷启动兜底', () => {
+    expect(buildAgentContext(null, null, null)).toContain('暂无可复用的学习数据');
+  });
+
+  it('策略段参与排序：反馈进化 > 策略权重 > 科室知识', () => {
+    const text = buildAgentContext(
+      null,
+      null,
+      deptEntries(),
+      '■ 反馈进化段',
+      '■ 推荐策略段',
+    );
+    const iFeedback = text.indexOf('■ 反馈进化段');
+    const iStrategy = text.indexOf('■ 推荐策略段');
+    const iDept = text.indexOf('■ 科室知识沉淀');
+    expect(iFeedback).toBeGreaterThan(-1);
+    expect(iStrategy).toBeGreaterThan(iFeedback);
+    expect(iDept).toBeGreaterThan(iStrategy);
+  });
+
+  it('新增 CONTEXT_PRIORITY.strategyWeight 位于反馈与科室之间', () => {
+    expect(CONTEXT_PRIORITY.feedbackWeight).toBeGreaterThan(CONTEXT_PRIORITY.strategyWeight);
+    expect(CONTEXT_PRIORITY.strategyWeight).toBeGreaterThan(CONTEXT_PRIORITY.deptKnowledge);
+  });
+});

@@ -91,8 +91,24 @@ else
   # 集体超过 30s 默认超时；8 worker 仍有约 3 个长流程页偶发超时（单独以 2~4
   # worker 重跑全部通过），故上限收紧到 4，牺牲时长换门禁稳定。
   # CI runner 通常仅 2 核，--maxWorkers=4 只是上限，不会额外增加并发。
-  (cd web && node_modules/.bin/vitest run --silent --minWorkers=1 --maxWorkers=4 --testTimeout=60000)
-  record vitest $?
+  # Windows 本机 Temp 目录曾出现 EPERM：Vitest 的模块代理缓存写入系统 Temp
+  # 偶发被 ACL / 杀软拦截（用例全过但 unhandled error 使门禁失败）。
+  # 显式把 os.tmpdir() 指向仓库内可写目录，消除对系统 Temp 的依赖。
+  VITEST_TMP_DIR_POSIX="$PWD/.ci-tmp/vitest"
+  mkdir -p "$VITEST_TMP_DIR_POSIX"
+  VITEST_TMP_DIR="$VITEST_TMP_DIR_POSIX"
+  # Node 在 Windows 下优先读 TEMP/TMP（忽略 TMPDIR），且只认 Windows 路径
+  if command -v cygpath >/dev/null 2>&1; then
+    VITEST_TMP_DIR="$(cygpath -w "$VITEST_TMP_DIR_POSIX")"
+  fi
+  (
+    cd web
+    TMPDIR="$VITEST_TMP_DIR" TEMP="$VITEST_TMP_DIR" TMP="$VITEST_TMP_DIR" \
+      node_modules/.bin/vitest run --silent --minWorkers=1 --maxWorkers=4 --testTimeout=60000
+  )
+  VITEST_CODE=$?
+  rm -rf "$VITEST_TMP_DIR_POSIX"
+  record vitest "$VITEST_CODE"
 fi
 
 # ---------- 7. 生产构建 ----------
