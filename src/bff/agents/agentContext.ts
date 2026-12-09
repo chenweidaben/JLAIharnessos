@@ -23,6 +23,11 @@ import {
   type DoctorPreference,
 } from '../aggregators/doctorPreferenceAggregator';
 import { buildAgentContext } from '../aggregators/agentContextAggregator';
+import {
+  aggregateFeedbackWeights,
+  renderFeedbackWeightSection,
+} from '../aggregators/feedbackWeightAggregator';
+import type { Feedback } from '../aggregators/aiFeedbackAggregator';
 import type { PatientProfile } from '../aggregators/patientProfileAggregator';
 import type {
   DeptKnowledgeEntry,
@@ -57,6 +62,12 @@ interface DeptKnowledgeRow {
   title: string | null;
   content: string | null;
   knowledge_type: string;
+}
+
+/** medmuse.ai_feedback_log 行（反馈进化路只取类型与决策，绝不取患者标识） */
+interface FeedbackRow {
+  suggestion_type: string | null;
+  doctor_decision: string | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -208,8 +219,50 @@ async function safeDeptKnowledge(
   }
 }
 
+/**
+ * 读取本医生近期反馈历史并折算为「建议类型偏好」段文本（第四路学习上下文）。
+ *
+ * 医疗安全 / 降级口径（依据宪法第三章）：
+ *  - 只按 doctor_id 过滤读取 suggestion_type / doctor_decision 两列，绝不拉
+ *    context_snapshot（可能含患者标识）、patient_id、modification_note；
+ *  - 固定取最近 500 条（与 /feedback/stats 同口径），防止全表扫描；
+ *  - 断库 / 表未迁移（doctor_id 列未加）/ 无记录一律降级为空串，不阻断主流程；
+ *  - 折算交给 feedbackWeightAggregator 纯函数：冷启动样本不足时不输出。
+ *
+ * @param doctorId 医生用户 ID（可空；空则降级为空串）
+ * @returns 已渲染的反馈进化段文本；无数据或失败时返回空串
+ */
+async function safeFeedbackSection(
+  doctorId: string | null | undefined,
+): Promise<string> {
+  if (!doctorId?.trim()) return '';
+  try {
+    const rows = await getDb()<FeedbackRow[]>`
+      SELECT suggestion_type, doctor_decision
+      FROM medmuse.ai_feedback_log
+      WHERE doctor_id = ${doctorId.trim()}::uuid
+      ORDER BY created_at DESC
+      LIMIT 500
+    `;
+    const history: Feedback[] = rows
+      .filter((r) => r?.doctor_decision)
+      .map((r) => ({
+        suggestionType: r.suggestion_type ?? 'unknown',
+        doctorDecision: r.doctor_decision as Feedback['doctorDecision'],
+      }));
+    return renderFeedbackWeightSection(aggregateFeedbackWeights(history));
+  } catch (e) {
+    // 本列为 228 迁移后新增：表未迁移 / 列不存在时整路降级，绝不影响 agent 主流程
+    console.warn(
+      '[agent-context] 反馈进化读取失败，降级为空:',
+      e instanceof Error ? e.message : e,
+    );
+    return '';
+  }
+}
+
 /* ------------------------------------------------------------------ */
-/* getAgentContext：三路并发读取 + 拼装                                 */
+/* getAgentContext：四路并发读取 + 拼装                                 */
 /* ------------------------------------------------------------------ */
 
 /**
@@ -241,15 +294,16 @@ export async function getAgentContext(
   const hit = agentContextCache.get(cacheKey);
   if (hit) return hit;
 
-  const [pref, profile, knowledge] = await Promise.all([
+  const [pref, profile, knowledge, feedbackSection] = await Promise.all([
     safeStoredPreference(doctorId),
     safePatientProfile(patientId),
     safeDeptKnowledge(deptCode),
+    safeFeedbackSection(doctorId),
   ]);
 
-  const contextText = buildAgentContext(pref, profile, knowledge);
+  const contextText = buildAgentContext(pref, profile, knowledge, feedbackSection);
   const empty =
-    pref === null && profile === null && knowledge.length === 0;
+    pref === null && profile === null && knowledge.length === 0 && feedbackSection === '';
   const bundle: AgentContextBundle = { contextText, empty };
 
   // 写缓存失败绝不影响主流程（缓存仅为性能优化，旁路语义）
@@ -275,11 +329,16 @@ export const AUTO_FEEDBACK_SUGGESTION_TYPE = 'agent_turn';
 export interface AgentTurnFeedbackInput {
   /** agent 角色码（medmuse_agents.role_code） */
   agentRole: string;
+  /** 医生用户 ID（uuid，可空；用于归属追踪，非 uuid 降级 null） */
+  doctorId?: string | null;
   /** 院内脱敏患者主键（可空） */
   patientId?: string | null;
   /** 脱敏后的上下文快照元信息（如 deptCode / contextLength / 是否冷启动） */
   contextSnapshot?: Record<string, unknown> | null;
 }
+
+/** iam.users.id 为 uuid；demo / SSO 账户非 uuid 时降级 null，避免外键插入失败 */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * recordAgentTurnFeedback：agent 回答落库后，自动把本回合以 fire-and-forget
@@ -300,17 +359,19 @@ export function recordAgentTurnFeedback(
   void (async () => {
     try {
       const snapshot = input.contextSnapshot ?? null;
+      const doctorId = (input.doctorId ?? '').trim();
       await getDb()`
         INSERT INTO medmuse.ai_feedback_log
           (agent_role, suggestion_type, patient_id, context_snapshot,
-           doctor_decision, modification_note)
+           doctor_decision, modification_note, doctor_id)
         VALUES (
           ${input.agentRole || null},
           ${AUTO_FEEDBACK_SUGGESTION_TYPE},
           ${input.patientId ?? null},
           ${snapshot == null ? null : JSON.stringify(snapshot)}::jsonb,
           'modified',
-          'auto:agent_turn 基线样本（非医生裁决）'
+          'auto:agent_turn 基线样本（非医生裁决）',
+          ${UUID_RE.test(doctorId) ? doctorId : null}::uuid
         )
       `;
     } catch (e) {

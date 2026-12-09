@@ -24,6 +24,19 @@ import { rootLogger } from '../../core/logging/Logger.js';
 /** 允许的医生决策取值（与表 CHECK 约束一致） */
 const DECISIONS: readonly DoctorDecision[] = ['adopted', 'modified', 'rejected'];
 
+/**
+ * iam.users.id 为 uuid；demo / SSO 账户的 user.id 可能并非 uuid。
+ * 只有合法 uuid 才写入 doctor_id 外键列，其余降级为 null——
+ * 否则整条反馈插入会被外键 / 类型转换拒绝，反而丢失学习信号。
+ */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 把 user.id 归一化为可写的 doctor_id（非 uuid 返回 null） */
+function toDoctorId(id: string | null | undefined): string | null {
+  const v = (id ?? '').trim();
+  return UUID_RE.test(v) ? v : null;
+}
+
 /** POST /feedback 请求体 */
 interface FeedbackBody {
   agentRole?: string;
@@ -32,6 +45,8 @@ interface FeedbackBody {
   contextSnapshot?: unknown;
   doctorDecision?: string;
   modificationNote?: string;
+  /** 反馈归属医生（服务端从会话注入，不接受客户端伪造） */
+  doctorId?: string;
 }
 
 /**
@@ -42,16 +57,20 @@ function persistFeedback(input: Required<Pick<FeedbackBody, 'doctorDecision'>> &
   void (async () => {
     try {
       const db = getDb();
+      // doctor_id 是反馈进化的主键维度：写入后 getAgentContext 第四路才能按医生
+      // 聚合出「本医生更信任哪类建议」并回注 system prompt（宪法第三章闭环）。
+      const doctorId = toDoctorId(input.doctorId);
       await db`
         INSERT INTO medmuse.ai_feedback_log
-          (agent_role, suggestion_type, patient_id, context_snapshot, doctor_decision, modification_note)
+          (agent_role, suggestion_type, patient_id, context_snapshot, doctor_decision, modification_note, doctor_id)
         VALUES (
           ${input.agentRole ?? null},
           ${input.suggestionType ?? null},
           ${input.patientId ?? null},
           ${input.contextSnapshot == null ? null : JSON.stringify(input.contextSnapshot)}::jsonb,
           ${input.doctorDecision},
-          ${input.modificationNote ?? null}
+          ${input.modificationNote ?? null},
+          ${doctorId}::uuid
         )
       `;
     } catch (err) {
@@ -89,8 +108,13 @@ export const aiFeedbackRoutes: RouteDef[] = [
         );
       }
 
-      // 异步落库，不 await：立刻返回，写失败在 persistFeedback 内部吞掉
-      persistFeedback({ ...body, doctorDecision: body.doctorDecision });
+      // 异步落库，不 await：立刻返回，写失败在 persistFeedback 内部吞掉。
+      // doctorId 一律取会话身份覆盖请求体，防止客户端伪造他人反馈污染个性化权重。
+      persistFeedback({
+        ...body,
+        doctorDecision: body.doctorDecision,
+        doctorId: c.user?.id,
+      });
       return json(
         ok({ accepted: true }, '反馈已接收，将异步用于推荐权重学习'),
       );

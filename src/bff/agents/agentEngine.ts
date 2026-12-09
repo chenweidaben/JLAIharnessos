@@ -220,6 +220,7 @@ export async function runAgentTurn(input: RunAgentTurnInput): Promise<RunAgentTu
   //     不 await、写失败仅告警，绝不阻塞诊疗主流程。
   recordAgentTurnFeedback({
     agentRole: agent.role_code,
+    doctorId: userId,
     patientId: session.patient_id,
     contextSnapshot: {
       deptCode: input.deptCode ?? null,

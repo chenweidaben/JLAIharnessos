@@ -32,16 +32,24 @@ import type {
 /* 类型                                                                */
 /* ------------------------------------------------------------------ */
 
-/** 上下文段的三路来源标识 */
-export type AgentContextKind = 'patientProfile' | 'doctorPreference' | 'deptKnowledge';
+/** 上下文段的来源标识（四路：原三路 + 反馈进化） */
+export type AgentContextKind =
+  | 'patientProfile'
+  | 'doctorPreference'
+  | 'feedbackWeight'
+  | 'deptKnowledge';
 
 /**
- * 优先级权重：患者画像(30) > 医生偏好(20) > 科室知识(10)。
+ * 优先级权重：患者画像(30) > 医生偏好(20) > 反馈进化(15) > 科室知识(10)。
  * 数字越大越靠前；取间隔值便于日后插入新来源而不重排既有相对顺序。
+ *
+ * 反馈进化插在医生偏好与科室知识之间：它是「本医生对建议类型的信任倾向」，
+ * 比科室通用知识更个性化，但弱于医生本人的开方习惯。
  */
 export const CONTEXT_PRIORITY: Readonly<Record<AgentContextKind, number>> = {
   patientProfile: 30,
   doctorPreference: 20,
+  feedbackWeight: 15,
   deptKnowledge: 10,
 };
 
@@ -189,6 +197,19 @@ export function renderDeptSection(
   return [`■ 科室知识沉淀`, ...lines].join('\n');
 }
 
+/**
+ * 渲染反馈进化段（第四路学习上下文）。
+ *
+ * 直接复用 feedbackWeightAggregator 的渲染结果——该模块已经完成类型白名单、
+ * 冷启动过滤与安全提示，这里只做透传，避免两套口径漂移。
+ *
+ * @param section 已渲染的反馈权重段文本（空串表示无数据）
+ * @returns 段文本
+ */
+export function renderFeedbackSection(section: string | null | undefined): string {
+  return section?.trim() ?? '';
+}
+
 /* ------------------------------------------------------------------ */
 /* priorityOrder（纯函数）                                              */
 /* ------------------------------------------------------------------ */
@@ -247,12 +268,14 @@ const EMPTY_FALLBACK =
  * @param doctorPref     医生偏好聚合结果（可空）
  * @param patientProfile 患者学习画像（可空）
  * @param deptKnowledge 科室知识条目列表（可空，建议已按成功率排序）
+ * @param feedbackSection 反馈进化段文本（可空，由 feedbackWeightAggregator 渲染）
  * @returns 可直接拼入 system prompt 的上下文文本
  */
 export function buildAgentContext(
   doctorPref: DoctorPreference | null | undefined,
   patientProfile: PatientProfile | null | undefined,
   deptKnowledge: DeptKnowledgeEntry[] | null | undefined,
+  feedbackSection?: string | null,
 ): string {
   const sections: AgentContextSection[] = [
     {
@@ -264,6 +287,11 @@ export function buildAgentContext(
       kind: 'doctorPreference',
       priority: CONTEXT_PRIORITY.doctorPreference,
       text: renderDoctorSection(doctorPref),
+    },
+    {
+      kind: 'feedbackWeight',
+      priority: CONTEXT_PRIORITY.feedbackWeight,
+      text: renderFeedbackSection(feedbackSection),
     },
     {
       kind: 'deptKnowledge',

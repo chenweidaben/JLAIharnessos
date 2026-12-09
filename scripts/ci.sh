@@ -88,9 +88,10 @@ if [ "$FAST" = 1 ]; then
 else
   step 6/7 "web vitest run（限制并发，避免 jsdom 用例因资源争抢假超时）"
   # 本机 16 逻辑核但可用内存有限，vitest 默认拉满 worker 会让 jsdom 组件用例
-  # 集体超过 30s 默认超时（同一批文件以 4~8 worker 单独执行全部通过）。
-  # CI runner 通常仅 2 核，--maxWorkers=8 只是上限，不会额外增加并发。
-  (cd web && node_modules/.bin/vitest run --silent --minWorkers=1 --maxWorkers=8 --testTimeout=60000)
+  # 集体超过 30s 默认超时；8 worker 仍有约 3 个长流程页偶发超时（单独以 2~4
+  # worker 重跑全部通过），故上限收紧到 4，牺牲时长换门禁稳定。
+  # CI runner 通常仅 2 核，--maxWorkers=4 只是上限，不会额外增加并发。
+  (cd web && node_modules/.bin/vitest run --silent --minWorkers=1 --maxWorkers=4 --testTimeout=60000)
   record vitest $?
 fi
 
