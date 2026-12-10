@@ -22,7 +22,6 @@
     "forceConsistentCasingInFileNames": true,
     "paths": {
       "@/bff/*": ["../src/bff/*"],
-      "@/knowledge/*": ["../src/knowledge/*"],
       "@/*": ["./src/*"],
       "@test-utils": ["./tests/test-utils.tsx"],
       "@fixtures/*": ["./tests/fixtures/*"],

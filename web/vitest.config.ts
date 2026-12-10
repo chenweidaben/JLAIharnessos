@@ -14,12 +14,15 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-      '@test-utils': fileURLToPath(new URL('./tests/test-utils.tsx', import.meta.url)),
-      '@fixtures': fileURLToPath(new URL('./tests/fixtures', import.meta.url)),
-      '@mocks': fileURLToPath(new URL('./tests/mocks', import.meta.url)),
-    },
+    // 与 vite.config.ts / tsconfig.json 同一解析口径：'@/bff' 先于 '@' 匹配，
+    // 复用仓库根 src/bff 的聚合器（web/src 下无同目录）。
+    alias: [
+      { find: '@/bff', replacement: fileURLToPath(new URL('../src/bff', import.meta.url)) },
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      { find: '@test-utils', replacement: fileURLToPath(new URL('./tests/test-utils.tsx', import.meta.url)) },
+      { find: '@fixtures', replacement: fileURLToPath(new URL('./tests/fixtures', import.meta.url)) },
+      { find: '@mocks', replacement: fileURLToPath(new URL('./tests/mocks', import.meta.url)) },
+    ],
   },
   test: {
     environment: 'jsdom',

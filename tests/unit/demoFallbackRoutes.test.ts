@@ -43,18 +43,20 @@ function makeCtx(opts: {
     body: async () => (opts.body ?? {}) as never,
     user,
     traceId: 'trc_test',
-  } as unknown as Ctx;
+  };
 }
 
 /** 找路由；找不到直接抛错（避免测试静默通过） */
 function findRoute(
-  routes: Array<{ method: string; path: string }>,
+  routes: { method: string; path: string }[],
   method: string,
   path: string,
-) {
+): { handle: (c: Ctx) => Promise<Response> } {
   const r = routes.find((x) => x.method === method && x.path === path);
   if (!r) throw new Error(`路由未注册: ${method} ${path}`);
-  return r as { handle: (c: Ctx) => Promise<Response> };
+  // 路由表在源码中自带 handle 回调，这里声明的最小结构体只用于定位，
+  // 故经 unknown 桥接恢复真实调用签名（不比原声明更弱：找不到路由仍抛错）。
+  return r as unknown as { handle: (c: Ctx) => Promise<Response> };
 }
 
 /** 从响应体解析 JSON */

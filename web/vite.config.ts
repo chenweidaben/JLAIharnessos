@@ -18,9 +18,13 @@ export default defineConfig({
       visualizer({ filename: 'dist/stats.html', open: false, gzipSize: true, brotliSize: true }),
   ].filter(Boolean),
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
+    // 别名顺序敏感：更具体的 '@/bff' 必须排在 '@' 之前。
+    // web 侧复用仓库根 src/bff 的聚合器（仅根存在，web/src 无同名目录），
+    // 与 tsconfig.json 的 "@/bff/*" -> "../src/bff/*" 保持同一解析口径。
+    alias: [
+      { find: '@/bff', replacement: fileURLToPath(new URL('../src/bff', import.meta.url)) },
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+    ],
   },
   server: {
     host: '0.0.0.0',
