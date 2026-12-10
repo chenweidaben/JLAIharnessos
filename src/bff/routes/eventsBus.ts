@@ -23,5 +23,5 @@ export const eventsBusRoutes: RouteDef[] = [
   { method: 'GET', path: '/api/v1/events/publishers-detail', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('publisher') })) },
   { method: 'GET', path: '/api/v1/events/consumers-detail', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('consumer') })) },
   { method: 'GET', path: '/api/v1/events/dead-letter-detail', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('dead-letter') })) },
-  { method: 'GET', path: '/api/v1/events/metrics-detail', auth: true, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('metric') })) },
+  // S7 去重：metrics-detail demo 桩已移除，让 m350Routes 的真实实现（带鉴权）生效。
 ];
