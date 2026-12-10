@@ -18,10 +18,10 @@ function makeItems(kind: string, n = 5) {
 }
 
 export const emrVersionRoutes: RouteDef[] = [
-  { method: 'GET', path: '/api/v1/emr/versions', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('version') })) },
-  { method: 'GET', path: '/api/v1/emr/version-compare', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('compare') })) },
-  { method: 'GET', path: '/api/v1/emr/version-restore', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('restore') })) },
-  { method: 'GET', path: '/api/v1/emr/version-diff', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('diff') })) },
+  { method: 'GET', path: '/api/v1/emr/versions', auth: true, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('version') })) },
+  { method: 'GET', path: '/api/v1/emr/version-compare', auth: true, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('compare') })) },
+  { method: 'GET', path: '/api/v1/emr/version-restore', auth: true, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('restore') })) },
+  { method: 'GET', path: '/api/v1/emr/version-diff', auth: true, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('diff') })) },
   { method: 'GET', path: '/api/v1/emr/version-locks', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('lock') })) },
   { method: 'GET', path: '/api/v1/emr/version-audit', auth: false, handle: async (_c: Ctx): Promise<Response> => json(ok({ items: makeItems('audit') })) },
 ];

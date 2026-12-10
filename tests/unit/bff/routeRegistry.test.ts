@@ -42,6 +42,27 @@ describe('路由注册表完整性', () => {
     expect(dupes.length).toBeLessThanOrEqual(DUPLICATE_BASELINE);
   });
 
+  it('同方法 + 同路径的重复注册不得出现 auth 标志冲突（先注册者遮蔽后注册者）', () => {
+    // 安全口径：同一路径若存在 auth:true 与 auth:false 两种声明，先注册者胜出。
+    // 若公开版本在前，会造成本应鉴权的路由被无鉴权桩遮蔽，形成绕过面。
+    const byKey = new Map<string, Set<string>>();
+    for (const def of allRoutes) {
+      const key = `${def.method.toUpperCase()} ${def.path}`;
+      const authKey = def.auth === true ? 'true' : 'false';
+      const bucket = byKey.get(key) ?? new Set<string>();
+      bucket.add(authKey);
+      byKey.set(key, bucket);
+    }
+    const conflicts: string[] = [];
+    for (const [key, auths] of byKey) {
+      if (auths.size > 1) conflicts.push(`${key} => {${[...auths].join(',')}}`);
+    }
+    if (conflicts.length > 0) {
+      console.log('auth 口径冲突路由:', conflicts.join(' | '));
+    }
+    expect(conflicts).toEqual([]);
+  });
+
   it('路径模式只含 :param 占位；字面量元字符仅允许 FHIR $operation 与 .json/.csv 后缀', () => {
     const bad: string[] = [];
     for (const def of allRoutes) {
