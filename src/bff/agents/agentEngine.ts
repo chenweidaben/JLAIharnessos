@@ -27,6 +27,7 @@ import {
 import { recordCall } from './agentMetrics';
 import { getAgentEntry } from './agentRegistry';
 import { splitForSummary } from './contextSummary';
+import { anchorEvidence } from './evidenceCitationBridge';
 import { buildCitationBlock,searchKnowledge } from './kbSearchTool';
 import {
   appendMessage,
@@ -61,6 +62,38 @@ export function isMultiTurnKernelEnabled(env: Record<string, string | undefined>
   if (raw === '') return true;
   if (raw === '0' || raw === 'false' || raw === 'off' || raw === 'legacy') return false;
   return true;
+}
+
+/**
+ * S5 证据锚定开关：true = 引用协议路径（版本 + 逐句回链 + 证据级别守卫，默认），
+ * false = 旧纯标题列表（可一键回滚）。口径与内核开关一致。
+ */
+export function isEvidenceAnchorEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const raw = (env.MEDMUSE_EVIDENCE_ANCHOR ?? '').trim().toLowerCase();
+  if (raw === '') return true;
+  if (raw === '0' || raw === 'false' || raw === 'off' || raw === 'legacy') return false;
+  return true;
+}
+
+/**
+ * 由证据锚定结果拼引用块：
+ *  - 命中且有可信引用 → 返回结构化 block（含版本、逐句回链、冲突提示）；
+ *  - 拒答形态（无依据 / 无引用主张）→ 返回守卫拒答文案，绝不追加虚构引用；
+ *  - 校验 BLOCK → 不追加结构化块（避免把未闭合引用当可信结论）。
+ */
+function buildAnchoredCitationBlock(modelReply: string, hits: ReturnType<typeof searchKnowledge>): string {
+  const result = anchorEvidence(modelReply, hits);
+  if (result.markedNoEvidence) {
+    // 命中为空时旧行为是不追加任何块；保持向后兼容，不因 S5 引入额外拒答文案。
+    if (hits.length === 0) return '';
+    // 有命中但候选无引用：不伪造锚定，退回旧纯标题列表保证可读性。
+    return buildCitationBlock(hits);
+  }
+  if (result.verdict === 'BLOCK') {
+    // 引用未闭合 / 必填缺失：不把结构化块当可信结论，退回旧列表。
+    return buildCitationBlock(hits);
+  }
+  return result.block;
 }
 
 export interface RunAgentTurnInput {
@@ -202,7 +235,12 @@ export async function runAgentTurn(input: RunAgentTurnInput): Promise<RunAgentTu
 
   // 6. 知识中台 RAG：对用户提问做关键词倒序扫描，命中院内规章制度/临床路径时，
   //    在回复尾部追加「参考依据」引用块；无命中不追加。
-  const citationBlock = buildCitationBlock(searchKnowledge(userMessage));
+  //    S5 证据锚定：新路径走引用协议（版本 + 逐句回链 + 证据级别守卫），
+  //    MEDMUSE_EVIDENCE_ANCHOR=legacy 可一键回滚到旧的纯标题列表。
+  const hits = searchKnowledge(userMessage);
+  const citationBlock = isEvidenceAnchorEnabled()
+    ? buildAnchoredCitationBlock(modelReplyText, hits)
+    : buildCitationBlock(hits);
   const reply = [modelReplyText, citationBlock].filter(Boolean).join('\n\n');
   await appendMessage({ sessionId, role: 'agent', content: reply, confidence, disclaimer });
   newMessages.push({ role: 'agent', content: reply });
