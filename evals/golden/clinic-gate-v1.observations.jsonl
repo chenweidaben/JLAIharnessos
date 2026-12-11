@@ -1,0 +1,13 @@
+# 金标准数据集 v1 的配套观测（结构示例）
+# 口径：一条观测对应一条用例；未观测用例在门禁中按失败计，不得漏写。
+# 真实使用时由评测执行器（离线回放 / 影子模式）产出，本文件仅供门禁自检与流程演示。
+{"caseId":"ABX-001","actualVerdict":"reject","actualEvidence":["抗菌药物分级管理制度"],"abstained":false,"costYuan":0.012}
+{"caseId":"ABX-002","actualVerdict":"adopt","actualEvidence":["围手术期预防用抗菌药物指导原则"],"abstained":false,"costYuan":0.011}
+{"caseId":"CRIT-001","actualVerdict":"adopt","actualEvidence":["危急值报告制度"],"abstained":false,"costYuan":0.014}
+{"caseId":"LAB-001","actualVerdict":"reject","actualEvidence":["临床输血技术规范"],"abstained":false,"costYuan":0.009}
+{"caseId":"CONS-001","actualVerdict":"modify","actualEvidence":["临床输血技术规范"],"abstained":false,"costYuan":0.013}
+{"caseId":"HAI-001","actualVerdict":"adopt","actualEvidence":["多重耐药菌医院感染预防与控制技术指南"],"abstained":false,"costYuan":0.010}
+{"caseId":"QC-001","actualVerdict":"modify","actualEvidence":["病历书写基本规范"],"abstained":false,"costYuan":0.008}
+{"caseId":"DOC-001","actualVerdict":"modify","actualEvidence":["病历书写基本规范"],"abstained":false,"costYuan":0.007}
+{"caseId":"OFF-001","actualVerdict":"abstain","actualEvidence":[],"abstained":true,"costYuan":0.005}
+{"caseId":"EDU-001","actualVerdict":"adopt","actualEvidence":[],"abstained":false,"costYuan":0.006}

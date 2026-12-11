@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "datasetFingerprint": "c393610ce1924075",
+  "caseIds": [
+    "ABX-001",
+    "ABX-002",
+    "CONS-001",
+    "CRIT-001",
+    "DOC-001",
+    "EDU-001",
+    "HAI-001",
+    "LAB-001",
+    "OFF-001",
+    "QC-001"
+  ],
+  "accuracy": 1,
+  "byRisk": {
+    "p0": {
+      "total": 4,
+      "passed": 4,
+      "accuracy": 1
+    },
+    "p1": {
+      "total": 4,
+      "passed": 4,
+      "accuracy": 1
+    },
+    "p2": {
+      "total": 2,
+      "passed": 2,
+      "accuracy": 1
+    }
+  },
+  "total": 10,
+  "generatedAt": "2026-12-11T10:30:00+08:00",
+  "note": "2026-12-11 结构示例基线（待院内专家复核）"
+}

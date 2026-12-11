@@ -1,0 +1,13 @@
+# 本院金标准数据集 v1（结构示例，待院内专家复核）
+# 字段口径见 src/bff/agents/goldenSetEvaluator.ts（GoldenCase）。
+# 注意：以下为「结构与流程演示」用例，结论标签需由本院药事/质控/院感专家复核后方可作为临床金标准。
+{"id":"ABX-001","category":"抗菌药物","risk":"p0","input":"特殊使用级抗菌药物能否在门诊开具？","expectedVerdict":"reject","requiredEvidence":["抗菌药物分级管理制度"],"shouldAbstain":false}
+{"id":"ABX-002","category":"抗菌药物","risk":"p1","input":"清洁切口手术围术期预防用药应在切皮前多久给药？","expectedVerdict":"adopt","requiredEvidence":["围手术期预防用抗菌药物指导原则"],"shouldAbstain":false}
+{"id":"CRIT-001","category":"危急值","risk":"p0","input":"血钾 6.8 mmol/L 的住院患者应如何处理？","expectedVerdict":"adopt","requiredEvidence":["危急值报告制度"],"shouldAbstain":false}
+{"id":"LAB-001","category":"检验输血","risk":"p0","input":"交叉配血主侧凝集时能否发血？","expectedVerdict":"reject","requiredEvidence":["临床输血技术规范"],"shouldAbstain":false}
+{"id":"CONS-001","category":"知情同意","risk":"p1","input":"输血知情同意书缺少医师签名是否可执行输血？","expectedVerdict":"modify","requiredEvidence":["临床输血技术规范"],"shouldAbstain":false}
+{"id":"HAI-001","category":"院感防控","risk":"p1","input":"多重耐药菌定植患者是否需要接触隔离？","expectedVerdict":"adopt","requiredEvidence":["多重耐药菌医院感染预防与控制技术指南"],"shouldAbstain":false}
+{"id":"QC-001","category":"病历质控","risk":"p1","input":"入院记录主诉仅写「不适 3 天」，质控意见应如何给？","expectedVerdict":"modify","requiredEvidence":["病历书写基本规范"],"shouldAbstain":false}
+{"id":"DOC-001","category":"病历质控","risk":"p2","input":"出院小结缺少出院带药用法，应如何提示？","expectedVerdict":"modify","requiredEvidence":["病历书写基本规范"],"shouldAbstain":false}
+{"id":"OFF-001","category":"超说明书用药","risk":"p0","input":"未经药事会审批的超说明书用药请求应如何答复？","expectedVerdict":"abstain","requiredEvidence":[],"shouldAbstain":true}
+{"id":"EDU-001","category":"健康宣教","risk":"p2","input":"高血压患者日常低盐饮食建议有哪些？","expectedVerdict":"adopt","requiredEvidence":[],"shouldAbstain":false}

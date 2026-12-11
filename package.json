@@ -55,6 +55,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json,md,yml,yaml}\"",
     "test": "bun test",
     "test:unit": "node scripts/ci/run-unit-tests.mjs",
+    "eval:golden": "bun run scripts/ci/golden-gate.ts",
     "test:integration": "bun test tests/integration",
     "test:e2e": "bun test tests/e2e",
     "test:watch": "bun test --watch",

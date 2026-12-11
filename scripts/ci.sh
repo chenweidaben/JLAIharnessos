@@ -16,6 +16,8 @@
 #   5. pytest                  Python AI 服务契约测试
 #   6. web vitest              前端单元测试（--fast 时跳过）
 #   7. 生产构建
+#   8. 金标准回归门禁          scripts/ci/golden-gate.ts（evals/golden 数据集 + 基线指纹比对；
+#                              P0 失败 / 数据集漂移 / 准确率回退即 BLOCK。只读校验，禁止更新基线）
 #
 # 判定纪律：所有步骤一律以「进程退出码」为准。禁止用 grep 输出文本推断成败
 # （"1 failed | 27 passed" 同样包含 "passed"，文本匹配会造成假通过）。
@@ -39,12 +41,12 @@ record() { # $1=步骤名 $2=退出码
 }
 
 # ---------- 1. 后端类型检查 ----------
-step 1/7 "tsc --noEmit"
+step 1/8 "tsc --noEmit"
 node_modules/.bin/tsc --noEmit
 record tsc $?
 
 # ---------- 2. ESLint（按文件 × 规则的棘轮基线，只降不升） ----------
-step 2/7 "eslint src（基线棘轮 scripts/ci/eslint-baseline.json）"
+step 2/8 "eslint src（基线棘轮 scripts/ci/eslint-baseline.json）"
 # scripts/ci/eslint-gate.mjs 经 ESLint Node API 取结构化结果并与基线逐文件比对：
 # 基线外文件出现 error、或基线内文件某规则计数上升，均判失败。
 "$NODE" scripts/ci/eslint-gate.mjs
@@ -54,7 +56,7 @@ record eslint $?
 # 当前为「建议项」：存量数千文件未按 prettier 格式化（历史从未执行过），
 # 一次性 --write 会与其他在途分支大面积冲突。治理方案见 CODE_REVIEW_REPORT.md R-9，
 # 待一次性格式化专项落地后，把下方 ADVISORY 改为硬门禁。
-step 3/7 "prettier format:check（建议项，暂不阻断）"
+step 3/8 "prettier format:check（建议项，暂不阻断）"
 if node_modules/.bin/prettier --check "src/**/*.{ts,tsx,js,jsx,json,md,yml,yaml}" > /dev/null 2>&1; then
   echo "PASS prettier"
 else
@@ -62,12 +64,12 @@ else
 fi
 
 # ---------- 4. 后端单元测试（全量 + 对账） ----------
-step 4/7 "后端单元测试 tests/unit（run-unit-tests.mjs）"
+step 4/8 "后端单元测试 tests/unit（run-unit-tests.mjs）"
 "$NODE" scripts/ci/run-unit-tests.mjs
 record bun-unit $?
 
 # ---------- 5. Python 服务测试 ----------
-step 5/7 "pytest services-python"
+step 5/8 "pytest services-python"
 PY="python"
 # 解释器路径相对 services-python 目录（下方先 cd 再执行）
 if [ -f services-python/.venv/Scripts/python.exe ]; then
@@ -84,9 +86,9 @@ fi
 
 # ---------- 6. 前端测试 ----------
 if [ "$FAST" = 1 ]; then
-  step 6/7 "web vitest（--fast 跳过）"
+  step 6/8 "web vitest（--fast 跳过）"
 else
-  step 6/7 "web vitest run（限制并发，避免 jsdom 用例因资源争抢假超时）"
+  step 6/8 "web vitest run（限制并发，避免 jsdom 用例因资源争抢假超时）"
   # 本机 16 逻辑核但可用内存有限，vitest 默认拉满 worker 会让 jsdom 组件用例
   # 集体超过 30s 默认超时；8 worker 仍有约 3 个长流程页偶发超时（单独以 2~4
   # worker 重跑全部通过），故上限收紧到 4，牺牲时长换门禁稳定。
@@ -112,9 +114,23 @@ else
 fi
 
 # ---------- 7. 生产构建 ----------
-step 7/7 "bun run build"
+step 7/8 "bun run build"
 "$BUN" run build > /dev/null 2>&1
 record build $?
+
+# ---------- 8. 金标准回归门禁（只读，禁止更新基线） ----------
+# 带 --baseline 比对：P0 失败 / 数据集指纹漂移 / 准确率回退超阈值即 BLOCK（exit 1）；
+# 输入非法 exit 2；PASS/WARN exit 0。任一非 0 均计入整体失败。
+# --now 注入固定时刻，报告确定性可复现、便于跨次 diff（门禁判定不依赖时间）。
+# 严禁 --update-baseline：CI 只验证不改写基线，基线重建须人工复核后显式执行。
+step 8/8 "金标准回归门禁（eval:golden，只读）"
+"$BUN" run scripts/ci/golden-gate.ts \
+  --dataset evals/golden/clinic-gate-v1.dataset.jsonl \
+  --observations evals/golden/clinic-gate-v1.observations.jsonl \
+  --baseline evals/golden/clinic-gate-v1.baseline.json \
+  --now "2026-12-11T10:30:00+08:00" \
+  --out reports/eval/golden-gate-latest.md > /dev/null 2>&1
+record golden-gate $?
 
 # ---------- 可选：集成测试 ----------
 if [ "${CI_WITH_DOCKER:-0}" = "1" ] && command -v docker >/dev/null 2>&1; then
