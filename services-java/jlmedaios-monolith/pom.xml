@@ -64,12 +64,20 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
-        <!-- Spring Modulith（可选，用于模块边界验证） -->
-        <dependency>
-            <groupId>org.springframework.modulith</groupId>
-            <artifactId>spring-modulith-starter</artifactId>
-            <version>1.3.0</version>
-        </dependency>
+        <!--
+          Spring Modulith（模块边界验证）暂不引入：
+          原坐标 org.springframework.modulith:spring-modulith-starter:1.3.0 在 Maven Central
+          不存在（中央仓仅有 spring-modulith-starter-core / -jdbc / -jpa / -test 等），
+          导致整个模块在依赖解析阶段即 BUILD FAILURE，117 个 @SpringBootTest 无法执行。
+          本模块源码当前无任何 org.springframework.modulith.* 引用，故直接移除该无效依赖。
+          正式引入时改为：
+            <dependency>
+              <groupId>org.springframework.modulith</groupId>
+              <artifactId>spring-modulith-starter-core</artifactId>
+              <version>${spring-modulith.version}</version>
+            </dependency>
+          测试侧另加 spring-modulith-starter-test（scope=test）。
+        -->
         <!-- 单元测试 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
