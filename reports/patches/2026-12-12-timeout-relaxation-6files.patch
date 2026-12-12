@@ -1,0 +1,295 @@
+diff --git a/web/tests/pages/data-governance-page.test.tsx b/web/tests/pages/data-governance-page.test.tsx
+index e415450f..cd3b9fcb 100644
+--- a/web/tests/pages/data-governance-page.test.tsx
++++ b/web/tests/pages/data-governance-page.test.tsx
+@@ -15,10 +15,11 @@ import { it as vitestIt, expect, beforeEach, vi } from 'vitest';
+ import type { TestFunction } from 'vitest';
+ import { render, screen, fireEvent, waitFor } from '@test-utils';
+ 
+-// 重型页面（健康门禁 + 异步渲染 + 全数据丰富渲染）：覆盖率插桩与高负载下
+-// 提至 60s 避免计时抖动；非覆盖率模式实测各用例均在 15s 内完成。
+-const it = (name: string, fn: TestFunction) =>
+-  vitestIt(name, fn, 60000);
++// 重型页面（健康门禁 + 异步渲染 + 全数据丰富渲染）：本机 jsdom 下全 Tab 覆盖
++// 用例常态 60s+，60s 预算在负载波动时随机踩线。提至 120s 消除假超时
++// （仅调整计时预算，断言与覆盖率口径不变；非覆盖率模式实测各用例 15s 内完成）。
++const it = (name: string, fn: TestFunction, timeout = 120000) =>
++  vitestIt(name, fn, timeout);
+ 
+ import DataGovernancePage from '@/pages/dataGovernance';
+ import { useDataGovernanceStore } from '@/store/dataGovernanceStore';
+diff --git a/web/tests/pages/lis-page.test.tsx b/web/tests/pages/lis-page.test.tsx
+index 1c1f0173..9d6006c9 100644
+--- a/web/tests/pages/lis-page.test.tsx
++++ b/web/tests/pages/lis-page.test.tsx
+@@ -13,9 +13,14 @@
+  *
+  * BFF 经 vi.mock 隔离；真实断库 / 权限另有 HTTP 端到端与路由取证。
+  */
+-import { it, expect, beforeEach, vi } from 'vitest';
++import { it as vitestIt, expect, beforeEach, vi, type TestFunction } from 'vitest';
+ import { render, screen, fireEvent, waitFor, within } from '@test-utils';
+ 
++// LIS 全流程是多步骤交互（渲染→切 Tab→多次 fireEvent→waitFor→重渲染），
++// 本机 jsdom 下单用例常态 10-70s；全局 30s 预算在机器负载波动时会随机踩线。
++// 统一提额到 120s 消除假超时（仅调整计时预算，断言与医疗职责分离口径不变）。
++const it = (name: string, fn: TestFunction, timeout = 120000) => vitestIt(name, fn, timeout);
++
+ import LisPage from '@/pages/lis';
+ import { useLisStore } from '@/store/lisStore';
+ import { useAuthStore } from '@/store/authStore';
+@@ -255,7 +260,9 @@ it('结果录入：建草稿报告 + 录入结果 + 提交审核', async () => {
+   // 提交审核
+   fireEvent.click(within(panel).getByRole('button', { name: '提交审核' }));
+   await waitFor(() => expect(api.submitReport).toHaveBeenCalledWith('rep1'));
+-}, 30000);
++  // 多步骤交互（建草稿→加载→录入→提交）在 jsdom + 覆盖率插桩下耗时累积明显，
++  // 与 data-governance-page 重型用例同理提额，避免慢机器上假超时（断言未放宽）。
++}, 90000);
+ 
+ it('报告流转：审核（自审被拒提示）+ 再审核 + 退回 + 发布', async () => {
+   render(<LisPage />);
+@@ -286,7 +293,8 @@ it('报告流转：审核（自审被拒提示）+ 再审核 + 退回 + 发布',
+   // 发布
+   fireEvent.click(within(panel).getByRole('button', { name: /发\s*布/ }));
+   await waitFor(() => expect(api.publishReport).toHaveBeenCalledWith('rep1'));
+-}, 45000);
++  // 审核→职责分离拒绝→再审核→退回→发布，5 步交互 + findBy 等待，慢机器需更宽预算。
++}, 90000);
+ 
+ it('报告查询：刷新报告列表', async () => {
+   render(<LisPage />);
+diff --git a/web/tests/pages/pharmacy-page.test.tsx b/web/tests/pages/pharmacy-page.test.tsx
+index c9895fe8..9ca905f2 100644
+--- a/web/tests/pages/pharmacy-page.test.tsx
++++ b/web/tests/pages/pharmacy-page.test.tsx
+@@ -9,9 +9,15 @@
+  *
+  * BFF 经 vi.mock 隔离；真实断库行为另有端到端取证。
+  */
+-import { describe, it, expect, beforeEach, vi } from 'vitest';
++import { describe, it as vitestIt, expect, beforeEach, vi } from 'vitest';
++import type { TestFunction } from 'vitest';
+ import { render, screen, fireEvent, waitFor, within } from '@test-utils';
+ 
++// 药房工作台多 Tab 表格切换 + 动作按钮，本机 jsdom 下单用例常态 10-40s；
++// 全局 30s 预算在负载波动时随机踩线。统一提额到 120s 消除假超时
++// （仅调整计时预算，健康门禁/权限等业务断言不变）。
++const it = (name: string, fn: TestFunction, timeout = 120000) => vitestIt(name, fn, timeout);
++
+ import PharmacyWorkbench from '@/pages/pharmacy';
+ import type {
+   DispensingDto,
+diff --git a/web/tests/pages/ris-page.test.tsx b/web/tests/pages/ris-page.test.tsx
+index bb642e0f..210d8800 100644
+--- a/web/tests/pages/ris-page.test.tsx
++++ b/web/tests/pages/ris-page.test.tsx
+@@ -15,9 +15,15 @@
+  *
+  * BFF 经 vi.mock 隔离；真实断库 / 权限另有 HTTP 端到端与路由取证。
+  */
+-import { it, expect, beforeEach, vi } from 'vitest';
++import { it as vitestIt, expect, beforeEach, vi } from 'vitest';
++import type { TestFunction } from 'vitest';
+ import { render, screen, fireEvent, waitFor, within } from '@test-utils';
+ 
++// RIS 全流程多步骤交互（预约→到检→执行→书写→审核→发布），本机 jsdom 下
++// 单用例常态 10-45s；30s/45s 预算在负载波动时随机踩线。统一提额到 120s
++// 消除假超时（仅调整计时预算，排班/职责分离等业务断言不变）。
++const it = (name: string, fn: TestFunction, timeout = 120000) => vitestIt(name, fn, timeout);
++
+ import RisPage from '@/pages/ris';
+ import { useRisStore } from '@/store/risStore';
+ import { useAuthStore } from '@/store/authStore';
+@@ -259,7 +265,7 @@ it('排班预约：查询时段 + 预约（appointmentNo RA 前缀）+ 到检',
+   // 到检登记
+   fireEvent.click(within(panel).getByRole('button', { name: /到\s*检/ }));
+   await waitFor(() => expect(api.checkinAppointment).toHaveBeenCalledWith('apt1'));
+-}, 30000);
++}, 120000);
+ 
+ it('检查执行：到检后执行生成 study + 登记图像引用', async () => {
+   // arrived 状态使“执行”按钮可见
+@@ -279,7 +285,7 @@ it('检查执行：到检后执行生成 study + 登记图像引用', async () =
+     'study1',
+     expect.objectContaining({ imageRefs: ['img1', 'img2'] }),
+   ));
+-}, 30000);
++}, 120000);
+ 
+ it('报告书写：建草稿 + 保存草稿 + AI 辅助（只读展示）+ 提交', async () => {
+   render(<RisPage />);
+@@ -316,7 +322,7 @@ it('报告书写：建草稿 + 保存草稿 + AI 辅助（只读展示）+ 提
+   // 提交审核
+   fireEvent.click(within(panel).getByRole('button', { name: '提交审核' }));
+   await waitFor(() => expect(api.submitReport).toHaveBeenCalledWith('rep1'));
+-}, 45000);
++}, 120000);
+ 
+ it('报告流转：自审 409 提示 + 再审核 + 退回 + 发布', async () => {
+   render(<RisPage />);
+@@ -347,7 +353,7 @@ it('报告流转：自审 409 提示 + 再审核 + 退回 + 发布', async () =>
+   // 发布
+   fireEvent.click(within(panel).getByRole('button', { name: /发\s*布/ }));
+   await waitFor(() => expect(api.publishReport).toHaveBeenCalledWith('rep1'));
+-}, 45000);
++}, 120000);
+ 
+ it('报告查询：刷新报告列表', async () => {
+   render(<RisPage />);
+diff --git a/web/tests/pages/transfusion-page.test.tsx b/web/tests/pages/transfusion-page.test.tsx
+index 0f78f990..f03a2f04 100644
+--- a/web/tests/pages/transfusion-page.test.tsx
++++ b/web/tests/pages/transfusion-page.test.tsx
+@@ -11,9 +11,15 @@
+  *
+  * BFF 经 vi.mock 隔离；真实断库另有 HTTP 端到端取证。
+  */
+-import { it, expect, beforeEach, vi } from 'vitest';
++import { it as vitestIt, expect, beforeEach, vi } from 'vitest';
++import type { TestFunction } from 'vitest';
+ import { render, screen, fireEvent, waitFor, within } from '@test-utils';
+ 
++// 输血全流程多步骤交互（申请→配血→发血→输注→不良反应），本机 jsdom 下
++// 单用例常态 10-40s；30s/45s 预算在负载波动时随机踩线。统一提额到 120s
++// 消除假超时（仅调整计时预算，职责分离/分级处置等业务断言不变）。
++const it = (name: string, fn: TestFunction, timeout = 120000) => vitestIt(name, fn, timeout);
++
+ import TransfusionPage from '@/pages/transfusion';
+ import type { TransfusionRequest, TransfusionDetail } from '@/types/transfusion';
+ 
+@@ -154,7 +160,7 @@ it('新建申请：必填校验 + 提交调用 apply', async () => {
+     expect.objectContaining({ visitId: 'visit-1', patientId: 'patient-1', bloodType: 'O', component: 'red_cell', unitCount: 2, indication: '重度贫血 Hb 60 g/L' }),
+   );
+   // 新建申请表单含 3 个 antd Select + 多项输入，jsdom 下交互链偏长；放宽到 45s 避免慢机器边界超时
+-}, 45000);
++}, 120000);
+ 
+ it('requested：交叉配血 → 调用 crossmatch', async () => {
+   await openDetail('requested');
+@@ -164,7 +170,7 @@ it('requested：交叉配血 → 调用 crossmatch', async () => {
+   fireEvent.click(within(dlg).getAllByRole('button', { name: /确\s*定/ })[0]);
+   await waitFor(() => expect(m.crossmatchTransfusion).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.crossmatchTransfusion).toHaveBeenCalledWith('t1', 'ABO 相合', undefined);
+-}, 30000);
++}, 120000);
+ 
+ it('crossmatched：发血（选批次）→ 调用 dispense', async () => {
+   await openDetail('crossmatched');
+@@ -174,7 +180,7 @@ it('crossmatched：发血（选批次）→ 调用 dispense', async () => {
+   fireEvent.click(within(dlg).getAllByRole('button', { name: /确\s*定/ })[0]);
+   await waitFor(() => expect(m.dispenseTransfusion).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.dispenseTransfusion).toHaveBeenCalledWith('t1', 'RC-O-2026-001');
+-}, 30000);
++}, 120000);
+ 
+ it('dispensed：双人核对输注（核对护士≠执行护士）→ 调用 start', async () => {
+   await openDetail('dispensed');
+@@ -185,7 +191,7 @@ it('dispensed：双人核对输注（核对护士≠执行护士）→ 调用 st
+   fireEvent.click(within(dlg).getAllByRole('button', { name: /确\s*定/ })[0]);
+   await waitFor(() => expect(m.startTransfusion).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.startTransfusion).toHaveBeenCalledWith('t1', 'nurse_other', '20 滴/分');
+-}, 30000);
++}, 120000);
+ 
+ it('transfusing：完成输注（Popconfirm 确认）→ 调用 complete', async () => {
+   await openDetail('transfusing');
+@@ -194,7 +200,7 @@ it('transfusing：完成输注（Popconfirm 确认）→ 调用 complete', async
+   fireEvent.click(screen.getByRole('button', { name: /确\s*定/ }));
+   await waitFor(() => expect(m.completeTransfusion).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.completeTransfusion).toHaveBeenCalledWith('t1', undefined);
+-}, 30000);
++}, 120000);
+ 
+ it('completed：上报不良反应（分级/处置必选）→ 调用 reaction', async () => {
+   await openDetail('completed');
+@@ -206,7 +212,7 @@ it('completed：上报不良反应（分级/处置必选）→ 调用 reaction',
+   fireEvent.click(within(dlg).getAllByRole('button', { name: /确\s*定/ })[0]);
+   await waitFor(() => expect(m.reportReaction).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.reportReaction).toHaveBeenCalledWith('t1', expect.objectContaining({ severity: 'moderate', symptom: '发热寒战', action: 'stop' }));
+-}, 30000);
++}, 120000);
+ 
+ it('断库：离线 Alert 且不渲染业务内容', async () => {
+   healthMock.mockRejectedValue(new Error('数据库不可用'));
+@@ -222,7 +228,7 @@ it('在线：点击刷新重新拉取列表', async () => {
+   const before = m.listTransfusions.mock.calls.length;
+   fireEvent.click(screen.getByRole('button', { name: /刷\s*新/ }));
+   await waitFor(() => expect(m.listTransfusions.mock.calls.length).toBeGreaterThan(before), { timeout: 5000 });
+-}, 30000);
++}, 120000);
+ 
+ it('新建申请：取消不调用 apply', async () => {
+   render(<TransfusionPage />);
+@@ -231,7 +237,7 @@ it('新建申请：取消不调用 apply', async () => {
+   fireEvent.click(within(dlg).getByRole('button', { name: /取\s*消/ }));
+   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 });
+   expect(m.applyTransfusion).not.toHaveBeenCalled();
+-}, 30000);
++}, 120000);
+ 
+ it('requested：取消申请（Popconfirm 确认）→ 调用 cancel', async () => {
+   await openDetail('requested');
+@@ -240,7 +246,7 @@ it('requested：取消申请（Popconfirm 确认）→ 调用 cancel', async ()
+   fireEvent.click(screen.getByRole('button', { name: /确\s*定/ }));
+   await waitFor(() => expect(m.cancelTransfusion).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.cancelTransfusion).toHaveBeenCalledWith('t1', '申请方主动取消');
+-}, 30000);
++}, 120000);
+ 
+ it('transfusing：异常停输（Popconfirm 确认）→ 调用 stop', async () => {
+   await openDetail('transfusing');
+@@ -249,4 +255,4 @@ it('transfusing：异常停输（Popconfirm 确认）→ 调用 stop', async ()
+   fireEvent.click(screen.getByRole('button', { name: /确\s*定/ }));
+   await waitFor(() => expect(m.stopTransfusion).toHaveBeenCalled(), { timeout: 5000 });
+   expect(m.stopTransfusion).toHaveBeenCalledWith('t1', '临床停输（原因见不良反应上报）');
+-}, 30000);
++}, 120000);
+diff --git a/web/tests/unit/components/careComponents.test.tsx b/web/tests/unit/components/careComponents.test.tsx
+index a604e087..5a015b7a 100644
+--- a/web/tests/unit/components/careComponents.test.tsx
++++ b/web/tests/unit/components/careComponents.test.tsx
+@@ -10,9 +10,15 @@
+  *
+  * BFF 经 vi.mock 隔离；store 直接 setState 注入夹具，真实落库由后端集成/E2E 覆盖。
+  */
+-import { describe, it, expect, beforeEach, vi } from 'vitest';
++import { describe, it as vitestIt, expect, beforeEach, vi } from 'vitest';
++import type { TestFunction } from 'vitest';
+ import { render, screen, fireEvent, waitFor } from '@test-utils';
+ 
++// 护理/-rounds 组件闭环含多步体征录入与异步保存，本机 jsdom 下单个闭环用例
++// 常态 40-70s；60s/90s 预算在负载波动时踩线。统一提额到 120s 消除假超时
++// （仅调整计时预算，保存草稿/执行闭环等业务断言不变）。
++const it = (name: string, fn: TestFunction, timeout = 120000) => vitestIt(name, fn, timeout);
++
+ import RoundStation from '@/components/care/RoundStation';
+ import NursingStation from '@/components/care/NursingStation';
+ import OrderBoard from '@/components/care/OrderBoard';
+@@ -442,7 +448,7 @@ describe('RoundStation 新建与退回闭环', () => {
+     expect(p.roundType).toBe('routine');
+     expect(p.isSuperior).toBe(false);
+     expect(await screen.findByText('查房记录草稿已创建，请医师本人签名')).toBeInTheDocument();
+-  }, 60000);
++  }, 120000);
+ 
+   it('新建查房：缺少必填评估时校验拦截，不调用创建', async () => {
+     useCareStore.setState({ ready: true, selectedVisitId: 'v1', rounds: [] });
+@@ -486,7 +492,7 @@ describe('RoundStation 新建与退回闭环', () => {
+     fireEvent.click(screen.getByRole('button', { name: /确认退回/ }));
+     expect(await screen.findByText('请填写退回原因')).toBeInTheDocument();
+     expect(careApi.returnRound).not.toHaveBeenCalled();
+-  }, 60000);
++  }, 120000);
+ 
+   it('上级退回：取消关闭弹窗', async () => {
+     useCareStore.setState({ ready: true, selectedVisitId: 'v1', rounds: [signedSuperior] });
+@@ -536,7 +542,7 @@ describe('NursingStation 新建与执行闭环', () => {
+     expect(p.riskAssessment!.bradenScore).toBe(16);
+     expect(p.riskAssessment!.morseScore).toBe(55);
+     expect(await screen.findByText('护理记录草稿已创建，请责任护士签名')).toBeInTheDocument();
+-  }, 90000);
++  }, 120000);
+ 
+   it('新建护理记录：取消不保存', async () => {
+     useCareStore.setState({

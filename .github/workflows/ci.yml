@@ -238,11 +238,15 @@ jobs:
           echo "提交: ${GITHUB_SHA}"
 
   # ---------------------------------------------------------------------------
-  # Java 侧两条独立作业（2026-12-11 r26 定稿）：
+  # Java 侧两条独立作业（2026-12-11 r26 定稿，2026-12-12 r27 加版本守卫）：
   #   1) java-aggregate：services-java 聚合模块（14 个 module，JDK17），只做编译门禁；
   #   2) java-monolith-it：jlmedaios-monolith 独立 parent + JDK21，跑 117 个 @SpringBootTest。
   # 之所以拆开：本机只有 JDK17，monolith 编译期即报「不支持发行版本 21」，属外部阻塞，
   # 不得让聚合门禁跟着变红，也不得用 JDK17 空跑集成测试冒充绿灯。
+  # 两条作业都在跑测试前**硬校验 JDK 主版本**：版本不符直接失败，杜绝「用错 JDK 得到假绿」。
+  # 本地等价口径（无 JDK21 时只用前者）：
+  #   services-java              → mvn -B compile -DskipTests      （= java-aggregate）
+  #   services-java/jlmedaios-monolith → mvn -B test-compile -DskipTests → mvn -B test（= java-monolith-it，需 JDK21）
   # ---------------------------------------------------------------------------
   java-aggregate:
     name: Java 聚合编译门禁（JDK17）
@@ -252,12 +256,23 @@ jobs:
       run:
         working-directory: services-java
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: 检出代码
+        uses: actions/checkout@v4
+      - name: 安装 JDK 17（temurin）
+        uses: actions/setup-java@v4
         with:
           java-version: "17"
           distribution: "temurin"
           cache: maven
+      - name: 校验 JDK 主版本（防止用错 JDK）
+        run: |
+          want=17
+          got=$(java -version 2>&1 | awk -F'"' '/version/ {print $2}' | cut -d. -f1)
+          echo "JDK 主版本=${got}（期望 ${want}）"
+          if [ "$got" != "$want" ]; then
+            echo "::error::当前 JDK 主版本 ${got} ≠ ${want}，聚合门禁必须跑在 JDK17 上"
+            exit 1
+          fi
       - name: 聚合模块编译（跳过测试，与本地门禁口径一致）
         run: mvn -B compile -DskipTests
 
@@ -269,12 +284,23 @@ jobs:
       run:
         working-directory: services-java/jlmedaios-monolith
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: 检出代码
+        uses: actions/checkout@v4
+      - name: 安装 JDK 21（temurin）
+        uses: actions/setup-java@v4
         with:
           java-version: "21"
           distribution: "temurin"
           cache: maven
+      - name: 校验 JDK 主版本（防止用错 JDK 空跑）
+        run: |
+          want=21
+          got=$(java -version 2>&1 | awk -F'"' '/version/ {print $2}' | cut -d. -f1)
+          echo "JDK 主版本=${got}（期望 ${want}）"
+          if [ "$got" != "$want" ]; then
+            echo "::error::当前 JDK 主版本 ${got} ≠ ${want}，@SpringBootTest 必须在 JDK21 上运行"
+            exit 1
+          fi
       - name: 先编译（依赖解析即失败的信号最清晰）
         run: mvn -B test-compile -DskipTests
       - name: 运行 @SpringBootTest 集成测试
