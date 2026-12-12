@@ -237,8 +237,37 @@ jobs:
           echo "分支: ${GITHUB_REF_NAME}"
           echo "提交: ${GITHUB_SHA}"
 
-  java-test:
+  # ---------------------------------------------------------------------------
+  # Java 侧两条独立作业（2026-12-11 r26 定稿）：
+  #   1) java-aggregate：services-java 聚合模块（14 个 module，JDK17），只做编译门禁；
+  #   2) java-monolith-it：jlmedaios-monolith 独立 parent + JDK21，跑 117 个 @SpringBootTest。
+  # 之所以拆开：本机只有 JDK17，monolith 编译期即报「不支持发行版本 21」，属外部阻塞，
+  # 不得让聚合门禁跟着变红，也不得用 JDK17 空跑集成测试冒充绿灯。
+  # ---------------------------------------------------------------------------
+  java-aggregate:
+    name: Java 聚合编译门禁（JDK17）
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: services-java
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+          cache: maven
+      - name: 聚合模块编译（跳过测试，与本地门禁口径一致）
+        run: mvn -B compile -DskipTests
+
+  java-monolith-it:
+    name: Java 集成测试（jlmedaios-monolith / JDK21）
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: services-java/jlmedaios-monolith
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -246,8 +275,18 @@ jobs:
           java-version: "21"
           distribution: "temurin"
           cache: maven
-      - name: Run Java tests
-        run: cd services-java/jlmedaios-monolith && mvn -B test
+      - name: 先编译（依赖解析即失败的信号最清晰）
+        run: mvn -B test-compile -DskipTests
+      - name: 运行 @SpringBootTest 集成测试
+        run: mvn -B test
+      - name: 上传测试报告（失败也保留）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-monolith-${{ github.sha }}
+          path: services-java/jlmedaios-monolith/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7
 
   python-test:
     runs-on: ubuntu-latest
