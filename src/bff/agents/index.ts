@@ -12,6 +12,7 @@
  */
 
 export * from './agentAdmission.js';
+export * from './evidenceAnchorPolicy.js';
 export * from './goldenGate.js';
 export * from './goldenSetEvaluator.js';
 export * from './inpatient/index.js';
