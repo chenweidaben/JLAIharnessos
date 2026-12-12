@@ -31,6 +31,8 @@ export interface GapMetricInputRow {
   priority: GapPriority;
   status: GapQueueStatus;
   firstSeenAt: Date | string;
+  /** 进入当前状态的时刻（S12-C1）；缺失时滞留按 firstSeenAt 兜底 */
+  statusSince?: Date | string | null;
   occurrenceCount?: number;
 }
 
@@ -112,7 +114,12 @@ export function aggregateGapMetrics(
       const seen = parseInstant(row.firstSeenAt);
       if (seen !== null) {
         if (seen >= dayStart) newCount += 1;
-        if (row.status !== 'CLOSED') ages.push(Math.max(nowMs - seen, 0) / HOUR_MS);
+      }
+      if (row.status !== 'CLOSED') {
+        // S12-C1：滞留以「进入当前状态的时刻」起算，缺列时回退 first_seen_at
+        const since = row.statusSince == null ? null : parseInstant(row.statusSince);
+        const anchor = since ?? seen;
+        if (anchor !== null) ages.push(Math.max(nowMs - anchor, 0) / HOUR_MS);
       }
       occurrences += row.occurrenceCount ?? 0;
     }

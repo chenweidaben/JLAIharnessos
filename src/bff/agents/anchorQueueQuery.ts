@@ -176,6 +176,8 @@ export interface AnchorSlaCandidate {
   department: string | null;
   firstSeenAt: string | Date;
   lastSeenAt?: string | Date;
+  /** 进入当前状态的时刻（S12-C1）；缺失时按 firstSeenAt 兜底（旧库/旧夹具） */
+  statusSince?: string | Date | null;
 }
 
 /** 时间归一（非法输入返回 null，避免 NaN 参与比较） */
@@ -184,11 +186,29 @@ function instantOf(value: string | Date): number | null {
   return Number.isFinite(ts) ? ts : null;
 }
 
-/** 滞留小时数（未关闭项从 first_seen_at 起算；无法解析时间返回 null） */
-export function ageHoursOf(item: Pick<AnchorSlaCandidate, 'firstSeenAt'>, now: Date): number | null {
+/** 滞留起点：优先「进入当前状态的时刻」，缺失/不可解析时回退 first_seen_at */
+export function ageAnchorOf(item: Pick<AnchorSlaCandidate, 'firstSeenAt' | 'statusSince'>): {
+  at: number | null;
+  basis: 'status_since' | 'first_seen_at' | 'none';
+} {
+  const since = item.statusSince == null ? null : instantOf(item.statusSince);
+  if (since !== null) return { at: since, basis: 'status_since' };
   const seen = instantOf(item.firstSeenAt);
-  if (seen === null) return null;
-  return (now.getTime() - seen) / 3_600_000;
+  if (seen !== null) return { at: seen, basis: 'first_seen_at' };
+  return { at: null, basis: 'none' };
+}
+
+/**
+ * 滞留小时数（未关闭项从 status_since 起算；缺列/缺值时回退 first_seen_at）。
+ * S12-C1：重开（REVIEWED → OPEN）后不再把上一次复核前的时间算进当前等待。
+ */
+export function ageHoursOf(
+  item: Pick<AnchorSlaCandidate, 'firstSeenAt' | 'statusSince'>,
+  now: Date,
+): number | null {
+  const { at } = ageAnchorOf(item);
+  if (at === null) return null;
+  return (now.getTime() - at) / 3_600_000;
 }
 
 /**

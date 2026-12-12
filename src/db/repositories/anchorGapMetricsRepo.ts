@@ -202,13 +202,14 @@ export async function recomputeAnchorGapMetricsFromQueue(
 ): Promise<{ buckets: GapMetricBucket[]; mismatched: GapMetricPriority[] }> {
   const db = getDb();
   const rows = await db`
-    SELECT priority, status, first_seen_at, occurrence_count
+    SELECT priority, status, first_seen_at, status_since, occurrence_count
     FROM medmuse.anchor_review_queue
   `;
   const inputs: GapMetricInputRow[] = (rows as unknown as Record<string, unknown>[]).map((row) => ({
     priority: row.priority as GapPriority,
     status: row.status as GapQueueStatus,
     firstSeenAt: new Date(row.first_seen_at as string | Date),
+    statusSince: row.status_since == null ? null : new Date(row.status_since as string | Date),
     occurrenceCount: Number(row.occurrence_count ?? 0),
   }));
   const buckets = aggregateGapMetrics(inputs, now);

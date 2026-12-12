@@ -11,7 +11,6 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   ANCHOR_QUEUE_SORTS,
-  type AnchorSlaCandidate,
   buildAnchorAlertMessage,
   buildAnchorAlertSnapshot,
   compareBacklogOrder,
@@ -24,6 +23,9 @@ import {
   QUEUE_MAX_PAGE_SIZE,
   slaHoursForPriority,
   toAnchorQueuePage,
+  type AnchorSlaCandidate,
+  ageAnchorOf,
+  ageHoursOf,
 } from '../../src/bff/agents/anchorQueueQuery.js';
 
 function qs(pairs: Record<string, string>): URLSearchParams {
@@ -283,6 +285,61 @@ describe('告警快照与文案', () => {
     expect(msg.text).toContain('未关闭积压');
     expect(msg.text).toContain('心内科');
     expect(msg.text).not.toContain('患者');
+  });
+});
+
+describe('S12-C1 status_since 滞留口径', () => {
+  it('重开后按 status_since 起算：首次出现 200h 前、2h 前重开 → 不超期（旧口径会误报）', () => {
+    const reopened = row({
+      id: 'reopened',
+      priority: 'P1',
+      firstSeenAt: new Date(NOW.getTime() - 200 * 3_600_000).toISOString(),
+      statusSince: new Date(NOW.getTime() - 2 * 3_600_000).toISOString(),
+    });
+    expect(ageHoursOf(reopened, NOW)).toBeCloseTo(2, 5);
+    expect(isSlaOverdue(reopened, NOW)).toBe(false);
+    expect(overdueHoursOf(reopened, NOW)).toBe(0);
+    // 对照：同一行若仍按 first_seen_at 计，P1 阈值 72h 必然超期
+    const legacy: AnchorSlaCandidate = { ...reopened, statusSince: null };
+    expect(ageHoursOf(legacy, NOW)).toBeCloseTo(200, 5);
+    expect(isSlaOverdue(legacy, NOW)).toBe(true);
+  });
+
+  it('重开后又超期：status_since 已被库侧推进到 100h 前 → 再次判超期', () => {
+    const stuck = row({
+      id: 'stuck',
+      priority: 'P1',
+      firstSeenAt: new Date(NOW.getTime() - 400 * 3_600_000).toISOString(),
+      statusSince: new Date(NOW.getTime() - 100 * 3_600_000).toISOString(),
+    });
+    expect(isSlaOverdue(stuck, NOW)).toBe(true);
+    expect(overdueHoursOf(stuck, NOW)).toBe(28);
+  });
+
+  it('status_since 缺失或不可解析时回退 first_seen_at（旧库/旧夹具兼容）', () => {
+    const legacyMissing = row({ id: 'legacy', firstSeenAt: new Date(NOW.getTime() - 80 * 3_600_000).toISOString() });
+    expect(isSlaOverdue(legacyMissing, NOW)).toBe(true);
+    const badSince = row({
+      id: 'bad',
+      priority: 'P1',
+      firstSeenAt: new Date(NOW.getTime() - 80 * 3_600_000).toISOString(),
+      statusSince: 'not-a-date',
+    });
+    expect(ageHoursOf(badSince, NOW)).toBeCloseTo(80, 5);
+    expect(ageAnchorOf(badSince).basis).toBe('first_seen_at');
+  });
+
+  it('告警快照里的 ageHours 同样用 status_since（同批行新旧口径对比）', () => {
+    const items: AnchorSlaCandidate[] = [
+      row({ id: 'new', priority: 'P1', firstSeenAt: new Date(NOW.getTime() - 200 * 3_600_000).toISOString(), statusSince: new Date(NOW.getTime() - 2 * 3_600_000).toISOString() }),
+      row({ id: 'old', priority: 'P1', firstSeenAt: new Date(NOW.getTime() - 190 * 3_600_000).toISOString() }),
+      row({ id: 'closed', priority: 'P0', status: 'CLOSED', firstSeenAt: '2020-01-01T00:00:00.000Z' }),
+    ];
+    const snap = buildAnchorAlertSnapshot(items, NOW);
+    expect(snap.slaOverdue.map((e) => e.id)).toEqual(['old']);
+    expect(snap.slaOverdue[0].ageHours).toBeCloseTo(190, 5);
+    expect(snap.slaOverdueByPriority).toEqual({ P0: 0, P1: 1, P2: 0 });
+    expect(snap.backlog).toBe(2);
   });
 });
 

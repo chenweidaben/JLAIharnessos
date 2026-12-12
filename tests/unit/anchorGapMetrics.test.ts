@@ -125,6 +125,33 @@ describe('aggregateGapMetrics：按 P0/P1/P2/ALL 分桶', () => {
     const buckets = aggregateGapMetrics([future], NOW);
     expect(buckets.find((b) => b.priority === 'P0')!.avgAgeHours).toBe(0);
   });
+
+  it('S12-C1：滞留以 statusSince 起算，同批行新旧口径对比（重开不再高估）', () => {
+    const reopened = { ...row('P1', 'OPEN', 200), statusSince: new Date(NOW.getTime() - 2 * 3_600_000).toISOString() };
+    const legacy = row('P1', 'OPEN', 190);
+    const buckets = aggregateGapMetrics([reopened, legacy], NOW);
+    const p1 = buckets.find((b) => b.priority === 'P1')!;
+    // 新口径：(2 + 190) / 2 = 96；旧口径：(200 + 190) / 2 = 195 → 中位 190
+    expect(p1.avgAgeHours).toBe(96);
+    expect(p1.medianAgeHours).toBe(96);
+  });
+
+  it('S12-C1：statusSince 缺失/非法时回退 firstSeenAt，与旧口径结果一致', () => {
+    const missing = row('P2', 'CLAIMED', 48);
+    const bad = { ...row('P2', 'CLAIMED', 48), statusSince: 'oops' };
+    const buckets = aggregateGapMetrics([missing, bad], NOW);
+    const p2 = buckets.find((b) => b.priority === 'P2')!;
+    expect(p2.avgAgeHours).toBe(48);
+    expect(p2.medianAgeHours).toBe(48);
+  });
+
+  it('S12-C1：CLOSED 条目即使有 statusSince 也不计入滞留', () => {
+    const closed = { ...row('P0', 'CLOSED', 100), statusSince: new Date(NOW.getTime() - 1 * 3_600_000).toISOString() };
+    const buckets = aggregateGapMetrics([closed], NOW);
+    const p0 = buckets.find((b) => b.priority === 'P0')!;
+    expect(p0.medianAgeHours).toBeNull();
+    expect(p0.closedCount).toBe(1);
+  });
 });
 
 describe('buildDashboardCards：看板卡片排序与告警', () => {

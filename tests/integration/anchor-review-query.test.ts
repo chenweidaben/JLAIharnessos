@@ -43,11 +43,14 @@ async function insertRow(input: {
   hoursAgo: number;
   lastHoursAgo?: number;
   department?: string;
+  /** S12-C1：进入当前状态的时刻；缺省等于 first_seen_at（与旧口径一致） */
+  statusSinceHoursAgo?: number;
 }): Promise<{ id: string; version: number }> {
   const db = getDb();
   const now = Date.now();
   const firstSeen = new Date(now - input.hoursAgo * 3_600_000).toISOString();
   const lastSeen = new Date(now - (input.lastHoursAgo ?? input.hoursAgo) * 3_600_000).toISOString();
+  const statusSince = new Date(now - (input.statusSinceHoursAgo ?? input.hoursAgo) * 3_600_000).toISOString();
   const fp = newFingerprint();
   const dept = input.department ?? DEPT;
   const dedupe = `${fp}:${dept}:${Math.random().toString(36).slice(2, 8)}`;
@@ -63,12 +66,12 @@ async function insertRow(input: {
   const rows = await db`
     INSERT INTO medmuse.anchor_review_queue (
       dedupe_key, fingerprint, department, priority, status,
-      first_seen_at, last_seen_at,
+      first_seen_at, last_seen_at, status_since,
       claimed_by, claimed_at, reviewed_by, reviewed_at, review_outcome,
       closed_by, closed_at, close_reason
     ) VALUES (
       ${dedupe}, ${fp}, ${dept}, ${input.priority}, ${input.status},
-      ${firstSeen}::timestamptz, ${lastSeen}::timestamptz,
+      ${firstSeen}::timestamptz, ${lastSeen}::timestamptz, ${statusSince}::timestamptz,
       ${claimedBy}, ${claimedAt}::timestamptz, ${reviewedBy}, ${reviewedAt}::timestamptz, ${reviewOutcome},
       ${closedBy}, ${closedAt}::timestamptz, ${closeReason}
     )
@@ -91,6 +94,24 @@ describe.skipIf(!HAS_DB)('S11 复核队列查询（真实 PG）', () => {
       const { splitSqlStatements } = await import('../../src/db/migrate.js');
       const sqlText = readFileSync(
         join(process.cwd(), 'deploy', 'postgres', 'init', '388-evidence-anchor-review-queue.sql'),
+        'utf8',
+      );
+      for (const statement of splitSqlStatements(sqlText)) await db.unsafe(statement);
+    }
+    // S12-C1 的 389 迁移（status_since + 视图口径）：任何环境都必须已应用，缺失时自证应用
+    const hasSince = await db`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'medmuse' AND table_name = 'anchor_review_queue'
+          AND column_name = 'status_since'
+      ) AS ok
+    `;
+    if (!(hasSince[0] as { ok: boolean }).ok) {
+      const { readFileSync } = await import('node:fs');
+      const { join } = await import('node:path');
+      const { splitSqlStatements } = await import('../../src/db/migrate.js');
+      const sqlText = readFileSync(
+        join(process.cwd(), 'deploy', 'postgres', 'init', '389-anchor-status-since.sql'),
         'utf8',
       );
       for (const statement of splitSqlStatements(sqlText)) await db.unsafe(statement);

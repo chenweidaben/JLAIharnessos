@@ -53,6 +53,11 @@ export interface AnchorQueueItem {
   occurrenceCount: number;
   firstSeenAt: string;
   lastSeenAt: string;
+  /**
+   * 进入当前状态的时刻（S12-C1）：SLA 与滞留时长以它为准。
+   * 列未迁移（<389）时退化为 null，读取方按 firstSeenAt 兜底。
+   */
+  statusSince: string | null;
   claimedBy: string | null;
   claimedAt: string | null;
   reviewedBy: string | null;
@@ -116,6 +121,7 @@ function mapRow(r: Record<string, unknown>): AnchorQueueItem {
     occurrenceCount: Number(r.occurrence_count ?? 1),
     firstSeenAt: iso(r.first_seen_at),
     lastSeenAt: iso(r.last_seen_at),
+    statusSince: r.status_since == null ? null : iso(r.status_since),
     claimedBy: (r.claimed_by as string | null) ?? null,
     claimedAt: r.claimed_at ? iso(r.claimed_at) : null,
     reviewedBy: (r.reviewed_by as string | null) ?? null,
@@ -342,7 +348,7 @@ export async function claimNextAnchorItems(
         )
         UPDATE medmuse.anchor_review_queue q
         SET status = 'CLAIMED', claimed_by = ${actorId}, claimed_at = now(),
-            version = q.version + 1, updated_at = now()
+            status_since = now(), version = q.version + 1, updated_at = now()
         FROM picked
         WHERE q.id = picked.id AND q.status = 'OPEN'
         RETURNING q.*
@@ -370,7 +376,7 @@ export async function claimAnchorItem(
       const updated = await trx`
         UPDATE medmuse.anchor_review_queue
         SET status = 'CLAIMED', claimed_by = ${actorId}, claimed_at = now(),
-            version = version + 1, updated_at = now()
+            status_since = now(), version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${expectedVersion} AND status = 'OPEN'
         RETURNING *
       `;
@@ -398,7 +404,7 @@ export async function releaseAnchorItem(
       const updated = await trx`
         UPDATE medmuse.anchor_review_queue
         SET status = 'OPEN', claimed_by = null, claimed_at = null,
-            version = version + 1, updated_at = now()
+            status_since = now(), version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${expectedVersion} AND status = 'CLAIMED'
         RETURNING *
       `;
@@ -432,7 +438,7 @@ export async function reviewAnchorItem(
         UPDATE medmuse.anchor_review_queue
         SET status = 'REVIEWED', reviewed_by = ${actorId}, reviewed_at = now(),
             review_outcome = ${outcome}, review_note = ${trimmed},
-            version = version + 1, updated_at = now()
+            status_since = now(), version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${expectedVersion} AND status = 'CLAIMED'
         RETURNING *
       `;
@@ -475,7 +481,7 @@ export async function closeAnchorItem(
       const updated = await trx`
         UPDATE medmuse.anchor_review_queue
         SET status = 'CLOSED', closed_by = ${actorId}, closed_at = now(), close_reason = ${closeReason},
-            version = version + 1, updated_at = now()
+            status_since = now(), version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${expectedVersion} AND status = ${checked.status}
         RETURNING *
       `;
@@ -506,7 +512,7 @@ export async function reopenAnchorItem(
         UPDATE medmuse.anchor_review_queue
         SET status = 'OPEN', claimed_by = null, claimed_at = null,
             reviewed_by = null, reviewed_at = null, review_outcome = null, review_note = null,
-            version = version + 1, updated_at = now()
+            status_since = now(), version = version + 1, updated_at = now()
         WHERE id = ${id} AND version = ${expectedVersion} AND status = 'REVIEWED'
         RETURNING *
       `;
@@ -601,7 +607,7 @@ export async function pageAnchorQueue(
         ${slaOverdue}::boolean IS FALSE
         OR (
           status <> 'CLOSED'
-          AND first_seen_at < ${nowIso}::timestamptz - (
+          AND status_since < ${nowIso}::timestamptz - (
             CASE priority
               WHEN 'P0' THEN interval '24 hours'
               WHEN 'P1' THEN interval '72 hours'
@@ -701,3 +707,4 @@ export async function listAnchorQueueForAlerts(
     };
   });
 }
+
