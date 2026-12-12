@@ -169,7 +169,9 @@ describe('S14-C2 告警投递适配器与台账联动', () => {
     expect(data.notified).toBe(0);
     expect(data.delivery.delivered).toBe(0);
     expect(data.delivery.attempted).toBe(2); // 两类事件均已组装，只是被 off 模式拦住
-    expect(data.delivery.channel).toBe('dry-run');
+    // S15 起 channel 语义收紧：off 模式没有渠道（none）。此前硬编码 dry-run 与「未投递」自相矛盾，
+    // 这里改为断言真实语义，并在步骤 2 继续断言 dry-run 模式确实回 dry-run 渠道。
+    expect(data.delivery.channel).toBe('none');
     expect(adapter.calls()).toBe(0);
     expect(data.ledgerIds.length).toBe(data.ledgerCount);
 
@@ -209,6 +211,7 @@ describe('S14-C2 告警投递适配器与台账联动', () => {
     scanDryRun = data;
 
     expect(data.delivery.mode).toBe('dry-run');
+    expect(data.delivery.channel).toBe('dry-run');
     expect(data.delivery.delivered).toBe(2); // anchorSla + anchorP0Backlog
     expect(data.notified).toBe(2);
     expect(data.delivery.deduped).toBe(0);

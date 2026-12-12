@@ -21,10 +21,16 @@
 
 import { spawnSync } from 'node:child_process';
 
+import { closeDbForTest, getDb } from '../../src/db/pool';
 import {
   requireTestDatabase,
   TestDatabaseGuardError,
 } from '../../tests/integration/_guard';
+import {
+  missingObjectsHint,
+  preflightTestDatabase,
+  TestDatabasePreflightError,
+} from '../../tests/integration/_preflight';
 
 function fail(message: string, hint: string): never {
   console.error(`[integration] ✗ ${message}`);
@@ -52,6 +58,33 @@ console.log(
   `[integration] ✓ 测试库 ${info.name}（来源 ${info.source}）→ 目标 ${args.slice(1).join(' ')}`,
 );
 
+// 预检：库连得上但没迁移 → 这里一次性给出缺失清单与迁移命令，而不是让用例跑到一半炸
+let preflightFailure: string | null = null;
+try {
+  const db = getDb();
+  await preflightTestDatabase(
+    async (qualified) => {
+      const rows = await db`SELECT to_regclass(${qualified}) AS oid`;
+      const row = rows[0] as { oid: string | null } | undefined;
+      return row !== undefined && row.oid !== null;
+    },
+    { database: info.name },
+  );
+  console.log('[integration] ✓ 必需对象齐备（队列 / 事件 / 实时视图 / 台账）');
+} catch (error) {
+  if (error instanceof TestDatabasePreflightError) {
+    preflightFailure = `${error.message}\n修复方式：\n${missingObjectsHint(error.missing, error.database)}`;
+  } else {
+    preflightFailure = `测试库预检连接失败：${error instanceof Error ? error.message : String(error)}`;
+  }
+} finally {
+  await closeDbForTest();
+}
+if (preflightFailure !== null) {
+  console.error(`[integration] ✗ ${preflightFailure}`);
+  process.exit(1);
+}
+
 const child = spawnSync(process.execPath, args, {
   stdio: 'inherit',
   env: {
@@ -63,8 +96,14 @@ const child = spawnSync(process.execPath, args, {
   },
 });
 
-if (child.error) {
-  console.error('[integration] ✗ 启动 bun test 失败：', child.error.message);
+// bun 的 spawnSync 在子进程以非零码退出时也会填 error（message 为字符串 "null"），
+// 因此只能用 status===null 判断「真的没起来」，否则会把「用例失败」误报成「启动失败」。
+if (child.status === null) {
+  console.error(
+    '[integration] ✗ 未能启动 bun test：',
+    child.error?.message ?? '未知原因',
+    child.signal === null ? '' : `signal=${child.signal}`,
+  );
   process.exit(1);
 }
-process.exit(child.status ?? 1);
+process.exit(child.status);

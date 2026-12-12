@@ -49,5 +49,24 @@ describe('集成测试基座覆盖率', () => {
   it('守卫模块本身不被当成集成用例执行（文件名不以 .test.ts 结尾）', () => {
     expect(files).not.toContain('_guard.test.ts');
     expect(files).not.toContain('_entry.test.ts');
+    expect(files).not.toContain('_preflight.test.ts');
+  });
+
+  it('统一运行器必须同时接线「连接串守卫 + 对象预检」（S15-C3 起）', () => {
+    const runner = readFileSync(
+      path.join(import.meta.dir, '..', '..', 'scripts', 'ci', 'run-integration-tests.ts'),
+      'utf8',
+    );
+    expect(runner).toContain("from '../../tests/integration/_guard'");
+    expect(runner).toContain("from '../../tests/integration/_preflight'");
+    expect(runner).toContain('preflightTestDatabase(');
+    // 预检失败必须非零退出，不允许 skip 后再跑用例
+    expect(runner).toContain('process.exit(1)');
+  });
+
+  it('预检对象清单非空且覆盖台账（防止清单被清空后门禁空转）', () => {
+    const preflight = readFileSync(path.join(INTEGRATION_DIR, '_preflight.ts'), 'utf8');
+    expect(preflight).toContain('medmuse.anchor_review_queue');
+    expect(preflight).toContain('medmuse.anchor_alert_ledger');
   });
 });

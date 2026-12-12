@@ -83,12 +83,21 @@ jobs:
   unit-test:
     name: 后端单元测试（tests/unit 全量 + 对账）
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: typecheck
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
+      - name: 缓存 Bun 依赖
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: ${{ runner.os }}-bun-
       - name: 安装依赖
         run: bun install
       - name: 运行后端单元测试
@@ -97,6 +106,8 @@ jobs:
   integration-test:
     name: 集成测试（真实 PostgreSQL）
     runs-on: ubuntu-latest
+    # 超时上限：迁移 + BFF 启动 + 175 个集成文件 + 依赖安装，正常 6–10 分钟；25 分钟兜住挂死
+    timeout-minutes: 25
     needs: typecheck
     services:
       postgres:
@@ -117,6 +128,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
+      - name: 缓存 Bun 依赖
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            node_modules
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: ${{ runner.os }}-bun-
       - name: 安装依赖
         run: bun install
       - name: 初始化数据库（按编号顺序执行全部迁移与种子）
