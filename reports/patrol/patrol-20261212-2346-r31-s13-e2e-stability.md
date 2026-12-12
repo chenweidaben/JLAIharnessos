@@ -131,14 +131,16 @@
   - `S13-C1`：`wormStore` 只读打标改 `chmod`＋`queryCache` 时钟注入＋用例确定性化。
   - `S13-C2`：全链路 E2E 用例（含 409/422、TRUNCATE 隔离、主库 fail-closed 守卫）。
   - `S13-C3`：蓝图 §19 + 本简报。
-- 三端 SHA 实测（推送后逐字核对 `refs/heads/consult-agent-m86`）：
+- 提交链：`e4cb5a3a`（r30 末）→ `68fbf862`（C1 稳定性治理）→ `1c8463de`（C2 全链路 E2E）
+  → `e7222840`（C3 蓝图 §19 + 本简报）→ 本提交（仅回填下表 SHA，纯文档）。
+- 三端 SHA 实测（推送后逐字核对 `refs/heads/consult-agent-m86`，只追加提交 + fast-forward）：
 
 | 远端 | SHA | 与本地 |
 | --- | --- | --- |
-| 本地 HEAD | _待回填_ | — |
-| origin | _待回填_ | _待回填_ |
-| gitcode | _待回填_ | _待回填_ |
-| mirror | _待回填_ | _待回填_ |
+| 本地 HEAD | `e7222840d50d11166cccfb4dab2ee956775bfed3` | — |
+| origin（gitcode 同址） | `e7222840d50d11166cccfb4dab2ee956775bfed3` | **MATCH** |
+| gitcode | `e7222840d50d11166cccfb4dab2ee956775bfed3` | **MATCH** |
+| mirror（GitHub） | `e7222840d50d11166cccfb4dab2ee956775bfed3` | **MATCH** |
 
 ---
 
