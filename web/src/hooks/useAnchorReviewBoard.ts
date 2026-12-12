@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '@/api/client';
 import {
   type AnchorAlertAction,
+  type AnchorAlertDeliveryView,
   type AnchorAlertLedgerRow,
   type AnchorAlertSnapshot,
   type AnchorCloseReason,
@@ -101,6 +102,10 @@ export interface AnchorBoardState {
   ledger: AnchorAlertLedgerRow[] | null;
   ledgerTotal: number;
   ledgerUnavailable: boolean;
+  /** S16-C1 最近一次扫描的投递出口视图（服务端原样返回；未扫描为 null） */
+  lastDelivery: AnchorAlertDeliveryView | null;
+  /** 最近一次扫描响应的本地接收时间（仅用于标注时刻，不参与状态判定） */
+  scanAlertReceivedAt: string | null;
   filters: AnchorBoardFilters;
   loading: boolean;
   refreshing: boolean;
@@ -142,6 +147,11 @@ export function useAnchorReviewBoard(): AnchorBoardState {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
+  /** S16-C1 扫描返回的投递出口视图（只在扫描成功时更新，不参与列表刷新） */
+  const [lastScanDelivery, setLastScanDelivery] = useState<{
+    view: AnchorAlertDeliveryView | null;
+    receivedAt: string;
+  } | null>(null);
   /** 序号守卫：只采纳最后一次请求的结果，避免快速翻页时旧响应覆盖新页面 */
   const requestSeq = useRef(0);
 
@@ -269,7 +279,16 @@ export function useAnchorReviewBoard(): AnchorBoardState {
     [runAction, filters.department],
   );
 
-  const scanAlerts = useCallback(() => runAction('scan-alerts', () => scanAnchorAlerts()), [runAction]);
+  const scanAlerts = useCallback(
+    () =>
+      runAction('scan-alerts', async () => {
+        const result = await scanAnchorAlerts();
+        // 只保留服务端返回值：熔断/回落/传输留痕均由后端判定，前端不重算
+        setLastScanDelivery({ view: result.delivery ?? null, receivedAt: new Date().toISOString() });
+        return result;
+      }),
+    [runAction],
+  );
 
   const actOnLedger = useCallback(
     (row: AnchorAlertLedgerRow, action: AnchorAlertAction, note?: string) =>
@@ -293,6 +312,8 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       ledger: data.ledger,
       ledgerTotal: data.ledgerTotal,
       ledgerUnavailable: data.ledgerUnavailable,
+      lastDelivery: lastScanDelivery ? lastScanDelivery.view : null,
+      scanAlertReceivedAt: lastScanDelivery ? lastScanDelivery.receivedAt : null,
       filters,
       loading,
       refreshing,
@@ -332,6 +353,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       claimNext,
       scanAlerts,
       actOnLedger,
+      lastScanDelivery,
     ],
   );
 }

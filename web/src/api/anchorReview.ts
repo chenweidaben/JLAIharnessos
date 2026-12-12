@@ -103,6 +103,51 @@ export interface AnchorAlertSnapshot {
   truncated?: boolean;
 }
 
+/** S16-C1 投递出口可观测：适配器最近一次请求的脱敏留痕（不含 token / 正文） */
+export interface AnchorDeliveryLastRequest {
+  url: string;
+  bodyBytes: number;
+  at: string;
+}
+
+export interface AnchorDeliveryTransport {
+  /** 实际发起次数（含失败）；熔断期间不增长，可据此证明「零请求」 */
+  calls: number;
+  lastRequest: AnchorDeliveryLastRequest | null;
+}
+
+/** 连续失败熔断视图（服务端快照，前端只展示不重算） */
+export interface AnchorDeliveryBreakerSnapshot {
+  threshold: number;
+  cooldownMs: number;
+  consecutiveFailures: number;
+  tripped: boolean;
+  trippedAt: string | null;
+  /** 扫描时刻的剩余冷却（毫秒）；未跳闸为 0 */
+  cooldownRemainingMs: number;
+  alertsEmitted: number;
+  lastFailureAt: string | null;
+  lastSuccessAt: string | null;
+}
+
+export type AnchorDeliveryMode = 'off' | 'dry-run' | 'webhook';
+export type AnchorDeliveryFallback = 'target-not-ready' | 'circuit-open' | null;
+
+/** 一次扫描的投递出口视图（原样来自 `/alerts/scan`，前端不自行推算状态） */
+export interface AnchorAlertDeliveryView {
+  mode: AnchorDeliveryMode;
+  channel: string;
+  attempted: number;
+  delivered: number;
+  deduped: number;
+  failed: number;
+  transport: AnchorDeliveryTransport | null;
+  breaker: AnchorDeliveryBreakerSnapshot;
+  fallback: AnchorDeliveryFallback;
+  breakerAlerted: boolean;
+  skippedByBreaker: number;
+}
+
 /** 告警扫描结果（多出事件 id、通知条数、文案与 S12-C3 台账留痕） */
 export interface AnchorAlertScanResult extends AnchorAlertSnapshot {
   message: { title: string; text: string };
@@ -113,6 +158,8 @@ export interface AnchorAlertScanResult extends AnchorAlertSnapshot {
   /** 本次写入/更新的台账行 id（幂等键命中同一行时不变） */
   ledgerIds?: string[];
   ledgerCount?: number;
+  /** S16-C1 投递出口可观测（服务端返回；老响应可能缺省） */
+  delivery?: AnchorAlertDeliveryView;
 }
 
 /** S12-C3 告警台账行（独立表，不写审计链） */

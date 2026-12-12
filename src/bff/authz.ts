@@ -127,10 +127,55 @@ export function isAdminSubject(subject: AuthzSubject | null | undefined): boolea
   return subject?.roles.includes('admin') ?? false;
 }
 
-/** 是否具备任一角色（仅表达角色归属，不用于权限码判定） */
+/** 是否具备任一角色（仅表达角色归属，不用于权限码判定；实现委托 decideRoleAccess，避免两套判定） */
 export function hasAnyRole(subject: AuthzSubject | null | undefined, roles: readonly string[]): boolean {
-  if (subject === null || subject === undefined) return false;
-  return subject.roles.some((role) => roles.includes(role));
+  return decideRoleAccess(subject, roles).allowed;
+}
+
+/** 角色策略判定依据：命中要求角色 / 均不命中 */
+export type RoleBasis = 'role' | 'none';
+
+/** 一次角色策略判定的结论（allowed + 依据 + 命中的角色，便于审计与门禁断言） */
+export interface RoleAccessDecision {
+  /** 本次要求的角色集合（空集合表示「不限制」） */
+  requiredRoles: readonly string[];
+  allowed: boolean;
+  basis: RoleBasis;
+  /** 命中的角色（basis='role' 时非空） */
+  matchedRole: string | null;
+}
+
+/**
+ * 角色策略判定（纯函数，S17-C2 收口）：
+ *  - 只要持有 requiredRoles 中任一角色即放行（basis='role'，回带 matchedRole）；
+ *  - requiredRoles 为空表示该路由不限制角色（basis='role'、matchedRole=null）；
+ *  - 未登录一律拒绝（401 由调用方按登录态返回，本函数只回答授权问题）。
+ *
+ * 【安全不变量】角色判定**不做 admin 豁免**：院内 admin 不得凭 admin 角色进入平台超管面
+ * （`/superadmin/*` 只认 superadmin 角色）。admin 豁免只存在于权限码判定 `decidePermission`，
+ * 两者语义不同，不可互相借用 —— 此前若让 admin 直通角色集合，会把「单院管理员」越权放到
+ * 平台级租户控制台，属等保三级不可接受的越权。
+ *
+ * 角色策略只回答「这个主体是否属于允许的角色集合」，不涉及权限码；
+ * 权限码判定见 `decidePermission`。两者共用同一 `AuthzSubject`，避免旁路判定。
+ */
+export function decideRoleAccess(
+  subject: AuthzSubject | null | undefined,
+  requiredRoles: readonly string[],
+): RoleAccessDecision {
+  if (subject === null || subject === undefined) {
+    return { requiredRoles, allowed: false, basis: 'none', matchedRole: null };
+  }
+  if (requiredRoles.length === 0) {
+    return { requiredRoles, allowed: true, basis: 'role', matchedRole: null };
+  }
+  const matched = subject.roles.find((role) => requiredRoles.includes(role)) ?? null;
+  return {
+    requiredRoles,
+    allowed: matched !== null,
+    basis: matched === null ? 'none' : 'role',
+    matchedRole: matched,
+  };
 }
 
 /**

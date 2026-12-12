@@ -27,6 +27,8 @@ jobs:
   typecheck:
     name: 类型检查
     runs-on: ubuntu-latest
+    # 超时上限：bun install + tsc 正常 2–4 分钟；10 分钟兜住依赖安装挂死
+    timeout-minutes: 10
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -58,6 +60,7 @@ jobs:
   lint:
     name: 代码检查 (ESLint 基线棘轮)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: typecheck
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +112,11 @@ jobs:
     # 超时上限：迁移 + BFF 启动 + 175 个集成文件 + 依赖安装，正常 6–10 分钟；25 分钟兜住挂死
     timeout-minutes: 25
     needs: typecheck
+    # 作业级并发组：同一分支只允许一个集成作业占用测试库；
+    # 用 cancel-in-progress: false 排队而不是杀掉正在跑的作业，避免两个 run 抢同一个 DB 互相污染。
+    concurrency:
+      group: ci-integration-${{ github.ref }}
+      cancel-in-progress: false
     services:
       postgres:
         image: postgres:16
@@ -155,6 +163,14 @@ jobs:
               psql -v ON_ERROR_STOP=1 -q -h 127.0.0.1 -U postgres -d "$CI_TEST_DB" -f "$f"
             fi
           done
+      - name: 测试库预检（对象存在性 + 迁移文件一致性，只读）
+        # S17-C3：与本地、统一运行器共用同一入口 scripts/ci/check-test-db.ts。
+        # 只读检测（to_regclass + 迁移文件正文比对，不建表、不写数据）；
+        # 失败即非零退出，GitHub Actions 默认 bash -e 会中止本作业，后续步骤（含 bun test）不会启动。
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jl_ci_it
+          PGSSLMODE: disable
+        run: bun run scripts/ci/check-test-db.ts
       - name: 启动 BFF 基座（P0 交易 E2E 需要，DEMO 内存兜底）
         env:
           DEMO_MODE: '1'
@@ -188,6 +204,7 @@ jobs:
   security-audit:
     name: 安全审计
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     continue-on-error: true
     permissions:
       contents: read
@@ -211,6 +228,7 @@ jobs:
   build:
     name: 构建验证
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [lint, unit-test, integration-test]
     steps:
       - uses: actions/checkout@v4
@@ -234,6 +252,7 @@ jobs:
   web-build:
     name: 前端（类型检查 / 单测 / 构建）
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: web
@@ -256,6 +275,7 @@ jobs:
   notify:
     name: 失败通知
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: [typecheck, lint, unit-test, integration-test, security-audit, build, web-build]
     if: failure() && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/consult-agent-m86')
     steps:
@@ -344,6 +364,7 @@ jobs:
 
   python-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

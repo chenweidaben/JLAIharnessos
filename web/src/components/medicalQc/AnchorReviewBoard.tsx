@@ -41,9 +41,11 @@ import type { ColumnsType } from 'antd/es/table';
 
 import type {
   AnchorAlertAction,
+  AnchorAlertDeliveryView,
   AnchorAlertLedgerRow,
   AnchorAlertLedgerStatus,
   AnchorCloseReason,
+  AnchorDeliveryMode,
   AnchorOutcome,
   AnchorPriority,
   AnchorQueueItem,
@@ -53,6 +55,81 @@ import { useAnchorReviewBoard } from '@/hooks/useAnchorReviewBoard';
 
 const { Title, Text } = Typography;
 const VI = { deep: '#0A2540', mid: '#1E5F8C', accent: '#4A90D9', bg: '#f5f7fa' };
+
+/** 冷却时长只做单位换算（数值本身来自服务端快照，前端不推算冷却） */
+function formatCooldown(ms: number): string {
+  if (ms <= 0) return '0';
+  if (ms < 60_000) return `${Math.round(ms / 1000)} 秒`;
+  return `${Math.round(ms / 60_000)} 分钟`;
+}
+
+const DELIVERY_MODE_LABEL: Record<AnchorDeliveryMode, string> = {
+  off: 'off（默认关闭 · 零外发）',
+  'dry-run': 'dry-run（演练 · 零外发）',
+  webhook: 'webhook（真实出口）',
+};
+
+/**
+ * 投递出口状态横幅：分支条件全部取自服务端字段（fallback / breaker / mode），
+ * 前端只决定「用哪种颜色与文案呈现」，不重算熔断、不推算剩余冷却。
+ */
+function deliveryBanner(view: AnchorAlertDeliveryView): {
+  type: 'error' | 'warning' | 'success' | 'info';
+  message: string;
+  description: string;
+} {
+  if (view.fallback === 'circuit-open') {
+    return {
+      type: 'error',
+      message: '通道熔断：已自动回落 off',
+      description:
+        `连续失败 ${view.breaker.consecutiveFailures} 次达阈值 ${view.breaker.threshold}；`
+        + `扫描时刻剩余冷却 ${formatCooldown(view.breaker.cooldownRemainingMs)}；`
+        + `本轮跳过 ${view.skippedByBreaker} 条，未发起任何请求（请求计数 ${view.transport?.calls ?? 0} 次，熔断期间不增长）。`,
+    };
+  }
+  if (view.fallback === 'target-not-ready') {
+    return {
+      type: 'warning',
+      message: '出口未就绪：已回落 off',
+      description: `声明模式为 webhook 但目标未通过校验（缺地址或指向非回环地址），本轮 ${view.attempted} 条全部未外发。`,
+    };
+  }
+  if (view.breaker.tripped) {
+    return {
+      type: 'error',
+      message: '通道熔断中',
+      description:
+        `连续失败 ${view.breaker.consecutiveFailures}/${view.breaker.threshold}，`
+        + `剩余冷却 ${formatCooldown(view.breaker.cooldownRemainingMs)}；`
+        + '扫描会持续跳过，直到冷却结束的半开试探成功。',
+    };
+  }
+  // 半开恢复：服务端已把失败计数清零且留有失败/成功时间戳（前端不做额外判定）
+  if (
+    view.breaker.lastFailureAt !== null
+    && view.breaker.lastSuccessAt !== null
+    && view.breaker.consecutiveFailures === 0
+  ) {
+    return {
+      type: 'success',
+      message: '投递已恢复：服务端失败计数已清零',
+      description: `最近一次成功 ${view.breaker.lastSuccessAt}；此前最后失败 ${view.breaker.lastFailureAt}。`,
+    };
+  }
+  if (view.mode === 'off') {
+    return {
+      type: 'info',
+      message: '投递出口关闭（默认 off）',
+      description: 'ANCHOR_ALERT_DELIVERY 未开启：扫描只写事件总线与留痕台账，不外发任何通知。',
+    };
+  }
+  return {
+    type: 'success',
+    message: '投递正常',
+    description: `本轮投放 ${view.attempted} 条：成功 ${view.delivered}、去重 ${view.deduped}、失败 ${view.failed}。`,
+  };
+}
 
 const LEDGER_KIND_LABEL: Record<AnchorAlertLedgerRow['kind'], string> = {
   SLA_OVERDUE: 'SLA 超期',
@@ -178,7 +255,7 @@ export default function AnchorReviewBoard() {
   const [reviewForm] = Form.useForm<{ outcome: AnchorOutcome; note: string }>();
   const [closeForm] = Form.useForm<{ closeReason: AnchorCloseReason; note?: string }>();
 
-  const { rows, filters, alerts, metrics, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, loading, refreshing, error, pendingAction } = board;
+  const { rows, filters, alerts, metrics, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, lastDelivery, scanAlertReceivedAt, loading, refreshing, error, pendingAction } = board;
 
   /** SLA 超期 id 集合：标记由服务端告警快照给出，前端不重算 */
   const overdueIds = useMemo(
@@ -627,6 +704,60 @@ export default function AnchorReviewBoard() {
                   emptyText: <Empty description="暂无科室维度数据：队列尚无带科室归属的缺口" image={Empty.PRESENTED_IMAGE_SIMPLE} />,
                 }}
               />
+            </Card>
+
+            <Card
+              style={{ marginBottom: 16 }}
+              title="告警投递出口可观测（服务端返回 · 前端不重算）"
+              extra={
+                <Text type="secondary">
+                  {scanAlertReceivedAt === null
+                    ? '尚未扫描'
+                    : `最近一次扫描接收于 ${formatTime(scanAlertReceivedAt)}`}
+                </Text>
+              }
+            >
+              {lastDelivery === null ? (
+                <Text type="secondary">
+                  尚未执行扫描：点击「扫描 SLA / P0 告警」后，这里展示 `/alerts/scan` 返回的投递模式、熔断状态、剩余冷却与脱敏后的最近一次请求。
+                </Text>
+              ) : (
+                <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                  <Alert
+                    type={deliveryBanner(lastDelivery).type}
+                    showIcon
+                    message={deliveryBanner(lastDelivery).message}
+                    description={deliveryBanner(lastDelivery).description}
+                  />
+                  <Space size={24} wrap>
+                    <Text>
+                      投递模式：<Text strong>{DELIVERY_MODE_LABEL[lastDelivery.mode]}</Text>
+                    </Text>
+                    <Text>
+                      渠道：<Text code>{lastDelivery.channel}</Text>
+                    </Text>
+                    <Text>
+                      投放 {lastDelivery.attempted} / 成功 {lastDelivery.delivered} / 去重 {lastDelivery.deduped} / 失败 {lastDelivery.failed}
+                    </Text>
+                    <Text>
+                      熔断：{lastDelivery.breaker.tripped
+                        ? `已跳闸（${lastDelivery.breaker.consecutiveFailures}/${lastDelivery.breaker.threshold}）`
+                        : `未跳闸（连续失败 ${lastDelivery.breaker.consecutiveFailures}/${lastDelivery.breaker.threshold}）`}
+                    </Text>
+                    <Text>剩余冷却（服务端返回）：{formatCooldown(lastDelivery.breaker.cooldownRemainingMs)}</Text>
+                    <Text>一次性熔断告警：{lastDelivery.breakerAlerted ? '本次已发出（同一跳闸仅一次）' : '未发出'}</Text>
+                    <Text>因熔断跳过：{lastDelivery.skippedByBreaker} 条</Text>
+                  </Space>
+                  <Text type="secondary">
+                    最近一次投递（脱敏）：
+                    {lastDelivery.transport === null
+                      ? '未触达出口（本轮无 HTTP 请求）'
+                      : lastDelivery.transport.lastRequest === null
+                        ? `尚未发起请求（累计 ${lastDelivery.transport.calls} 次）`
+                        : `${lastDelivery.transport.lastRequest.url} · ${lastDelivery.transport.lastRequest.bodyBytes}B · ${formatTime(lastDelivery.transport.lastRequest.at)}（累计 ${lastDelivery.transport.calls} 次）`}
+                  </Text>
+                </Space>
+              )}
             </Card>
 
             <Card

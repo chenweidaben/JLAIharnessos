@@ -12,8 +12,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/api/client';
 import type {
+  AnchorAlertDeliveryView,
   AnchorAlertLedgerRow,
+  AnchorAlertScanResult,
   AnchorAlertSnapshot,
+  AnchorDeliveryBreakerSnapshot,
+  AnchorDeliveryTransport,
   AnchorMetricRow,
   AnchorQueueItem,
   AnchorQueuePage,
@@ -165,6 +169,57 @@ function ledgerRow(over: Partial<AnchorAlertLedgerRow> & { id: string }): Anchor
 
 function ledgerResponse(rows: AnchorAlertLedgerRow[] = []): { rows: AnchorAlertLedgerRow[]; total: number } {
   return { rows, total: rows.length };
+}
+
+/** S17-C1 熔断快照（默认：未跳闸、无历史失败/成功） */
+function breakerSnapshot(over: Partial<AnchorDeliveryBreakerSnapshot> = {}): AnchorDeliveryBreakerSnapshot {
+  return {
+    threshold: 3,
+    cooldownMs: 300_000,
+    consecutiveFailures: 0,
+    tripped: false,
+    trippedAt: null,
+    cooldownRemainingMs: 0,
+    alertsEmitted: 0,
+    lastFailureAt: null,
+    lastSuccessAt: null,
+    ...over,
+  };
+}
+
+function transportOf(calls: number, url: string): AnchorDeliveryTransport {
+  return {
+    calls,
+    lastRequest: { url, bodyBytes: 512, at: '2026-12-13T05:00:00.000Z' },
+  };
+}
+
+/** S17-C1 投递视图默认值（用例按状态覆盖字段） */
+function deliveryOf(over: Partial<AnchorAlertDeliveryView> = {}): AnchorAlertDeliveryView {
+  return {
+    mode: 'webhook',
+    channel: 'webhook',
+    attempted: 0,
+    delivered: 0,
+    deduped: 0,
+    failed: 0,
+    transport: null,
+    breaker: breakerSnapshot(),
+    fallback: null,
+    breakerAlerted: false,
+    skippedByBreaker: 0,
+    ...over,
+  };
+}
+
+function scanResult(delivery: AnchorAlertDeliveryView): AnchorAlertScanResult {
+  return {
+    ...alertSnapshot(),
+    message: { title: '证据锚定缺口告警', text: 'P0 超期 1 条' },
+    eventIds: ['e1'],
+    notified: 0,
+    delivery,
+  };
 }
 
 function primeHappyPath(items: AnchorQueueItem[] = [P0_OVERDUE], total = items.length): void {
@@ -391,6 +446,98 @@ describe('AnchorReviewBoard', () => {
     // 队列与指标没有被台账错误拖垮
     expect(screen.getByText('MISSING_EVIDENCE')).toBeInTheDocument();
     expect(screen.queryByText('看板数据加载失败')).not.toBeInTheDocument();
+  });
+
+  it('S17-C1 熔断态：展示自动回落 off、服务端剩余冷却与跳过条数', async () => {
+    primeHappyPath();
+    mocked.scanAnchorAlerts.mockResolvedValue(
+      scanResult({
+        ...deliveryOf({
+          breaker: breakerSnapshot({
+            consecutiveFailures: 3,
+            tripped: true,
+            trippedAt: '2026-12-13T04:58:00.000Z',
+            cooldownRemainingMs: 240_000,
+            alertsEmitted: 1,
+            lastFailureAt: '2026-12-13T04:58:00.000Z',
+          }),
+          transport: transportOf(3, 'http://127.0.0.1:18080/hook?token=***'),
+          fallback: 'circuit-open',
+          skippedByBreaker: 2,
+        }),
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+    expect(screen.getByText(/尚未执行扫描/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /扫描 SLA \/ P0 告警/ }));
+
+    expect(await screen.findByText('通道熔断：已自动回落 off')).toBeInTheDocument();
+    const panel = screen.getByText('告警投递出口可观测（服务端返回 · 前端不重算）').closest('.ant-card');
+    const text = panel?.textContent ?? '';
+    // 剩余冷却直接取自服务端快照（240000ms → 4 分钟），前端不做倒计时推算
+    expect(text).toContain('剩余冷却（服务端返回）：4 分钟');
+    expect(text).toContain('因熔断跳过：2 条');
+    expect(text).toContain('未发起任何请求（请求计数 3 次');
+    expect(text).toContain('http://127.0.0.1:18080/hook?token=***');
+  });
+
+  it('S17-C1 半开恢复：服务端计数清零后展示已恢复与最近一次成功', async () => {
+    primeHappyPath();
+    mocked.scanAnchorAlerts.mockResolvedValue(
+      scanResult({
+        ...deliveryOf({
+          attempted: 1,
+          delivered: 1,
+          breaker: breakerSnapshot({
+            lastFailureAt: '2026-12-13T04:40:00.000Z',
+            lastSuccessAt: '2026-12-13T05:10:00.000Z',
+            alertsEmitted: 1,
+          }),
+          transport: transportOf(4, 'http://127.0.0.1:18080/hook?token=***'),
+        }),
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+    fireEvent.click(screen.getByRole('button', { name: /扫描 SLA \/ P0 告警/ }));
+
+    expect(await screen.findByText('投递已恢复：服务端失败计数已清零')).toBeInTheDocument();
+    const panel = screen.getByText('告警投递出口可观测（服务端返回 · 前端不重算）').closest('.ant-card');
+    const text = panel?.textContent ?? '';
+    expect(text).toContain('最近一次成功 2026-12-13T05:10:00.000Z');
+    expect(text).toContain('未跳闸（连续失败 0/3）');
+    expect(text).toContain('剩余冷却（服务端返回）：0');
+    expect(text).toContain('累计 4 次');
+  });
+
+  it('S17-C1 off 回落：出口未就绪时明确「未触达出口」且不外发', async () => {
+    primeHappyPath();
+    mocked.scanAnchorAlerts.mockResolvedValue(
+      scanResult({
+        ...deliveryOf({
+          mode: 'off',
+          channel: 'none',
+          attempted: 2,
+          transport: null,
+          fallback: 'target-not-ready',
+        }),
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+    fireEvent.click(screen.getByRole('button', { name: /扫描 SLA \/ P0 告警/ }));
+
+    expect(await screen.findByText('出口未就绪：已回落 off')).toBeInTheDocument();
+    const panel = screen.getByText('告警投递出口可观测（服务端返回 · 前端不重算）').closest('.ant-card');
+    const text = panel?.textContent ?? '';
+    expect(text).toContain('off（默认关闭 · 零外发）');
+    expect(text).toContain('未触达出口（本轮无 HTTP 请求）');
+    expect(text).toContain('本轮 2 条全部未外发');
   });
 });
 

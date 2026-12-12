@@ -99,7 +99,7 @@ describe('权限口径棘轮（源码级防回退）', () => {
   it('requirePermissionCode 委托 decidePermission，且 auth 中间件不再自带分组表', () => {
     const auth = readFileSync(join(process.cwd(), 'src', 'bff', 'middleware', 'auth.ts'), 'utf-8');
     expect(auth).toContain('decidePermission(');
-    expect(auth).toContain('import { decidePermission }');
+    expect(auth).toContain('import { decidePermission, decideRoleAccess }');
     expect(auth).not.toContain("'report:*'");
     expect(auth).not.toContain('REPORT_GROUP_DOMAINS');
     // 401/403 语义仍由中间件负责

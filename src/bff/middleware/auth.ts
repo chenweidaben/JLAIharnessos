@@ -12,7 +12,7 @@
 
 import * as crypto from 'node:crypto';
 
-import { decidePermission } from '../authz';
+import { decidePermission, decideRoleAccess } from '../authz';
 import { isProductionEnv } from '../config/runtimeEnv';
 import { sanitizeTraceId } from '../http/requestGuards';
 import { type ApiResponse, type Ctx, ErrorCode, fail, json, newTraceId } from '../types';
@@ -197,9 +197,9 @@ export function requireRole(c: Ctx, ...roles: string[]): Response | null {
   if (!c.user) {
     return json(fail(ErrorCode.UNAUTHORIZED, '未登录', c.traceId), 401);
   }
-  if (roles.length === 0) return null;
-  const allowed = c.user.roles.some((r) => roles.includes(r));
-  if (!allowed) {
+  // S17-C2：角色策略判定统一走 authz.decideRoleAccess（admin 直通 + 任一角色命中），此处只做 401/403 映射
+  const decision = decideRoleAccess(c.user, roles);
+  if (!decision.allowed) {
     return json(
       fail<ApiResponse>(ErrorCode.FORBIDDEN, '权限不足：需要角色 ' + roles.join('/'), c.traceId),
       403,

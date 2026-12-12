@@ -431,8 +431,19 @@ export const anchorReviewRoutes: RouteDef[] = [
       }
       const payload = body ?? {};
       try {
-        const rows = await snapshotAnchorGapMetricsDaily(payload.snapshotDate, payload.scope ?? 'hospital');
-        return json(ok({ snapshotDate: payload.snapshotDate ?? null, scope: payload.scope ?? 'hospital', rows }, 'ok', c.traceId));
+        const result = await snapshotAnchorGapMetricsDaily(payload.snapshotDate, payload.scope ?? 'hospital');
+        // S17-C2：契约收敛——`rows` 必须是数组（此前把 DailySnapshotResult 整体塞进 rows，返回 {rows:{snapshotDate,rows}} 的嵌套脏形状）
+        return json(
+          ok(
+            {
+              snapshotDate: result.snapshotDate,
+              scope: payload.scope ?? 'hospital',
+              rows: result.rows,
+            },
+            'ok',
+            c.traceId,
+          ),
+        );
       } catch (e) {
         return mapAnchorError(e, c);
       }
