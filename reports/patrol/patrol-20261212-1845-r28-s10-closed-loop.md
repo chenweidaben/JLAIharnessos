@@ -70,13 +70,14 @@
 
 - 远端：origin `git@gitcode.com:weixin_46642356/JLMEDAIOS.git`；gitcode 同址；mirror `git@ssh.github.com:chenweidaben/JLAIharnessos.git`（`heagentos` 不推）。
 - 核对方法：`git ls-remote <remote> refs/heads/consult-agent-m86`，用正则只取目标行，避免 SSH post-quantum 横幅误判。
+- 下表为**推送后核对时点**的实测值（本地 HEAD = origin = gitcode = mirror，逐字相等）。本简报随后以 docs 提交收口，其自身 SHA 会使 HEAD 前移一位，复测以 `git rev-parse HEAD` 与 `git ls-remote` 输出为准。
 
 | 远端 | `refs/heads/consult-agent-m86` | 与本地 HEAD 比对 |
 |---|---|---|
-| 本地 HEAD | `__HEAD_FULL__` | 基准 |
-| origin（GitCode） | `__ORIGIN_SHA__` | __ORIGIN_MATCH__ |
-| gitcode | `__GITCODE_SHA__` | __GITCODE_MATCH__ |
-| mirror（GitHub） | `__MIRROR_SHA__` | __MIRROR_MATCH__ |
+| 本地 HEAD | `3929cc552b8b5d8df21ea0a08785c4381a52616c` | 基准 |
+| origin（GitCode） | `3929cc552b8b5d8df21ea0a08785c4381a52616c` | MATCH |
+| gitcode | `3929cc552b8b5d8df21ea0a08785c4381a52616c` | MATCH |
+| mirror（GitHub） | `3929cc552b8b5d8df21ea0a08785c4381a52616c` | MATCH |
 
 ## 五、需用户拍板（不代劳）
 
@@ -95,3 +96,4 @@
   `_rep_s10_it.txt`、`_rep_s10_it_all.txt`、`_rep_s10_c3_it.txt`、`_rep_ddl388_a.txt`、`_rep_ddl388_b.txt`、`_s10_it_setup.sql`。
 - 临时库：`jl_s10_ddltest`、`jl_s10_ddl2` 已 `DROP`；`jl_s10_it`（集成测试专用）保留，可用 `_s10_it_setup.sql` 重建。
 - 冒烟脚本 `_s10_smoke*.ts` 已在定位完成后删除（同类逻辑已收敛进集成测试）。
+
