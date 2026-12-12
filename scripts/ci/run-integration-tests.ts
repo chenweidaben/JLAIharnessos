@@ -21,16 +21,8 @@
 
 import { spawnSync } from 'node:child_process';
 
-import { closeDbForTest, getDb } from '../../src/db/pool';
-import {
-  requireTestDatabase,
-  TestDatabaseGuardError,
-} from '../../tests/integration/_guard';
-import {
-  missingObjectsHint,
-  preflightTestDatabase,
-  TestDatabasePreflightError,
-} from '../../tests/integration/_preflight';
+import { requireTestDatabase, TestDatabaseGuardError } from '../../tests/integration/_guard';
+import { collectTestDbPreflight } from './check-test-db';
 
 function fail(message: string, hint: string): never {
   console.error(`[integration] ✗ ${message}`);
@@ -58,30 +50,12 @@ console.log(
   `[integration] ✓ 测试库 ${info.name}（来源 ${info.source}）→ 目标 ${args.slice(1).join(' ')}`,
 );
 
-// 预检：库连得上但没迁移 → 这里一次性给出缺失清单与迁移命令，而不是让用例跑到一半炸
-let preflightFailure: string | null = null;
-try {
-  const db = getDb();
-  await preflightTestDatabase(
-    async (qualified) => {
-      const rows = await db`SELECT to_regclass(${qualified}) AS oid`;
-      const row = rows[0] as { oid: string | null } | undefined;
-      return row !== undefined && row.oid !== null;
-    },
-    { database: info.name },
-  );
-  console.log('[integration] ✓ 必需对象齐备（队列 / 事件 / 实时视图 / 台账）');
-} catch (error) {
-  if (error instanceof TestDatabasePreflightError) {
-    preflightFailure = `${error.message}\n修复方式：\n${missingObjectsHint(error.missing, error.database)}`;
-  } else {
-    preflightFailure = `测试库预检连接失败：${error instanceof Error ? error.message : String(error)}`;
-  }
-} finally {
-  await closeDbForTest();
-}
-if (preflightFailure !== null) {
-  console.error(`[integration] ✗ ${preflightFailure}`);
+// 预检（与本地 `check-test-db.ts` 同一实现）：库连不上 / 没迁移 / 迁移文件漂移
+// 都在启动 bun test 之前一次性报清，而不是让用例跑到一半炸。
+const report = await collectTestDbPreflight(info);
+for (const line of report.lines) console.log(`[integration] ${line}`);
+if (!report.ok) {
+  console.error('[integration] ✗ 预检未通过，已中止（未启动 bun test）');
   process.exit(1);
 }
 

@@ -90,6 +90,14 @@ export interface AlertDeliveryOutcome {
   reason?: string;
 }
 
+/** 适配器自身的传输层留痕（webhook 等真实出口提供；dry-run 为 null） */
+export interface AlertDeliveryTransportStats {
+  /** 实际发起次数（含失败），用于断言熔断后不再发请求 */
+  calls: number;
+  /** 最近一次请求的脱敏留痕（结构由适配器定义，绝不回显 token / 正文） */
+  lastRequest: unknown;
+}
+
 /** 可注入时钟与睡眠，便于单测零等待 */
 export interface DeliveryClock {
   now(): number;
@@ -180,6 +188,24 @@ export class AlertDeliveryDispatcher {
   /** 最近投递记录（副本） */
   recent(): AlertDeliveryOutcome[] {
     return [...this.history];
+  }
+
+  /**
+   * 传输层留痕（适配器可选实现 `calls()/lastRequest()`；未实现时为 null）。
+   *
+   * 用途（S16-C1）：把「实际发了几次请求、最近一次发往哪里（脱敏）、字节数、时间」
+   * 暴露给 `/alerts/scan` 的 delivery 报告，运维不必翻日志就能确认是否真的外发。
+   */
+  transportSnapshot(): AlertDeliveryTransportStats | null {
+    const adapter = this.adapter as unknown as {
+      calls?: () => number;
+      lastRequest?: () => unknown;
+    };
+    if (typeof adapter.calls !== 'function') return null;
+    return {
+      calls: adapter.calls(),
+      lastRequest: typeof adapter.lastRequest === 'function' ? adapter.lastRequest() : null,
+    };
   }
 
   /** 判断某幂等键是否仍在抑制窗口内（不修改状态，便于门禁断言） */

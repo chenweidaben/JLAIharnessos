@@ -14,8 +14,9 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { getDb, type DbExecutor } from '../pool.js';
+import { type DbExecutor,getDb } from '../pool.js';
 import { toText } from '../rowText.js';
+import { listRolePermissionsByRoleCodes } from './rolePermissionRepo.js';
 
 /** 角色视图（含权限码、用户数） */
 export interface RoleDetail {
@@ -84,28 +85,6 @@ function mapRoleRow(row: Record<string, unknown>): Omit<RoleDetail, 'permissionC
   };
 }
 
-/** 批量加载角色权限码 */
-async function loadRolePermissions(
-  db: DbExecutor,
-  codes: string[],
-): Promise<Map<string, string[]>> {
-  const result = new Map<string, string[]>();
-  if (codes.length === 0) return result;
-  const rows = await db`
-    SELECT role_code, permission_code
-    FROM iam.role_permissions
-    WHERE role_code IN ${db(codes)}
-    ORDER BY permission_code
-  `;
-  for (const r of rows as Record<string, unknown>[]) {
-    const rc = String(r.role_code);
-    const list = result.get(rc) ?? [];
-    list.push(String(r.permission_code));
-    result.set(rc, list);
-  }
-  return result;
-}
-
 /** 批量统计角色关联用户数（仅未删除用户） */
 async function loadRoleUserCounts(
   db: DbExecutor,
@@ -136,7 +115,7 @@ export async function listRoles(db: DbExecutor = getDb()): Promise<RoleDetail[]>
   const bases = (rows as Record<string, unknown>[]).map(mapRoleRow);
   const codes = bases.map((b) => b.code);
   const [perms, counts] = await Promise.all([
-    loadRolePermissions(db, codes),
+    listRolePermissionsByRoleCodes(codes, db),
     loadRoleUserCounts(db, codes),
   ]);
   return bases.map((b) => ({
@@ -155,7 +134,7 @@ export async function getRole(code: string, db: DbExecutor = getDb()): Promise<R
   if (rows.length === 0) return null;
   const base = mapRoleRow(rows[0]);
   const [perms, counts] = await Promise.all([
-    loadRolePermissions(db, [base.code]),
+    listRolePermissionsByRoleCodes([base.code], db),
     loadRoleUserCounts(db, [base.code]),
   ]);
   return {

@@ -17,6 +17,7 @@ import {
   type AlertDeliveryEnvelope,
   type AlertDeliveryKind,
   type AlertDeliveryOutcome,
+  type AlertDeliveryTransportStats,
   createDryRunAdapter,
   DEFAULT_DELIVERY_POLICY,
 } from './alertDelivery.js';
@@ -25,6 +26,10 @@ import {
   WebhookTargetError,
   webhookTargetFromEnv,
 } from './alertWebhookAdapter.js';
+import {
+  type DeliveryBreakerSnapshot,
+  DeliveryCircuitBreaker,
+} from './deliveryCircuitBreaker.js';
 import { type AnchorSlaAlertEvent,getNotifyConfig } from './notifyChannels.js';
 
 /**
@@ -125,17 +130,48 @@ export function buildAnchorDeliveryEnvelopes(
   return envelopes;
 }
 
+/** 回落原因（mode 声明为 webhook 但最终按 off 处理时给出可判定原因） */
+export type AnchorDeliveryFallback = 'target-not-ready' | 'circuit-open' | null;
+
 /** 一次扫描的投递汇总（回给路由，便于响应字段与排障） */
 export interface AnchorAlertDeliveryReport {
   mode: AnchorDeliveryMode;
   /** 实际渠道名（off 时为 none；dry-run / webhook 取编排器渠道） */
   channel: string;
-  /** 运营开关放行的信封数 */
+  /** 运营开关放行的信封数（被熔断跳过时为 0，见 skippedByBreaker） */
   attempted: number;
   delivered: number;
   deduped: number;
   failed: number;
   outcomes: AlertDeliveryOutcome[];
+  /** 传输层留痕（webhook 有；dry-run / off 为 null），url 已脱敏 */
+  transport: AlertDeliveryTransportStats | null;
+  /** 连续失败熔断视图（阈值/连续失败/是否跳闸/冷却剩余） */
+  breaker: DeliveryBreakerSnapshot;
+  /** 回落原因：出口未就绪 / 熔断打开；正常投递为 null */
+  fallback: AnchorDeliveryFallback;
+  /** 本次扫描是否发出了「一次性熔断告警」（同一跳闸只报一次） */
+  breakerAlerted: boolean;
+  /** 因熔断被跳过的信封数 */
+  skippedByBreaker: number;
+}
+
+/**
+ * 进程级连续失败熔断器（阈值 3、冷却 5 分钟）。
+ *
+ * 语义：任一轮「整轮全失败」计数 +1，达阈值即跳闸并**只告警一次**；成功后立即清零（可复位）；
+ * 跳闸期间扫描直接回落 off，不再发起请求，报告里带 `fallback='circuit-open'`。
+ */
+const deliveryBreaker = new DeliveryCircuitBreaker();
+
+/** 读取熔断器（看板/排障/单测） */
+export function getAnchorDeliveryBreaker(): DeliveryCircuitBreaker {
+  return deliveryBreaker;
+}
+
+/** 人工复位熔断器（失败计数与一次性告警计数一并清零） */
+export function resetAnchorDeliveryBreaker(): void {
+  deliveryBreaker.reset();
 }
 
 let override: AlertDeliveryDispatcher | null = null;
@@ -203,16 +239,25 @@ export function setAnchorDeliveryDispatcher(dispatcher: AlertDeliveryDispatcher 
  */
 export async function deliverAnchorAlerts(
   ev: AnchorSlaAlertEvent,
-  options: { now?: Date; mode?: AnchorDeliveryMode; switches?: { anchorSla: boolean; anchorP0Backlog: boolean } } = {},
+  options: {
+    now?: Date;
+    mode?: AnchorDeliveryMode;
+    switches?: { anchorSla: boolean; anchorP0Backlog: boolean };
+    /** 是否启用连续失败熔断（默认 true；单测可关掉以验证单轮语义） */
+    breaker?: boolean;
+  } = {},
 ): Promise<AnchorAlertDeliveryReport> {
   const declared = options.mode ?? anchorDeliveryModeFromEnv();
   const switches = options.switches ?? anchorDeliverySwitches();
+  const breakerEnabled = options.breaker !== false;
   let mode: AnchorDeliveryMode = declared;
+  let fallback: AnchorDeliveryFallback = null;
   if (declared === 'webhook') {
     const target = webhookTargetFromEnv();
     if (!target.ok) {
       console.warn(`[deliver:anchor] webhook 出口未就绪（${target.code}）：${target.message}，本次按 off 处理`);
       mode = 'off';
+      fallback = 'target-not-ready';
     }
   }
   const dispatcher = getAnchorDeliveryDispatcher(mode === 'webhook' ? 'webhook' : 'dry-run');
@@ -222,25 +267,73 @@ export async function deliverAnchorAlerts(
   };
 
   const envelopes = buildAnchorDeliveryEnvelopes(ev, ctx, switches);
+  const emptyReport = (extra: Partial<AnchorAlertDeliveryReport> = {}): AnchorAlertDeliveryReport => ({
+    mode,
+    channel: 'none',
+    attempted: 0,
+    delivered: 0,
+    deduped: 0,
+    failed: 0,
+    outcomes: [],
+    transport: null,
+    breaker: deliveryBreaker.snapshot(),
+    fallback,
+    breakerAlerted: false,
+    skippedByBreaker: 0,
+    ...extra,
+  });
+
   if (mode === 'off' || envelopes.length === 0) {
     console.info(
       `[deliver:anchor] 开关关闭（mode=${mode}，anchorSla=${switches.anchorSla}，`
       + `anchorP0Backlog=${switches.anchorP0Backlog}），跳过 ${envelopes.length}`,
     );
-    return { mode, channel: 'none', attempted: envelopes.length, delivered: 0, deduped: 0, failed: 0, outcomes: [] };
+    return emptyReport({ attempted: envelopes.length, fallback });
+  }
+
+  // 熔断打开：本轮不发起任何投递（跳过日志只在跳闸时打过一次，这里不再重复刷屏）
+  if (breakerEnabled && !deliveryBreaker.allowAttempt()) {
+    return emptyReport({ fallback: 'circuit-open', skippedByBreaker: envelopes.length });
   }
 
   const outcomes: AlertDeliveryOutcome[] = [];
   for (const envelope of envelopes) {
     outcomes.push(await dispatcher.deliver(envelope));
   }
+  const delivered = outcomes.filter((o) => o.delivered).length;
+  const deduped = outcomes.filter((o) => o.deduped).length;
+  const failed = outcomes.filter((o) => !o.delivered && !o.deduped).length;
+
+  // 失败计数可复位：只要本轮有任意一条成功（或全部被抑制、没有真实失败）即清零；
+  // 整轮全失败才累加，达阈值跳闸并**只在此刻**发一次告警。
+  let breakerAlerted = false;
+  if (breakerEnabled) {
+    if (delivered > 0 || (failed === 0 && deduped > 0)) {
+      deliveryBreaker.recordSuccess();
+    } else if (failed > 0) {
+      breakerAlerted = deliveryBreaker.recordFailure(failed);
+      if (breakerAlerted) {
+        console.warn(
+          `[deliver:anchor] ⚠ 通道连续 ${deliveryBreaker.consecutiveFailures} 次投递全失败，`
+          + `已自动回落 off（阈值 ${deliveryBreaker.snapshot().threshold}，冷却 ${deliveryBreaker.snapshot().cooldownMs}ms）；`
+          + '本条为一次性告警，后续扫描不再重复上报。',
+        );
+      }
+    }
+  }
+
   return {
     mode,
     channel: dispatcher.channel,
     attempted: envelopes.length,
-    delivered: outcomes.filter((o) => o.delivered).length,
-    deduped: outcomes.filter((o) => o.deduped).length,
-    failed: outcomes.filter((o) => !o.delivered && !o.deduped).length,
+    delivered,
+    deduped,
+    failed,
     outcomes,
+    transport: dispatcher.transportSnapshot(),
+    breaker: deliveryBreaker.snapshot(),
+    fallback,
+    breakerAlerted,
+    skippedByBreaker: 0,
   };
 }

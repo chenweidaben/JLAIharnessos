@@ -9,9 +9,14 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'bun:test';
 
 import {
+  checkMigrationFileConsistency,
+  migrationIssuesHint,
   missingObjectsHint,
   preflightTestDatabase,
   REQUIRED_TEST_DB_OBJECTS,
@@ -112,5 +117,54 @@ describe('预检编排（注入探针）', () => {
       expect((error as TestDatabasePreflightError).missing.map((o) => o.qualified))
         .toEqual(['medmuse.anchor_review_events', 'medmuse.anchor_gap_metrics_live']);
     }
+  });
+});
+
+describe('迁移文件一致性（S16-C3，只读）', () => {
+  it('迁移文件齐备且正文含全部对象名 → 零不一致', () => {
+    const issues = checkMigrationFileConsistency({
+      exists: () => true,
+      read: () => 'medmuse.anchor_review_queue medmuse.anchor_review_events '
+        + 'medmuse.anchor_gap_metrics_live medmuse.anchor_alert_ledger',
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('真实仓库迁移文件：必需对象全部在对应文件正文中（防迁移号漂移）', () => {
+    const initDir = path.join(process.cwd(), 'deploy', 'postgres', 'init');
+    const issues = checkMigrationFileConsistency(
+      { exists: (p) => existsSync(p), read: (p) => readFileSync(p, 'utf-8') },
+      { initDir },
+    );
+    expect(issues).toEqual([]);
+  });
+
+  it('迁移文件缺失 → MIGRATION_FILE_MISSING（提示补齐仓库文件，而非手工建表）', () => {
+    const issues = checkMigrationFileConsistency({ exists: () => false, read: () => '' });
+    expect(issues.length).toBe(REQUIRED_TEST_DB_OBJECTS.length);
+    expect(issues.every((i) => i.code === 'MIGRATION_FILE_MISSING')).toBe(true);
+    const hint = migrationIssuesHint(issues, 'jl_s10_it');
+    expect(hint).toContain('MIGRATION_FILE_MISSING');
+    expect(hint).toContain('不会自动建表、不会写任何数据');
+  });
+
+  it('文件在但正文不含对象 → MIGRATION_FILE_MISMATCH（迁移号被改写）', () => {
+    const issues = checkMigrationFileConsistency(
+      { exists: () => true, read: () => '-- 空迁移' },
+      { required: [{ qualified: 'medmuse.anchor_alert_ledger', migration: '390-anchor-alert-ledger.sql', kind: 'table' }] },
+    );
+    expect(issues.length).toBe(1);
+    expect(issues[0]?.code).toBe('MIGRATION_FILE_MISMATCH');
+    expect(issues[0]?.path).toBe('deploy/postgres/init/390-anchor-alert-ledger.sql');
+    expect(migrationIssuesHint(issues, 'jl_s10_it')).toContain('迁移号与文件内容');
+  });
+
+  it('自定义 initDir 生效（CLI 用绝对路径解析，不受 cwd 影响）', () => {
+    const issues = checkMigrationFileConsistency(
+      { exists: (p) => p.startsWith('/repo/deploy/postgres/init/'), read: () => 'medmuse.anchor_review_queue' },
+      { initDir: '/repo/deploy/postgres/init' },
+    );
+    expect(issues.every((i) => i.code === 'MIGRATION_FILE_MISMATCH')).toBe(true);
+    expect(issues[0]?.path.startsWith('/repo/deploy/postgres/init/')).toBe(true);
   });
 });

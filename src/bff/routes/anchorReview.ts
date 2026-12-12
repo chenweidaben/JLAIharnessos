@@ -136,13 +136,28 @@ function unauthorized(c: Ctx): Response {
   return json(fail(ErrorCode.UNAUTHORIZED, '未登录或登录态失效', c.traceId), 401);
 }
 
-/** 解析 body 并按 schema 校验；失败返回 null（调用方回 400） */
+/**
+ * 解析 body 并按 schema 校验；失败返回 null（调用方回 400）。
+ *
+ * 严格口径（S16-C2）：**原始 body 非空却不是合法 JSON 时直接判失败**，
+ * 不再让 `c.body()` 的 `{}` 兜底把「拼错的 body」悄悄当成默认参数执行
+ * （r33 已修过 snapshot 的 `?? {}`，这里把根因一起收掉：所有锚定端点共用这一处解析）。
+ */
 async function parseBody<T>(c: Ctx, schema: z.ZodType<T>): Promise<T | null> {
   let raw: unknown;
-  try {
-    raw = await c.body();
-  } catch {
-    return null;
+  const text = c.rawBody;
+  if (text !== null && text.trim() !== '') {
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return null;
+    }
+  } else {
+    try {
+      raw = await c.body();
+    } catch {
+      return null;
+    }
   }
   const parsed = schema.safeParse(raw);
   return parsed.success ? parsed.data : null;
@@ -319,12 +334,21 @@ export const anchorReviewRoutes: RouteDef[] = [
       if (denied) return denied;
       const actor = actorOf(c);
       if (!actor) return unauthorized(c);
-      const body = (await parseBody(c, claimNextSchema)) ?? {};
+      const body = await parseBody(c, claimNextSchema);
+      // 空 body 允许（默认 limit=5、不限科室）；**非空但校验失败必须 400**，
+      // 不能 `?? {}` 静默回落成默认参数（否则 limit=0 / limit=51 / department 传错类型都会被悄悄执行）
+      if (body === null && (c.rawBody ?? '').trim() !== '') {
+        return json(
+          fail(ErrorCode.BAD_REQUEST, '请求体不合法：limit 为 1–50 的整数，department 为字符串', c.traceId),
+          400,
+        );
+      }
+      const payload = body ?? {};
       try {
         const items = await claimNextAnchorItems(
           actor.id,
-          body.limit ?? 5,
-          body.department === undefined ? {} : { department: body.department },
+          payload.limit ?? 5,
+          payload.department === undefined ? {} : { department: payload.department },
         );
         return json(ok({ items, claimed: items.length }, 'ok', c.traceId));
       } catch (e) {
@@ -506,6 +530,12 @@ export const anchorReviewRoutes: RouteDef[] = [
                 delivered: delivery.delivered,
                 deduped: delivery.deduped,
                 failed: delivery.failed,
+                // S16-C1：出口可观测——传输层留痕（url 已脱敏 + bodyBytes + at）与熔断视图
+                transport: delivery.transport,
+                breaker: delivery.breaker,
+                fallback: delivery.fallback,
+                breakerAlerted: delivery.breakerAlerted,
+                skippedByBreaker: delivery.skippedByBreaker,
               },
               windowHours,
               ledgerIds: ledgerRows.map((row) => row.id),

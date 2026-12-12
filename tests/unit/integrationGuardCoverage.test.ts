@@ -52,16 +52,34 @@ describe('集成测试基座覆盖率', () => {
     expect(files).not.toContain('_preflight.test.ts');
   });
 
-  it('统一运行器必须同时接线「连接串守卫 + 对象预检」（S15-C3 起）', () => {
+  it('统一运行器必须接线「连接串守卫 + 同一份预检实现」（S15-C3 起，S16-C3 收敛到 CLI 单一实现）', () => {
     const runner = readFileSync(
       path.join(import.meta.dir, '..', '..', 'scripts', 'ci', 'run-integration-tests.ts'),
       'utf8',
     );
     expect(runner).toContain("from '../../tests/integration/_guard'");
-    expect(runner).toContain("from '../../tests/integration/_preflight'");
-    expect(runner).toContain('preflightTestDatabase(');
+    expect(runner).toContain("from './check-test-db'");
+    expect(runner).toContain('collectTestDbPreflight(');
     // 预检失败必须非零退出，不允许 skip 后再跑用例
     expect(runner).toContain('process.exit(1)');
+    // 不允许运行器自己再内联一份预检（否则本地/CI 会出现两套口径）
+    expect(runner).not.toContain('preflightTestDatabase(');
+  });
+
+  it('预检 CLI 必须是本地与 CI 的同一入口，且只读（不建表、不写数据）', () => {
+    const cli = readFileSync(
+      path.join(import.meta.dir, '..', '..', 'scripts', 'ci', 'check-test-db.ts'),
+      'utf8',
+    );
+    expect(cli).toContain("from '../../tests/integration/_guard'");
+    expect(cli).toContain('preflightTestDatabase(');
+    expect(cli).toContain('checkMigrationFileConsistency(');
+    expect(cli).toContain('import.meta.main');
+    // 只读口径：禁止在预检里出现建表/写数据语句
+    expect(cli).not.toMatch(/CREATE\s+(TABLE|VIEW)/i);
+    expect(cli).not.toMatch(/INSERT\s+INTO/i);
+    expect(cli).not.toMatch(/DELETE\s+FROM/i);
+    expect(cli).not.toContain('dotenv');
   });
 
   it('预检对象清单非空且覆盖台账（防止清单被清空后门禁空转）', () => {
