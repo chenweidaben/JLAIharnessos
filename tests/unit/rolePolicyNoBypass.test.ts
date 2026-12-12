@@ -136,5 +136,21 @@ describe('回归不变量：角色判定不做 admin 豁免（r35 越权事故�
     const text = source('src/bff/middleware/auth.ts');
     expect(text).toContain('decideRoleAccess(');
     expect(BYPASS_RE.test(text)).toBe(false);
+    // 注释口径不得再写「admin 直通」（那是权限码判定才有的语义，曾误导过一次真实越权回归）
+    expect(text).not.toContain('admin 直通');
+  });
+
+  it('superadmin 入口护栏在位：全部端点 requireRole(superadmin)，且 superAdmin.test.ts 覆盖 admin→403', () => {
+    const route = source('src/bff/routes/superAdminHospitals.ts');
+    const requires = route.match(/requireRole\(c, 'superadmin'\)/g) ?? [];
+    const endpoints = route.match(/path: '\/api\/v1\/superadmin\/hospitals/g) ?? [];
+    expect(endpoints.length).toBeGreaterThan(0);
+    expect(requires.length).toBe(endpoints.length);
+    expect(BYPASS_RE.test(route)).toBe(false);
+
+    const guard = source('tests/unit/superAdmin.test.ts');
+    expect(guard).toContain('403');
+    expect(guard).toMatch(/admin/);
+    expect(guard).toMatch(/superadmin/);
   });
 });

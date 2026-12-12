@@ -176,6 +176,38 @@ describe('S18-C1 值班健康度：扫描后可用且同源', () => {
     expect(Array.isArray(liveRows)).toBe(true);
   }, 30000);
 
+  it('scope=dept（含科室下钻）与 hospital 共享同一份 delivery 快照；非法 scope 不静默回落', async () => {
+    const hospital = await call({ method: 'GET', path: LIVE, user: METRICS_USER });
+    expect(hospital.status).toBe(200);
+    const hospitalView = deliveryOf(hospital.body);
+    expect(hospitalView.available).toBe(true);
+
+    const dept = await call({ method: 'GET', path: LIVE, query: { scope: 'dept' }, user: METRICS_USER });
+    expect(dept.status).toBe(200);
+    const deptData = dept.body.data as { scope: string; departments: string[]; rows: unknown[] };
+    expect(deptData.scope).toBe('dept');
+    expect(Array.isArray(deptData.departments)).toBe(true);
+    expect(Array.isArray(deptData.rows)).toBe(true);
+    // 同一份进程内真相：不同 scope 不得各自算一套（前端因此不需要重算）
+    expect(deliveryOf(dept.body)).toEqual(hospitalView);
+
+    const drill = await call({
+      method: 'GET',
+      path: LIVE,
+      query: { scope: 'dept', department: 'no-such-dept-s18' },
+      user: METRICS_USER,
+    });
+    expect(drill.status).toBe(200);
+    const drillData = drill.body.data as { scope: string; rows: unknown[] };
+    expect(drillData.scope).toBe('dept');
+    expect(Array.isArray(drillData.rows)).toBe(true);
+    expect(deliveryOf(drill.body)).toEqual(hospitalView);
+
+    const bad = await call({ method: 'GET', path: LIVE, query: { scope: 'ward' }, user: METRICS_USER });
+    expect(bad.status).toBe(400);
+    expect(bad.body.code).toBe(40000);
+  }, 30000);
+
   it('连续 3 轮全失败 → 跳闸一次告警；第 4 轮被熔断跳过且不重复告警', async () => {
     // 进程内失败适配器（零网络）：每次 deliver 直接返回失败，并用闭包计数证明"熔断后不再触达"
     let mockCalls = 0;

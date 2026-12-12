@@ -197,7 +197,9 @@ export function requireRole(c: Ctx, ...roles: string[]): Response | null {
   if (!c.user) {
     return json(fail(ErrorCode.UNAUTHORIZED, '未登录', c.traceId), 401);
   }
-  // S17-C2：角色策略判定统一走 authz.decideRoleAccess（admin 直通 + 任一角色命中），此处只做 401/403 映射
+  // S17-C2：角色策略判定统一走 authz.decideRoleAccess，此处只做 401/403 映射。
+  // S18-C2 口径：角色判定**不做 admin 豁免**（admin 豁免只存在于 decidePermission 的权限码判定），
+  // 否则院内 admin 可凭 admin 角色进入 /superadmin/*（tests/unit/superAdmin.test.ts 为护栏）。
   const decision = decideRoleAccess(c.user, roles);
   if (!decision.allowed) {
     return json(
