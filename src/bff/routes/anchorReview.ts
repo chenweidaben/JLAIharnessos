@@ -61,7 +61,7 @@ import { buildAlertLedgerEntries, normalizeAlertWindowHours } from '../agents/an
 import { buildAnchorAlertMessage, buildAnchorAlertSnapshot, parseAnchorQueueQuery, toAnchorQueuePage } from '../agents/anchorQueueQuery.js';
 import { publishEvent } from '../events/outbox.js';
 import { requirePermissionCode } from '../middleware/auth.js';
-import { notifyAnchorP0Backlog, notifyAnchorSla } from '../notify/notifyChannels.js';
+import { deliverAnchorAlerts } from '../notify/anchorAlertDelivery.js';
 import { ANCHOR_REVIEW_PERMISSIONS } from '../permissions.js';
 import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types.js';
 
@@ -464,10 +464,8 @@ export const anchorReviewRoutes: RouteDef[] = [
           p0Backlog: snapshot.p0Backlog,
           topOverdue,
         };
-        const notifyResults = [
-          ...notifyAnchorSla(notifyEvent),
-          ...notifyAnchorP0Backlog(notifyEvent),
-        ];
+        // S14：告警投递走可插拔适配器（默认关闭；本机仅 dry-run 打印，不外发）
+        const delivery = await deliverAnchorAlerts(notifyEvent, { now });
         // S12-C3：告警留痕台账（幂等 key + 去重窗口），**不写审计链**；缺表时明确报错而不是静默丢留痕
         if (!(await anchorAlertLedgerReady())) {
           return json(
@@ -491,7 +489,15 @@ export const anchorReviewRoutes: RouteDef[] = [
               truncated: scan.truncated,
               message,
               eventIds,
-              notified: notifyResults.length,
+              notified: delivery.delivered,
+              delivery: {
+                mode: delivery.mode,
+                channel: 'dry-run',
+                attempted: delivery.attempted,
+                delivered: delivery.delivered,
+                deduped: delivery.deduped,
+                failed: delivery.failed,
+              },
               windowHours,
               ledgerIds: ledgerRows.map((row) => row.id),
               ledgerCount: ledgerRows.length,
