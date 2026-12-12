@@ -103,9 +103,11 @@
 
 | 远端 | SHA | 结论 |
 | --- | --- | --- |
-| origin（gitcode 同址） | 见下方「轮末实测」 | 待填 |
-| gitcode | 见下方「轮末实测」 | 待填 |
-| mirror（GitHub） | 见下方「轮末实测」 | 待填 |
+| origin（gitcode 同址） | `6fd5b909aca0ac49aca76226d0e3ff0e2ebc5934` | MATCH |
+| gitcode | `6fd5b909aca0ac49aca76226d0e3ff0e2ebc5934` | MATCH |
+| mirror（GitHub） | `6fd5b909aca0ac49aca76226d0e3ff0e2ebc5934` | MATCH |
+
+推送为 fast-forward：`58fd386b..6fd5b909  consult-agent-m86 -> consult-agent-m86`（origin 与 mirror 各一条），无 `--force`、无 `--amend`、无远端历史改写。
 
 ## 七、阻塞与待拍板（延续，未代劳）
 
@@ -120,8 +122,10 @@
 
 ## 八、轮末实测
 
-- 本地 HEAD：见「轮末实测」表（推送后回填）。
-- 三端 SHA：见「轮末实测」表（推送后回填）。
+- 本地 HEAD：`6fd5b909aca0ac49aca76226d0e3ff0e2ebc5934`（S14-C4 蓝图与简报）。
+- 推送前复核：根 `tsc --noEmit` = 0 error；`eslint-gate` = 1291 error / 511 文件（零新增债）。
+- 三端 SHA：origin / gitcode / mirror 均 `6fd5b909aca0ac49aca76226d0e3ff0e2ebc5934` **MATCH**（逐字正则提取核对）。
+- 工作区：仅未跟踪 `_s10_it_setup.sql`（历史重建脚本），`_rep_*`/`_msg_*` 已被忽略规则覆盖。
+- 院内主库：`0|0|0|0`、`audit.audit_logs=10`、`audit.events=2894`（本轮全程零写入，起点/末点一致）。
+- 集成库 `jl_s10_it`：末态 `queue=0 events=0 ledger=3 metrics_daily=0`（3 行台账为 S11/S12 历史残留，本轮未增删）。
 - 新增阻塞：无（除上述待拍板项）。
-- 院内主库：`0|0|0|0`、`audit.audit_logs=10`、`audit.events=2894`（本轮全程零写入）。
-- 集成库 `jl_s10_it`：本轮科室数据零残留（历史 3 行台账归属往轮，未动）。
