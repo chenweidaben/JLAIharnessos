@@ -16,6 +16,7 @@ import type { AnchorAlertSnapshot, AnchorMetricRow, AnchorQueueItem, AnchorQueue
 vi.mock('@/api/anchorReview', () => ({
   listAnchorQueue: vi.fn(),
   getAnchorMetricsLive: vi.fn(),
+  getAnchorDeptMetrics: vi.fn(),
   getAnchorAlerts: vi.fn(),
   claimAnchorItem: vi.fn(),
   releaseAnchorItem: vi.fn(),
@@ -98,9 +99,40 @@ function alertSnapshot(over: Partial<AnchorAlertSnapshot> = {}): AnchorAlertSnap
 const P0_OVERDUE = item({ id: 'a', priority: 'P0', status: 'OPEN', version: 4 });
 const P1_CLOSED = item({ id: 'b', priority: 'P1', status: 'CLOSED', version: 9 });
 
+/** 科室维度视图行（S12-C2）：科室 × P0/P1/P2/ALL */
+function deptMetricRows(): AnchorMetricRow[] {
+  const base = {
+    snapshotDate: '2026-12-12',
+    scope: 'dept',
+    openCount: 0,
+    claimedCount: 0,
+    reviewedCount: 0,
+    closedCount: 0,
+    newCount: 0,
+    occurrences: 0,
+    avgAgeHours: null,
+    medianAgeHours: null,
+  };
+  return [
+    { ...base, department: '心内科', priority: 'P0' as const, openCount: 2, medianAgeHours: 30 },
+    { ...base, department: '心内科', priority: 'P1' as const, openCount: 1 },
+    { ...base, department: '心内科', priority: 'P2' as const },
+    { ...base, department: '心内科', priority: 'ALL' as const, openCount: 3, medianAgeHours: 12 },
+    { ...base, department: '影像科', priority: 'P0' as const },
+    { ...base, department: '影像科', priority: 'P1' as const },
+    { ...base, department: '影像科', priority: 'P2' as const, openCount: 1 },
+    { ...base, department: '影像科', priority: 'ALL' as const, openCount: 1, medianAgeHours: 5 },
+  ];
+}
+
+function deptMetricsResponse(rows: AnchorMetricRow[] = deptMetricRows()): { scope: 'dept'; departments: string[]; rows: AnchorMetricRow[] } {
+  return { scope: 'dept', departments: Array.from(new Set(rows.map((r) => r.department))), rows };
+}
+
 function primeHappyPath(items: AnchorQueueItem[] = [P0_OVERDUE], total = items.length): void {
   mocked.listAnchorQueue.mockResolvedValue(queuePage(items, total));
   mocked.getAnchorMetricsLive.mockResolvedValue({ rows: metricRows() });
+  mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
   mocked.getAnchorAlerts.mockResolvedValue(
     alertSnapshot({
       slaOverdue: [
@@ -209,6 +241,51 @@ describe('AnchorReviewBoard', () => {
     await screen.findByText('已封闭');
     expect(screen.queryByRole('button', { name: /认\s*领/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '批量取件 5 条' })).toBeInTheDocument();
+  });
+
+  it('S12-C2 科室维度表：按积压降序展示科室 × 四桶，无科室数据时给出空态', async () => {
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    await waitFor(() => expect(mocked.getAnchorDeptMetrics).toHaveBeenCalled());
+    expect(screen.getByText('科室维度（科室 × 四桶 × 滞留）')).toBeInTheDocument();
+    // 心内科 ALL 积压 3 > 影像科 1 → 排在前面
+    const rows = screen.getAllByRole('row');
+    const text = rows.map((row) => row.textContent ?? '');
+    const xnkIndex = text.findIndex((t) => t.includes('心内科') && t.includes('查看该科室'));
+    const yxkIndex = text.findIndex((t) => t.includes('影像科') && t.includes('查看该科室'));
+    expect(xnkIndex).toBeGreaterThanOrEqual(0);
+    expect(yxkIndex).toBeGreaterThanOrEqual(0);
+    expect(xnkIndex).toBeLessThan(yxkIndex);
+  });
+
+  it('S12-C2 科室下钻：点击科室即加筛选并回第 1 页，指标卡切到该科室口径', async () => {
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    const drillButtons = await screen.findAllByRole('button', { name: /查看该科室/ });
+    fireEvent.click(drillButtons[0]);
+
+    await waitFor(() => {
+      const last = mocked.listAnchorQueue.mock.calls.at(-1)?.[0];
+      expect(last?.department).toBe('心内科');
+      expect(last?.page).toBe(1);
+    });
+    // 指标卡改为该科室视图：P0 积压 2（科室视图）且 SLA 超期按科室过滤后仍为 1
+    expect(await screen.findByText(/心内科 · P0/)).toBeInTheDocument();
+    expect(screen.getByText('心内科 · 合计 · 未关闭积压')).toBeInTheDocument();
+  });
+
+  it('S12-C2 科室维度空态：无带科室归属的缺口时表内给空态而不是造零行', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([], 0));
+    mocked.getAnchorMetricsLive.mockResolvedValue({ rows: [] });
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse([]));
+    mocked.getAnchorAlerts.mockResolvedValue(alertSnapshot());
+
+    render(<AnchorReviewBoard />);
+    expect(await screen.findByText('暂无科室维度数据：队列尚无带科室归属的缺口')).toBeInTheDocument();
   });
 });
 

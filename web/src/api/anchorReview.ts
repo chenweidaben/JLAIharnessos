@@ -189,9 +189,23 @@ export function claimNextAnchorItems(
   return post<{ items: AnchorQueueItem[]; claimed: number }>(`${BASE}/queue/claim-next`, payload);
 }
 
-/** 实时四桶指标 */
+/** 实时四桶指标（全院） */
 export function getAnchorMetricsLive(signal?: AbortSignal): Promise<{ rows: AnchorMetricRow[] }> {
   return get<{ rows: AnchorMetricRow[] }>(`${BASE}/metrics/live`, undefined, signal);
+}
+
+/**
+ * 科室维度实时指标（S12-C2）：科室 × 四桶，可按科室下钻。
+ * 口径由服务端视图提供，前端不重算滞留在与 SLA。
+ */
+export function getAnchorDeptMetrics(
+  options: { department?: string; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<{ scope: 'dept'; departments: string[]; rows: AnchorMetricRow[] }> {
+  const query: Record<string, string> = { scope: 'dept' };
+  if (options.department) query.department = options.department;
+  if (options.limit !== undefined) query.limit = String(options.limit);
+  return get<{ scope: 'dept'; departments: string[]; rows: AnchorMetricRow[] }>(`${BASE}/metrics/live`, query, signal);
 }
 
 /** 日快照区间 */

@@ -31,7 +31,7 @@
 
 import { z } from 'zod';
 
-import { readAnchorGapMetricsDaily, readAnchorGapMetricsLive, snapshotAnchorGapMetricsDaily } from '../../db/repositories/anchorGapMetricsRepo.js';
+import { readAnchorDeptMetricsLive, readAnchorGapMetricsDaily, readAnchorGapMetricsLive, snapshotAnchorGapMetricsDaily } from '../../db/repositories/anchorGapMetricsRepo.js';
 import {
   AnchorQueueError,
   claimAnchorItem,
@@ -318,8 +318,24 @@ export const anchorReviewRoutes: RouteDef[] = [
       const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
       if (denied) return denied;
       try {
+        // S12-C2：scope=dept 读科室维度视图（科室 × 四桶 × 滞留），department 可下钻到单个科室
+        const scope = (c.query.get('scope') ?? 'hospital').trim();
+        if (scope !== 'hospital' && scope !== 'dept') {
+          return json(fail(ErrorCode.BAD_REQUEST, 'scope 只能是 hospital 或 dept', c.traceId), 400);
+        }
+        const department = (c.query.get('department') ?? '').trim();
+        const limitRaw = Number(c.query.get('limit') ?? 200);
+        const limit = Number.isFinite(limitRaw) ? limitRaw : 200;
+        if (scope === 'dept') {
+          const rows = await readAnchorDeptMetricsLive({
+            department: department === '' ? null : department,
+            limit,
+          });
+          const departments = Array.from(new Set(rows.map((r) => r.department)));
+          return json(ok({ scope, departments, rows }, 'ok', c.traceId));
+        }
         const rows = await readAnchorGapMetricsLive();
-        return json(ok({ rows, priorities: rows.map((r) => r.priority) }, 'ok', c.traceId));
+        return json(ok({ scope, rows, priorities: rows.map((r) => r.priority) }, 'ok', c.traceId));
       } catch (e) {
         return mapAnchorError(e, c);
       }

@@ -94,6 +94,50 @@ interface MetricCardData {
   medianAgeHours: number | null;
 }
 
+/** 科室维度行（由服务端 dept 视图聚合后按科室摊平，前端只求和服务端桶值，不重算滞留） */
+interface DeptRowData {
+  department: string;
+  backlog: number;
+  byPriority: Record<AnchorPriority, number>;
+  medianAgeHours: number | null;
+}
+
+function buildDeptRows(
+  metrics: { department: string; priority: AnchorPriority | 'ALL'; openCount: number; claimedCount: number; reviewedCount: number; medianAgeHours: number | null }[],
+): DeptRowData[] {
+  const byDept = new Map<string, DeptRowData>();
+  for (const row of metrics) {
+    const current = byDept.get(row.department) ?? {
+      department: row.department,
+      backlog: 0,
+      byPriority: { P0: 0, P1: 0, P2: 0 },
+      medianAgeHours: null,
+    };
+    const backlog = row.openCount + row.claimedCount + row.reviewedCount;
+    if (row.priority === 'ALL') {
+      current.backlog = backlog;
+      current.medianAgeHours = row.medianAgeHours;
+    } else {
+      current.byPriority[row.priority] = backlog;
+    }
+    byDept.set(row.department, current);
+  }
+  return Array.from(byDept.values()).sort((a, b) => b.backlog - a.backlog || a.department.localeCompare(b.department));
+}
+
+/** 科室 SLA 超期：只做「服务端超期清单按科室过滤再计数」，不重新判超期 */
+function slaCountsForDepartment(
+  alerts: { slaOverdue: { department: string | null; priority: AnchorPriority }[] } | null,
+  department: string,
+): Record<AnchorPriority, number> | undefined {
+  if (!alerts || department === '') return undefined;
+  const counts: Record<AnchorPriority, number> = { P0: 0, P1: 0, P2: 0 };
+  for (const entry of alerts.slaOverdue) {
+    if (entry.department === department) counts[entry.priority] += 1;
+  }
+  return counts;
+}
+
 function buildMetricCards(
   metrics: { priority: AnchorPriority | 'ALL'; openCount: number; claimedCount: number; reviewedCount: number; medianAgeHours: number | null }[],
   slaByPriority: Record<AnchorPriority, number> | undefined,
@@ -114,7 +158,7 @@ export default function AnchorReviewBoard() {
   const [reviewForm] = Form.useForm<{ outcome: AnchorOutcome; note: string }>();
   const [closeForm] = Form.useForm<{ closeReason: AnchorCloseReason; note?: string }>();
 
-  const { rows, filters, alerts, metrics, loading, refreshing, error, pendingAction } = board;
+  const { rows, filters, alerts, metrics, deptMetrics, loading, refreshing, error, pendingAction } = board;
 
   /** SLA 超期 id 集合：标记由服务端告警快照给出，前端不重算 */
   const overdueIds = useMemo(
@@ -122,10 +166,25 @@ export default function AnchorReviewBoard() {
     [alerts],
   );
 
-  const cards = useMemo(
-    () => buildMetricCards(metrics, alerts?.slaOverdueByPriority, alerts?.slaOverdue.length),
-    [metrics, alerts],
-  );
+  /** 科室下钻：选定科室后指标卡改用科室视图该科室的行（口径仍来自服务端视图） */
+  const scopedMetrics = useMemo(() => {
+    const dept = filters.department.trim();
+    if (dept === '') return metrics;
+    const scoped = deptMetrics.filter((row) => row.department === dept);
+    return scoped.length === 0 ? [] : scoped;
+  }, [metrics, deptMetrics, filters.department]);
+
+  const cards = useMemo(() => {
+    const deptSla = slaCountsForDepartment(alerts, filters.department.trim());
+    const slaByPriority = deptSla ?? alerts?.slaOverdueByPriority;
+    const slaTotal = deptSla
+      ? deptSla.P0 + deptSla.P1 + deptSla.P2
+      : alerts?.slaOverdue.length;
+    return buildMetricCards(scopedMetrics, slaByPriority, slaTotal);
+  }, [scopedMetrics, alerts, filters.department]);
+
+  const deptRows = useMemo(() => buildDeptRows(deptMetrics), [deptMetrics]);
+  const cardScopeLabel = filters.department.trim() === '' ? '' : `${filters.department.trim()} · `;
 
   const notifyResult = useCallback(
     (result: { ok: boolean; message?: string; conflict?: boolean }, successText: string) => {
@@ -374,7 +433,7 @@ export default function AnchorReviewBoard() {
                 <Col key={card.priority} xs={12} md={6}>
                   <Card>
                     <Statistic
-                      title={`${card.priority === 'ALL' ? '合计' : card.priority} · 未关闭积压`}
+                      title={`${cardScopeLabel}${card.priority === 'ALL' ? '合计' : card.priority} · 未关闭积压`}
                       value={card.backlog}
                       valueStyle={{ color: card.priority === 'P0' && card.backlog > 0 ? '#cf1322' : VI.mid }}
                     />
@@ -387,13 +446,65 @@ export default function AnchorReviewBoard() {
               ))}
             </Row>
 
+            <Card
+              style={{ marginBottom: 16 }}
+              title="科室维度（科室 × 四桶 × 滞留）"
+              extra={
+                <Text type="secondary">
+                  口径来自服务端 dept 视图；点击科室即下钻（同时作为队列科室筛选）
+                </Text>
+              }
+            >
+              <Table<DeptRowData>
+                rowKey="department"
+                size="small"
+                columns={[
+                  { title: '责任科室', dataIndex: 'department', width: 180 },
+                  { title: '未关闭积压', dataIndex: 'backlog', width: 120, align: 'right' },
+                  {
+                    title: 'P0',
+                    dataIndex: 'byPriority',
+                    width: 80,
+                    align: 'right',
+                    render: (value: Record<AnchorPriority, number>) => (
+                      <Text type={value.P0 > 0 ? 'danger' : 'secondary'}>{value.P0}</Text>
+                    ),
+                  },
+                  { title: 'P1', dataIndex: 'byPriority', width: 80, align: 'right', render: (value: Record<AnchorPriority, number>) => value.P1 },
+                  { title: 'P2', dataIndex: 'byPriority', width: 80, align: 'right', render: (value: Record<AnchorPriority, number>) => value.P2 },
+                  {
+                    title: '滞留中位数',
+                    dataIndex: 'medianAgeHours',
+                    width: 130,
+                    align: 'right',
+                    render: (value: number | null) => (value === null ? '-' : `${value}h`),
+                  },
+                  {
+                    title: '下钻',
+                    key: 'drilldown',
+                    width: 96,
+                    render: (_: unknown, row: DeptRowData) => (
+                      <Button size="small" type="link" onClick={() => board.setFilters({ department: row.department })}>
+                        查看该科室
+                      </Button>
+                    ),
+                  },
+                ]}
+                dataSource={deptRows}
+                pagination={false}
+                scroll={{ x: 860, y: 240 }}
+                locale={{
+                  emptyText: <Empty description="暂无科室维度数据：队列尚无带科室归属的缺口" image={Empty.PRESENTED_IMAGE_SIMPLE} />,
+                }}
+              />
+            </Card>
+
             <Card style={{ marginBottom: 16 }}>
               <Space wrap size={12}>
                 <Select
                   allowClear
                   placeholder="状态"
-                  style={{ width: 132 }}
-                  value={filters.status}
+                  style={{ width: 132 }}                  value={filters.status}
                   onChange={(value?: AnchorStatus) => board.setFilters({ status: value })}
                   options={(['OPEN', 'CLAIMED', 'REVIEWED', 'CLOSED'] as AnchorStatus[]).map((status) => ({
                     value: status,

@@ -107,6 +107,30 @@ export async function readAnchorGapMetricsLive(
   return (rows as unknown as Record<string, unknown>[]).map(mapRow);
 }
 
+/** 科室维度实时口径（S12-C2）：科室 × P0/P1/P2/ALL，department 精确过滤可选 */
+export async function readAnchorDeptMetricsLive(options: {
+  department?: string | null;
+  limit?: number;
+} = {}): Promise<AnchorGapMetricsRow[]> {
+  const db = getDb();
+  const limit = Math.min(Math.max(options.limit ?? 200, 4), 400);
+  const department = options.department == null || options.department.trim() === ''
+    ? null
+    : options.department.trim();
+  const rows = await db`
+    SELECT snapshot_date, scope, department, priority,
+           open_count, claimed_count, reviewed_count, closed_count, new_count, occurrences,
+           avg_age_hours, median_age_hours,
+           NULL::timestamptz AS snapshot_at
+    FROM medmuse.anchor_gap_metrics_dept_live
+    WHERE (${department}::text IS NULL OR department = ${department}::text)
+    ORDER BY department ASC,
+      CASE priority WHEN 'P0' THEN 0 WHEN 'P1' THEN 1 WHEN 'P2' THEN 2 ELSE 3 END
+    LIMIT ${limit}
+  `;
+  return (rows as unknown as Record<string, unknown>[]).map(mapRow);
+}
+
 /** 日快照口径：按日期区间读历史，供趋势图/周报使用 */
 export async function readAnchorGapMetricsDaily(options: {
   from: string;

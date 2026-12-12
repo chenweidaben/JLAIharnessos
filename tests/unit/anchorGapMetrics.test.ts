@@ -5,7 +5,9 @@ import { describe, expect, it } from 'bun:test';
 
 import {
   aggregateGapMetrics,
+  aggregateGapMetricsByDepartment,
   buildDashboardCards,
+  type GapDeptMetricInputRow,
   type GapMetricInputRow,
   HOSPITAL_SCOPE_DEPARTMENT,
   medianOfSorted,
@@ -211,5 +213,70 @@ describe('metricRowKey：日快照主键口径', () => {
     expect(metricRowKey({ snapshotDate: '2026-12-12', scope: 'dept', department: ' 院感科 ', priority: 'ALL' })).toBe(
       '2026-12-12|dept|院感科|ALL',
     );
+  });
+});
+
+describe('S12-C2 aggregateGapMetricsByDepartment：科室维度口径', () => {
+  it('按科室分组，每个科室恒定输出 P0/P1/P2/ALL 四个桶', () => {
+    const rows: GapDeptMetricInputRow[] = [
+      { ...row('P0', 'OPEN', 2), department: '心内科' },
+      { ...row('P1', 'CLAIMED', 10), department: '心内科' },
+      { ...row('P2', 'OPEN', 30), department: '影像科' },
+    ];
+    const buckets = aggregateGapMetricsByDepartment(rows, NOW);
+    expect(buckets.map((b) => `${b.department}|${b.priority}`)).toEqual([
+      '影像科|P0', '影像科|P1', '影像科|P2', '影像科|ALL',
+      '心内科|P0', '心内科|P1', '心内科|P2', '心内科|ALL',
+    ]);
+    const xnk = buckets.filter((b) => b.department === '心内科');
+    expect(xnk.find((b) => b.priority === 'P0')!.openCount).toBe(1);
+    expect(xnk.find((b) => b.priority === 'P1')!.claimedCount).toBe(1);
+    expect(xnk.find((b) => b.priority === 'ALL')!.openCount).toBe(1);
+    const yxk = buckets.filter((b) => b.department === '影像科');
+    expect(yxk.find((b) => b.priority === 'P2')!.openCount).toBe(1);
+    expect(yxk.find((b) => b.priority === 'P1')!.openCount).toBe(0);
+  });
+
+  it('无科室归属的行不进入科室维度（null / 空串 / "-" 都跳过）', () => {
+    const rows: GapDeptMetricInputRow[] = [
+      { ...row('P0', 'OPEN', 1), department: null },
+      { ...row('P0', 'OPEN', 1), department: '   ' },
+      { ...row('P0', 'OPEN', 1), department: HOSPITAL_SCOPE_DEPARTMENT },
+      { ...row('P0', 'OPEN', 1), department: ' 呼吸科 ' },
+    ];
+    const buckets = aggregateGapMetricsByDepartment(rows, NOW);
+    expect(Array.from(new Set(buckets.map((b) => b.department))).sort()).toEqual(['呼吸科']);
+  });
+
+  it('科室桶与全院桶同口径：把科室桶相加等于全院桶（滞留中位数除外）', () => {
+    const rows: GapDeptMetricInputRow[] = [
+      { ...row('P0', 'OPEN', 2, 2), department: '心内科' },
+      { ...row('P0', 'CLAIMED', 5, 1), department: '影像科' },
+      { ...row('P0', 'CLOSED', 50, 3), department: '心内科' },
+    ];
+    const deptBuckets = aggregateGapMetricsByDepartment(rows, NOW);
+    const hospital = aggregateGapMetrics(rows, NOW);
+    const p0Dept = deptBuckets.filter((b) => b.priority === 'P0');
+    const p0Hospital = hospital.find((b) => b.priority === 'P0')!;
+    expect(p0Dept.reduce((sum, b) => sum + b.openCount, 0)).toBe(p0Hospital.openCount);
+    expect(p0Dept.reduce((sum, b) => sum + b.claimedCount, 0)).toBe(p0Hospital.claimedCount);
+    expect(p0Dept.reduce((sum, b) => sum + b.closedCount, 0)).toBe(p0Hospital.closedCount);
+    expect(p0Dept.reduce((sum, b) => sum + b.occurrences, 0)).toBe(p0Hospital.occurrences);
+  });
+
+  it('科室滞留仍按 statusSince 起算（与全院口径同一实现）', () => {
+    const reopened: GapDeptMetricInputRow = {
+      ...row('P1', 'OPEN', 200),
+      department: '心内科',
+      statusSince: new Date(NOW.getTime() - 3 * 3_600_000).toISOString(),
+    };
+    const buckets = aggregateGapMetricsByDepartment([reopened], NOW);
+    const all = buckets.find((b) => b.department === '心内科' && b.priority === 'ALL')!;
+    expect(all.medianAgeHours).toBe(3);
+    expect(all.avgAgeHours).toBe(3);
+  });
+
+  it('空输入返回空数组（看板据此显示空态，而不是伪造零科室）', () => {
+    expect(aggregateGapMetricsByDepartment([], NOW)).toEqual([]);
   });
 });

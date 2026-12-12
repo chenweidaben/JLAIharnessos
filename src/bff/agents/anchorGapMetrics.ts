@@ -138,6 +138,44 @@ export function aggregateGapMetrics(
   });
 }
 
+/** 科室维度输入行：在指标行基础上带科室归属 */
+export interface GapDeptMetricInputRow extends GapMetricInputRow {
+  department?: string | null;
+}
+
+/** 科室维度分桶（与全院桶同口径，额外带 department） */
+export interface GapDeptMetricBucket extends GapMetricBucket {
+  department: string;
+}
+
+/**
+ * 按科室分组聚合（S12-C2，与 389 的 `anchor_gap_metrics_dept_live` 同一口径）：
+ *  - 无科室归属（null / 空串 / '-'）的行不进入科室维度（仍计入全院视图）；
+ *  - 每个科室都恒定输出 P0/P1/P2/ALL 四个桶，缺数据时为零值而不是缺席；
+ *  - 滞留仍按 statusSince 起算（与 aggregateGapMetrics 完全复用同一实现，避免第二套口径）。
+ */
+export function aggregateGapMetricsByDepartment(
+  rows: readonly GapDeptMetricInputRow[],
+  now: Date = new Date(),
+  dayStart = dayStartMs(now),
+): GapDeptMetricBucket[] {
+  const groups = new Map<string, GapMetricInputRow[]>();
+  for (const row of rows) {
+    const dept = (row.department ?? '').trim();
+    if (dept === '' || dept === HOSPITAL_SCOPE_DEPARTMENT) continue;
+    const bucketRows = groups.get(dept);
+    if (bucketRows) bucketRows.push(row);
+    else groups.set(dept, [row]);
+  }
+  const out: GapDeptMetricBucket[] = [];
+  for (const [department, deptRows] of groups) {
+    for (const bucket of aggregateGapMetrics(deptRows, now, dayStart)) {
+      out.push({ ...bucket, department });
+    }
+  }
+  return out.sort((a, b) => (a.department < b.department ? -1 : a.department > b.department ? 1 : 0));
+}
+
 /**
  * 看板卡片排序：P0 → P1 → P2 → ALL；同优先级按未关闭积压降序、再按中位滞留降序。
  * 输入缺失优先级时按 METRIC_PRIORITIES 顺序补齐（保证看板四个卡片恒定存在）。

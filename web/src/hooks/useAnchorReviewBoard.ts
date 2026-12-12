@@ -27,6 +27,7 @@ import {
   claimNextAnchorItems,
   closeAnchorItem,
   getAnchorAlerts,
+  getAnchorDeptMetrics,
   getAnchorMetricsLive,
   listAnchorQueue,
   releaseAnchorItem,
@@ -62,6 +63,9 @@ export interface AnchorActionResult {
 interface BoardData {
   page: AnchorQueuePage | null;
   metrics: AnchorMetricRow[];
+  /** S12-C2 科室维度（科室 × 四桶），供看板下钻 */
+  deptMetrics: AnchorMetricRow[];
+  deptDepartments: string[];
   alerts: AnchorAlertSnapshot | null;
 }
 
@@ -79,6 +83,10 @@ export interface AnchorBoardState {
   pageSize: number;
   totalPages: number;
   metrics: AnchorMetricRow[];
+  /** 科室维度指标（按科室下钻时与全院卡片同时可见） */
+  deptMetrics: AnchorMetricRow[];
+  /** 科室维度可选科室（服务端返回，前端不猜） */
+  deptDepartments: string[];
   alerts: AnchorAlertSnapshot | null;
   filters: AnchorBoardFilters;
   loading: boolean;
@@ -105,7 +113,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
   const [filters, setFiltersState] = useState<AnchorBoardFilters>(DEFAULT_FILTERS);
   const [page, setPageState] = useState(1);
   const [pageSize, setPageSizeState] = useState(DEFAULT_PAGE_SIZE);
-  const [data, setData] = useState<BoardData>({ page: null, metrics: [], alerts: null });
+  const [data, setData] = useState<BoardData>({ page: null, metrics: [], deptMetrics: [], deptDepartments: [], alerts: null });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +129,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       else setLoading(true);
       setError(null);
       try {
-        const [queuePage, metricsResp, alerts] = await Promise.all([
+        const [queuePage, metricsResp, deptResp, alerts] = await Promise.all([
           listAnchorQueue({
             page,
             pageSize,
@@ -132,10 +140,17 @@ export function useAnchorReviewBoard(): AnchorBoardState {
             sort: filters.sort,
           }),
           getAnchorMetricsLive(),
+          getAnchorDeptMetrics({ limit: 240 }),
           getAnchorAlerts(),
         ]);
         if (requestSeq.current !== seq) return;
-        setData({ page: queuePage, metrics: metricsResp.rows, alerts });
+        setData({
+          page: queuePage,
+          metrics: metricsResp.rows,
+          deptMetrics: deptResp.rows,
+          deptDepartments: deptResp.departments,
+          alerts,
+        });
       } catch (e) {
         if (requestSeq.current !== seq) return;
         setError(describeError(e));
@@ -235,6 +250,8 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       pageSize,
       totalPages: data.page?.totalPages ?? 0,
       metrics: data.metrics,
+      deptMetrics: data.deptMetrics,
+      deptDepartments: data.deptDepartments,
       alerts: data.alerts,
       filters,
       loading,
@@ -276,3 +293,4 @@ export function useAnchorReviewBoard(): AnchorBoardState {
     ],
   );
 }
+
