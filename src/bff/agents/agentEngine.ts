@@ -28,6 +28,7 @@ import { recordCall } from './agentMetrics';
 import { getAgentEntry } from './agentRegistry';
 import { splitForSummary } from './contextSummary';
 import { anchorEvidence } from './evidenceCitationBridge';
+import { buildAnchorGapReport } from './evidenceAnchorPolicy';
 import { buildCitationBlock,searchKnowledge } from './kbSearchTool';
 import {
   appendMessage,
@@ -76,13 +77,32 @@ export function isEvidenceAnchorEnabled(env: Record<string, string | undefined> 
 }
 
 /**
+ * S9 C3 结构化拒答开关（**默认关闭**）：只有显式开启时，S9 缺口策略的 REFUSE 文案才会取代
+ * 旧引用块。默认关闭的原因：拒答口径需院内药事/质控/医务三方确认，未确认前不得改变对外话术。
+ */
+export function isAnchorRefusalEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const raw = (env.MEDMUSE_ANCHOR_REFUSAL ?? '').trim().toLowerCase();
+  return raw === '1' || raw === 'true' || raw === 'on' || raw === 'yes' || raw === 'enabled';
+}
+
+/**
  * 由证据锚定结果拼引用块：
  *  - 命中且有可信引用 → 返回结构化 block（含版本、逐句回链、冲突提示）；
  *  - 拒答形态（无依据 / 无引用主张）→ 返回守卫拒答文案，绝不追加虚构引用；
  *  - 校验 BLOCK → 不追加结构化块（避免把未闭合引用当可信结论）。
+ *  - S9 C3（`MEDMUSE_ANCHOR_REFUSAL=1`，默认关闭）→ 缺口策略判定 REFUSE 时改抛结构化拒答文案。
  */
-function buildAnchoredCitationBlock(modelReply: string, hits: ReturnType<typeof searchKnowledge>): string {
+export function buildAnchoredCitationBlock(
+  modelReply: string,
+  hits: ReturnType<typeof searchKnowledge>,
+  env: Record<string, string | undefined> = process.env,
+): string {
   const result = anchorEvidence(modelReply, hits);
+  if (isAnchorRefusalEnabled(env)) {
+    // 只在 REFUSE 时接管话术；PASS/CAUTION 继续走 S5 既有块，避免静默扩面。
+    const report = buildAnchorGapReport(result);
+    if (report.decision === 'REFUSE' && report.refusal) return report.refusal;
+  }
   if (result.markedNoEvidence) {
     // 命中为空时旧行为是不追加任何块；保持向后兼容，不因 S5 引入额外拒答文案。
     if (hits.length === 0) return '';
