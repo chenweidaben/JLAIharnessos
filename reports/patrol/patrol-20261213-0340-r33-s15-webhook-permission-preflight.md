@@ -109,9 +109,11 @@
 
 ## 八、轮末实测
 
-- 本地 HEAD：见下方 SHA 表（推送后回填）。
+- 本地 HEAD：C4 推送后 `ab36ffb0b3d692f0324dcb621e50942ede8c2e59`；其上仅叠加 C5 简报回填提交（只改本文件，不含代码）。
+  最终 HEAD 以 `git log -1` 为准（简报不记录自身提交号，避免自指）。
 - 推送前复核：根 `tsc --noEmit` = 0 error；`eslint-gate` = 1291 error / 511 文件（零新增债）；新文件定向 eslint 0。
-- 三端 SHA：origin / gitcode / mirror 均 `ab36ffb0b3d692f0324dcb621e50942ede8c2e59` **MATCH**（逐字正则提取核对）。
+- 三端 SHA（C4 推送后实测）：origin / gitcode / mirror 均 `ab36ffb0b3d692f0324dcb621e50942ede8c2e59` **MATCH**（逐字正则提取核对）；
+  C5 回填后重测三端亦同值 MATCH。
 - 工作区：仅未跟踪 `_s10_it_setup.sql`（历史重建脚本）与 `_rep_*`/`_msg_*`（已被忽略规则覆盖）。
 - 院内主库：`0|0|0|0`、`audit.audit_logs=10`、`audit.events=2894`（本轮全程零写入，起点/末点一致）。
 - 集成库 `jl_s10_it`：末态 `queue=0 events=0 ledger=3 metrics_daily=2`（3 行台账为 S11/S12 历史残留；
