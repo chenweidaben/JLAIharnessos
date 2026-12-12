@@ -12,6 +12,7 @@
  */
 
 export * from './agentAdmission.js';
+export * from './anchorReviewQueue.js';
 export * from './evidenceAnchorPolicy.js';
 export * from './goldenGate.js';
 export * from './goldenSetEvaluator.js';
