@@ -83,18 +83,21 @@
 
 | 提交 | 内容 |
 | --- | --- |
-| S15-C1 | webhook 出口适配器 + 目标守卫 + 接线（模式 off/dry-run/webhook）+ channel 语义 + 契约 16 例 + `.env.example` |
-| S15-C2 | 权限面 8 例 + snapshot 非法 body 400 |
-| S15-C3 | 预检 `_preflight.ts` + 统一运行器接线 + 运行器 status 判定修正 + CI 缓存/超时 + ratchet 三条 |
-| S15-C4 | 蓝图 §21（参考来源顺延 §22）+ 本简报 |
+| `f941e662` | S15-C1 webhook 出口适配器 + 目标守卫 + 接线（模式 off/dry-run/webhook）+ channel 语义 + 契约 16 例 + `.env.example` |
+| `9f646621` | S15-C2 权限面 8 例 + snapshot 非法 body 400 |
+| `e6817f97` | S15-C3 预检 `_preflight.ts` + 统一运行器接线 + 运行器 status 判定修正 + CI 缓存/超时 + ratchet 三条 |
+| `ab36ffb0` | S15-C4 蓝图 §21（参考来源顺延 §22）+ 本简报 |
 
-三端 SHA（逐字 `git ls-remote` 正则提取，推送后回填）：
+推送：`8c298d4d..ab36ffb0 consult-agent-m86 -> consult-agent-m86`（origin 与 mirror 各一条 fast-forward），
+无 `--force`、无 `--amend`、无远端历史改写。
+
+三端 SHA 核对（`git ls-remote <remote> refs/heads/consult-agent-m86`，逐字正则提取）：
 
 | 远端 | SHA | 结论 |
 | --- | --- | --- |
-| origin（gitcode 同址） | 见「轮末实测」 | — |
-| gitcode | 见「轮末实测」 | — |
-| mirror（GitHub） | 见「轮末实测」 | — |
+| origin（gitcode 同址） | `ab36ffb0b3d692f0324dcb621e50942ede8c2e59` | MATCH |
+| gitcode | `ab36ffb0b3d692f0324dcb621e50942ede8c2e59` | MATCH |
+| mirror（GitHub） | `ab36ffb0b3d692f0324dcb621e50942ede8c2e59` | MATCH |
 
 ## 七、阻塞与待拍板（延续，未代劳）
 
@@ -106,8 +109,11 @@
 
 ## 八、轮末实测
 
-- 本地 HEAD：见推送后回填。
-- 三端 SHA：见推送后回填。
-- 院内主库：`0|0|0|0`、`audit.audit_logs=10`、`audit.events=2894`（本轮零写入）。
-- 集成库 `jl_s10_it`：本轮科室行零残留（历史 3 行台账未动）。
+- 本地 HEAD：见下方 SHA 表（推送后回填）。
+- 推送前复核：根 `tsc --noEmit` = 0 error；`eslint-gate` = 1291 error / 511 文件（零新增债）；新文件定向 eslint 0。
+- 三端 SHA：origin / gitcode / mirror 均 `ab36ffb0b3d692f0324dcb621e50942ede8c2e59` **MATCH**（逐字正则提取核对）。
+- 工作区：仅未跟踪 `_s10_it_setup.sql`（历史重建脚本）与 `_rep_*`/`_msg_*`（已被忽略规则覆盖）。
+- 院内主库：`0|0|0|0`、`audit.audit_logs=10`、`audit.events=2894`（本轮全程零写入，起点/末点一致）。
+- 集成库 `jl_s10_it`：末态 `queue=0 events=0 ledger=3 metrics_daily=2`（3 行台账为 S11/S12 历史残留；
+  metrics_daily 的 2 行是 C2 快照用例写入的 2026-12-13 医院/科室快照，属测试库预期产物；队列/事件零残留）。
 - 新增阻塞：无（除待拍板项）。
