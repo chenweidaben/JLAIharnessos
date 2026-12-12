@@ -1,0 +1,530 @@
+/**
+ * 健澜科技 jlmedaios - S11 证据锚定缺口复核看板
+ *
+ * 能力：
+ *  - 四桶指标卡（P0 / P1 / P2 / ALL）：未关闭积压 + SLA 超期（口径全部来自服务端；
+ *    组件不本地重算滞留时长，避免两套口径漂移）；
+ *  - 队列分页表：状态 / 优先级 / 科室 / SLA 超期筛选，backlog / recent 排序；
+ *  - 行内动作：认领、释放、复核、关闭、重开（乐观锁 version 由服务端行数据携带）；
+ *  - 三态齐全：加载骨架、空态（含筛选提示）、错误态（可原地重试）；
+ *  - 批量取件与告警扫描（告警只写事件总线；通知开关默认关闭，不会擅自外发）。
+ *
+ * 医疗安全：本看板只驱动「补证据 / 人工复核」作业，不改变医嘱、处方或质控结论，
+ * 不展示患者标识符；复核与关闭必须填写说明，便于审计追溯。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import { useCallback, useMemo, useState } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Form,
+  Input,
+  message,
+  Modal,
+  Row,
+  Select,
+  Skeleton,
+  Space,
+  Statistic,
+  Switch,
+  Table,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+
+import type {
+  AnchorCloseReason,
+  AnchorOutcome,
+  AnchorPriority,
+  AnchorQueueItem,
+  AnchorStatus,
+} from '@/api/anchorReview';
+import { useAnchorReviewBoard } from '@/hooks/useAnchorReviewBoard';
+
+const { Title, Text } = Typography;
+const VI = { deep: '#0A2540', mid: '#1E5F8C', accent: '#4A90D9', bg: '#f5f7fa' };
+
+const PRIORITY_COLOR: Record<AnchorPriority, string> = { P0: 'red', P1: 'orange', P2: 'blue' };
+const STATUS_COLOR: Record<AnchorStatus, string> = {
+  OPEN: 'gold',
+  CLAIMED: 'processing',
+  REVIEWED: 'purple',
+  CLOSED: 'default',
+};
+const STATUS_LABEL: Record<AnchorStatus, string> = {
+  OPEN: '待认领',
+  CLAIMED: '复核中',
+  REVIEWED: '待关闭',
+  CLOSED: '已关闭',
+};
+const OUTCOME_OPTIONS: { value: AnchorOutcome; label: string }[] = [
+  { value: 'ACCEPTED', label: '缺口确认（需补证据）' },
+  { value: 'REMEDIATED', label: '已补证据' },
+  { value: 'ESCALATED', label: '升级处理' },
+  { value: 'WAIVED', label: '确认豁免' },
+];
+const CLOSE_REASON_OPTIONS: { value: AnchorCloseReason; label: string }[] = [
+  { value: 'REMEDIATED', label: '已补证据关闭' },
+  { value: 'ESCALATED', label: '升级后关闭' },
+  { value: 'DUPLICATE', label: '重复缺口清理' },
+  { value: 'SUPERSEDED', label: '被新缺口替代' },
+  { value: 'WAIVED', label: '豁免关闭' },
+];
+
+/** 时间展示：只做格式化，不做口径计算 */
+function formatTime(value: string | null): string {
+  if (!value) return '-';
+  const ts = Date.parse(value);
+  if (!Number.isFinite(ts)) return value;
+  return new Date(ts).toLocaleString('zh-CN', { hour12: false });
+}
+
+/** 指标卡：未关闭积压 = open + claimed + reviewed（三桶之和，服务端已分桶） */
+interface MetricCardData {
+  priority: AnchorPriority | 'ALL';
+  backlog: number;
+  slaOverdue: number;
+  medianAgeHours: number | null;
+}
+
+function buildMetricCards(
+  metrics: { priority: AnchorPriority | 'ALL'; openCount: number; claimedCount: number; reviewedCount: number; medianAgeHours: number | null }[],
+  slaByPriority: Record<AnchorPriority, number> | undefined,
+  slaTotal: number | undefined,
+): MetricCardData[] {
+  return metrics.map((row) => {
+    const backlog = row.openCount + row.claimedCount + row.reviewedCount;
+    const slaOverdue = row.priority === 'ALL' ? (slaTotal ?? 0) : (slaByPriority?.[row.priority] ?? 0);
+    return { priority: row.priority, backlog, slaOverdue, medianAgeHours: row.medianAgeHours };
+  });
+}
+
+export default function AnchorReviewBoard() {
+  const board = useAnchorReviewBoard();
+  const [messageApi, contextHolder] = message.useMessage();
+  const [reviewTarget, setReviewTarget] = useState<AnchorQueueItem | null>(null);
+  const [closeTarget, setCloseTarget] = useState<AnchorQueueItem | null>(null);
+  const [reviewForm] = Form.useForm<{ outcome: AnchorOutcome; note: string }>();
+  const [closeForm] = Form.useForm<{ closeReason: AnchorCloseReason; note?: string }>();
+
+  const { rows, filters, alerts, metrics, loading, refreshing, error, pendingAction } = board;
+
+  /** SLA 超期 id 集合：标记由服务端告警快照给出，前端不重算 */
+  const overdueIds = useMemo(
+    () => new Set((alerts?.slaOverdue ?? []).map((entry) => entry.id)),
+    [alerts],
+  );
+
+  const cards = useMemo(
+    () => buildMetricCards(metrics, alerts?.slaOverdueByPriority, alerts?.slaOverdue.length),
+    [metrics, alerts],
+  );
+
+  const notifyResult = useCallback(
+    (result: { ok: boolean; message?: string; conflict?: boolean }, successText: string) => {
+      if (result.ok) {
+        void messageApi.success(successText);
+        return;
+      }
+      if (result.conflict) {
+        void messageApi.warning('该条目已被他人处理（版本冲突），已刷新，请重试');
+        return;
+      }
+      void messageApi.error(result.message ?? '操作失败，请稍后重试');
+    },
+    [messageApi],
+  );
+
+  const handleClaim = useCallback(
+    async (item: AnchorQueueItem) => {
+      notifyResult(await board.claim(item), '已认领，开始复核');
+    },
+    [board, notifyResult],
+  );
+
+  const handleRelease = useCallback(
+    async (item: AnchorQueueItem) => {
+      notifyResult(await board.release(item), '已释放回待认领');
+    },
+    [board, notifyResult],
+  );
+
+  const handleReopen = useCallback(
+    async (item: AnchorQueueItem) => {
+      notifyResult(await board.reopen(item, '复核结论需重新评估'), '已重开为待认领');
+    },
+    [board, notifyResult],
+  );
+
+  const submitReview = useCallback(async () => {
+    if (!reviewTarget) return;
+    const values = await reviewForm.validateFields();
+    const result = await board.review(reviewTarget, values.outcome, values.note.trim());
+    notifyResult(result, '复核结论已提交');
+    if (result.ok) {
+      setReviewTarget(null);
+      reviewForm.resetFields();
+    }
+  }, [board, notifyResult, reviewForm, reviewTarget]);
+
+  const submitClose = useCallback(async () => {
+    if (!closeTarget) return;
+    const values = await closeForm.validateFields();
+    const result = await board.close(closeTarget, values.closeReason, values.note?.trim() || undefined);
+    notifyResult(result, '条目已关闭');
+    if (result.ok) {
+      setCloseTarget(null);
+      closeForm.resetFields();
+    }
+  }, [board, closeForm, closeTarget, notifyResult]);
+
+  const handleClaimNext = useCallback(async () => {
+    notifyResult(await board.claimNext(5), '已按 backlog 顺序取件 5 条');
+  }, [board, notifyResult]);
+
+  const handleScanAlerts = useCallback(async () => {
+    const result = await board.scanAlerts();
+    notifyResult(result, '告警扫描完成（事件已入总线；通知开关默认关闭）');
+  }, [board, notifyResult]);
+
+  const columns: ColumnsType<AnchorQueueItem> = [
+    {
+      title: '优先级',
+      dataIndex: 'priority',
+      width: 92,
+      render: (priority: AnchorPriority) => <Tag color={PRIORITY_COLOR[priority]}>{priority}</Tag>,
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 108,
+      render: (status: AnchorStatus, row) => (
+        <Space size={4} wrap>
+          <Tag color={STATUS_COLOR[status]}>{STATUS_LABEL[status]}</Tag>
+          {overdueIds.has(row.id) ? <Tag color="volcano">SLA 超期</Tag> : null}
+        </Space>
+      ),
+    },
+    {
+      title: '责任科室',
+      dataIndex: 'department',
+      width: 140,
+      render: (department: string | null) => department ?? <Text type="secondary">全院</Text>,
+    },
+    {
+      title: '缺口原因码',
+      dataIndex: 'reasonCodes',
+      render: (codes: string[]) => (
+        <Space size={4} wrap>
+          {codes.length === 0 ? <Text type="secondary">-</Text> : codes.map((code) => <Tag key={code}>{code}</Tag>)}
+        </Space>
+      ),
+    },
+    {
+      title: '命中次数',
+      dataIndex: 'occurrenceCount',
+      width: 92,
+      align: 'right',
+    },
+    {
+      title: '首次出现',
+      dataIndex: 'firstSeenAt',
+      width: 176,
+      render: (value: string) => formatTime(value),
+    },
+    {
+      title: '指纹',
+      dataIndex: 'fingerprint',
+      width: 140,
+      render: (fingerprint: string) => (
+        <Tooltip title={fingerprint}>
+          <Text code>{fingerprint}</Text>
+        </Tooltip>
+      ),
+    },
+    {
+      title: '版本',
+      dataIndex: 'version',
+      width: 68,
+      align: 'right',
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 200,
+      render: (_: unknown, row) => {
+        const busy = pendingAction !== null;
+        return (
+          <Space size={4} wrap>
+            {row.status === 'OPEN' ? (
+              <Button
+                size="small"
+                type="primary"
+                disabled={busy}
+                loading={pendingAction === `claim:${row.id}`}
+                onClick={() => void handleClaim(row)}
+              >
+                认领
+              </Button>
+            ) : null}
+            {row.status === 'CLAIMED' ? (
+              <>
+                <Button size="small" disabled={busy} loading={pendingAction === `release:${row.id}`} onClick={() => void handleRelease(row)}>
+                  释放
+                </Button>
+                <Button
+                  size="small"
+                  type="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setReviewTarget(row);
+                    reviewForm.setFieldsValue({ outcome: 'ACCEPTED', note: '' });
+                  }}
+                >
+                  复核
+                </Button>
+              </>
+            ) : null}
+            {row.status === 'REVIEWED' ? (
+              <>
+                <Button size="small" disabled={busy} onClick={() => void handleReopen(row)}>
+                  重开
+                </Button>
+                <Button
+                  size="small"
+                  type="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setCloseTarget(row);
+                    closeForm.setFieldsValue({ closeReason: 'REMEDIATED', note: '' });
+                  }}
+                >
+                  关闭
+                </Button>
+              </>
+            ) : null}
+            {row.status === 'CLOSED' ? <Text type="secondary">已封闭</Text> : null}
+          </Space>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div style={{ background: VI.bg, minHeight: '100vh', padding: 24 }}>
+      {contextHolder}
+      <div style={{ maxWidth: 1440, margin: '0 auto' }}>
+        <Row justify="space-between" align="middle" style={{ marginBottom: 16 }}>
+          <Col>
+            <Title level={3} style={{ color: VI.deep, margin: 0 }}>
+              证据锚定缺口复核看板
+            </Title>
+            <Text type="secondary">
+              口径唯一来源为服务端；SLA 阈值 P0 24h / P1 72h / P2 168h；告警只写事件总线，通知默认不外发。
+            </Text>
+          </Col>
+          <Col>
+            <Space wrap>
+              <Button onClick={board.refresh} loading={refreshing}>
+                刷新
+              </Button>
+              <Button disabled={pendingAction !== null} loading={pendingAction === 'claim-next'} onClick={() => void handleClaimNext()}>
+                批量取件 5 条
+              </Button>
+              <Button disabled={pendingAction !== null} loading={pendingAction === 'scan-alerts'} onClick={() => void handleScanAlerts()}>
+                扫描 SLA / P0 告警
+              </Button>
+            </Space>
+          </Col>
+        </Row>
+
+        {error ? (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="看板数据加载失败"
+            description={error}
+            action={
+              <Button size="small" onClick={board.refresh}>
+                重试
+              </Button>
+            }
+          />
+        ) : null}
+
+        {loading ? (
+          <Card>
+            <Skeleton active paragraph={{ rows: 6 }} />
+          </Card>
+        ) : (
+          <>
+            <Row gutter={16} style={{ marginBottom: 16 }}>
+              {(cards.length === 0
+                ? (['P0', 'P1', 'P2', 'ALL'] as const).map((priority) => ({ priority, backlog: 0, slaOverdue: 0, medianAgeHours: null }))
+                : cards
+              ).map((card) => (
+                <Col key={card.priority} xs={12} md={6}>
+                  <Card>
+                    <Statistic
+                      title={`${card.priority === 'ALL' ? '合计' : card.priority} · 未关闭积压`}
+                      value={card.backlog}
+                      valueStyle={{ color: card.priority === 'P0' && card.backlog > 0 ? '#cf1322' : VI.mid }}
+                    />
+                    <Space size={16} style={{ marginTop: 8 }}>
+                      <Text type={card.slaOverdue > 0 ? 'danger' : 'secondary'}>SLA 超期 {card.slaOverdue}</Text>
+                      <Text type="secondary">滞留中位数 {card.medianAgeHours === null ? '-' : `${card.medianAgeHours}h`}</Text>
+                    </Space>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
+
+            <Card style={{ marginBottom: 16 }}>
+              <Space wrap size={12}>
+                <Select
+                  allowClear
+                  placeholder="状态"
+                  style={{ width: 132 }}
+                  value={filters.status}
+                  onChange={(value?: AnchorStatus) => board.setFilters({ status: value })}
+                  options={(['OPEN', 'CLAIMED', 'REVIEWED', 'CLOSED'] as AnchorStatus[]).map((status) => ({
+                    value: status,
+                    label: STATUS_LABEL[status],
+                  }))}
+                />
+                <Select
+                  allowClear
+                  placeholder="优先级"
+                  style={{ width: 120 }}
+                  value={filters.priority}
+                  onChange={(value?: AnchorPriority) => board.setFilters({ priority: value })}
+                  options={(['P0', 'P1', 'P2'] as AnchorPriority[]).map((priority) => ({ value: priority, label: priority }))}
+                />
+                <Input
+                  allowClear
+                  placeholder="责任科室（精确匹配）"
+                  style={{ width: 200 }}
+                  value={filters.department}
+                  onChange={(event) => board.setFilters({ department: event.target.value })}
+                />
+                <Space size={4}>
+                  <Switch checked={filters.slaOverdue} onChange={(checked) => board.setFilters({ slaOverdue: checked })} />
+                  <Text>只看 SLA 超期</Text>
+                </Space>
+                <Select
+                  style={{ width: 150 }}
+                  value={filters.sort}
+                  onChange={(value: 'backlog' | 'recent') => board.setFilters({ sort: value })}
+                  options={[
+                    { value: 'backlog', label: '积压优先（P0 先）' },
+                    { value: 'recent', label: '最近命中优先' },
+                  ]}
+                />
+                <Button
+                  onClick={() =>
+                    board.setFilters({ status: undefined, priority: undefined, department: '', slaOverdue: false, sort: 'backlog' })
+                  }
+                >
+                  重置筛选
+                </Button>
+              </Space>
+            </Card>
+
+            <Table<AnchorQueueItem>
+              rowKey="id"
+              size="middle"
+              loading={refreshing}
+              columns={columns}
+              dataSource={rows}
+              scroll={{ x: 1180 }}
+              locale={{
+                emptyText: (
+                  <Empty
+                    description={
+                      filters.status || filters.priority || filters.department || filters.slaOverdue
+                        ? '当前筛选条件下没有缺口条目，可重置筛选查看全院待办'
+                        : '暂无待复核缺口：证据命中正常，或缺口尚未入队'
+                    }
+                  />
+                ),
+              }}
+              pagination={{
+                current: board.page,
+                pageSize: board.pageSize,
+                total: board.total,
+                showSizeChanger: true,
+                pageSizeOptions: ['10', '20', '50', '100'],
+                showTotal: (total, range) => `第 ${range[0]}-${range[1]} 条 / 共 ${total} 条`,
+                onChange: (page, pageSize) => {
+                  if (pageSize !== board.pageSize) board.setPageSize(pageSize);
+                  else board.setPage(page);
+                },
+              }}
+            />
+          </>
+        )}
+      </div>
+
+      <Modal
+        open={reviewTarget !== null}
+        title={`提交复核结论${reviewTarget ? `：${reviewTarget.priority} · ${reviewTarget.department ?? '全院'}` : ''}`}
+        okText="提交复核"
+        cancelText="取消"
+        confirmLoading={pendingAction !== null}
+        onOk={() => void submitReview()}
+        onCancel={() => {
+          setReviewTarget(null);
+          reviewForm.resetFields();
+        }}
+        destroyOnClose
+      >
+        <Form form={reviewForm} layout="vertical" preserve={false}>
+          <Form.Item name="outcome" label="复核结论" rules={[{ required: true, message: '请选择复核结论' }]}>
+            <Select options={OUTCOME_OPTIONS} />
+          </Form.Item>
+          <Form.Item
+            name="note"
+            label="复核说明"
+            rules={[
+              { required: true, whitespace: true, message: '复核说明必填（用于审计追溯）' },
+              { max: 2000, message: '不超过 2000 字' },
+            ]}
+          >
+            <Input.TextArea rows={4} placeholder="写明证据补充情况、责任人与结论依据" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={closeTarget !== null}
+        title={`关闭条目${closeTarget ? `：${closeTarget.priority} · ${closeTarget.department ?? '全院'}` : ''}`}
+        okText="确认关闭"
+        cancelText="取消"
+        confirmLoading={pendingAction !== null}
+        onOk={() => void submitClose()}
+        onCancel={() => {
+          setCloseTarget(null);
+          closeForm.resetFields();
+        }}
+        destroyOnClose
+      >
+        <Form form={closeForm} layout="vertical" preserve={false}>
+          <Form.Item name="closeReason" label="关闭原因" rules={[{ required: true, message: '请选择关闭原因' }]}>
+            <Select options={CLOSE_REASON_OPTIONS} />
+          </Form.Item>
+          <Form.Item name="note" label="关闭备注（可选）" rules={[{ max: 2000, message: '不超过 2000 字' }]}>
+            <Input.TextArea rows={3} placeholder="补充关闭依据或后续跟进计划" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  );
+}

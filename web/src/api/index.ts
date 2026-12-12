@@ -10,3 +10,4 @@ export { chatWs, ChatWebSocketClient } from './websocket';
 export * as chat from './chat';
 export * as patientApi from './patient';
 export * as medicalApi from './medical';
+export * as anchorReviewApi from './anchorReview';

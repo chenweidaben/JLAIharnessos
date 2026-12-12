@@ -1,0 +1,278 @@
+/**
+ * 健澜科技 jlmedaios - S11 复核队列看板数据 Hook
+ *
+ * 职责：拉取「队列分页 + 实时指标 + 告警快照」，串行动作（认领/释放/复核/关闭/重开/批量取件/
+ * 告警扫描）并在成功后刷新。口径全部来自服务端，本 Hook 不做本地重算。
+ *
+ * 状态契约（组件必须显式消费）：loading（首屏骨架）/ refreshing（翻页与筛选的轻量提示）/
+ * error（可重试）/ empty（空态由组件按 rows.length===0 判定）。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { ApiError } from '@/api/client';
+import {
+  type AnchorAlertSnapshot,
+  type AnchorCloseReason,
+  type AnchorMetricRow,
+  type AnchorOutcome,
+  type AnchorPriority,
+  type AnchorQueueItem,
+  type AnchorQueuePage,
+  type AnchorQueueSort,
+  type AnchorStatus,
+  claimAnchorItem,
+  claimNextAnchorItems,
+  closeAnchorItem,
+  getAnchorAlerts,
+  getAnchorMetricsLive,
+  listAnchorQueue,
+  releaseAnchorItem,
+  reopenAnchorItem,
+  reviewAnchorItem,
+  scanAnchorAlerts,
+} from '@/api/anchorReview';
+
+/** 筛选条件（受控） */
+export interface AnchorBoardFilters {
+  status?: AnchorStatus;
+  priority?: AnchorPriority;
+  /** 科室精确匹配；空串 = 全院 */
+  department: string;
+  slaOverdue: boolean;
+  sort: AnchorQueueSort;
+}
+
+export const DEFAULT_FILTERS: AnchorBoardFilters = {
+  department: '',
+  slaOverdue: false,
+  sort: 'backlog',
+};
+
+/** 动作结果（组件据此给出成功/失败提示，不吞错） */
+export interface AnchorActionResult {
+  ok: boolean;
+  message?: string;
+  /** 409：版本冲突，需刷新后重试 */
+  conflict?: boolean;
+}
+
+interface BoardData {
+  page: AnchorQueuePage | null;
+  metrics: AnchorMetricRow[];
+  alerts: AnchorAlertSnapshot | null;
+}
+
+/** 把异常转成用户可读提示（不回显堆栈） */
+function describeError(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return '未知错误';
+}
+
+export interface AnchorBoardState {
+  rows: AnchorQueueItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  metrics: AnchorMetricRow[];
+  alerts: AnchorAlertSnapshot | null;
+  filters: AnchorBoardFilters;
+  loading: boolean;
+  refreshing: boolean;
+  error: string | null;
+  /** 正在执行的动作键（组件据此禁用按钮，防重复提交） */
+  pendingAction: string | null;
+  setFilters: (patch: Partial<AnchorBoardFilters>) => void;
+  setPage: (page: number) => void;
+  setPageSize: (size: number) => void;
+  refresh: () => void;
+  claim: (item: AnchorQueueItem) => Promise<AnchorActionResult>;
+  release: (item: AnchorQueueItem) => Promise<AnchorActionResult>;
+  review: (item: AnchorQueueItem, outcome: AnchorOutcome, note: string) => Promise<AnchorActionResult>;
+  close: (item: AnchorQueueItem, closeReason: AnchorCloseReason, note?: string) => Promise<AnchorActionResult>;
+  reopen: (item: AnchorQueueItem, note: string) => Promise<AnchorActionResult>;
+  claimNext: (limit?: number) => Promise<AnchorActionResult>;
+  scanAlerts: () => Promise<AnchorActionResult>;
+}
+
+const DEFAULT_PAGE_SIZE = 20;
+
+export function useAnchorReviewBoard(): AnchorBoardState {
+  const [filters, setFiltersState] = useState<AnchorBoardFilters>(DEFAULT_FILTERS);
+  const [page, setPageState] = useState(1);
+  const [pageSize, setPageSizeState] = useState(DEFAULT_PAGE_SIZE);
+  const [data, setData] = useState<BoardData>({ page: null, metrics: [], alerts: null });
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  /** 序号守卫：只采纳最后一次请求的结果，避免快速翻页时旧响应覆盖新页面 */
+  const requestSeq = useRef(0);
+
+  const load = useCallback(
+    async (opts: { silent?: boolean } = {}) => {
+      const seq = requestSeq.current + 1;
+      requestSeq.current = seq;
+      if (opts.silent) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        const [queuePage, metricsResp, alerts] = await Promise.all([
+          listAnchorQueue({
+            page,
+            pageSize,
+            status: filters.status,
+            priority: filters.priority,
+            department: filters.department.trim() || undefined,
+            slaOverdue: filters.slaOverdue,
+            sort: filters.sort,
+          }),
+          getAnchorMetricsLive(),
+          getAnchorAlerts(),
+        ]);
+        if (requestSeq.current !== seq) return;
+        setData({ page: queuePage, metrics: metricsResp.rows, alerts });
+      } catch (e) {
+        if (requestSeq.current !== seq) return;
+        setError(describeError(e));
+      } finally {
+        if (requestSeq.current === seq) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [page, pageSize, filters],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const setFilters = useCallback((patch: Partial<AnchorBoardFilters>) => {
+    setFiltersState((prev) => ({ ...prev, ...patch }));
+    // 筛选变化必须回到第 1 页，否则会停在越界页看到空表
+    setPageState(1);
+  }, []);
+
+  const setPage = useCallback((next: number) => {
+    setPageState(next < 1 ? 1 : next);
+  }, []);
+
+  const setPageSize = useCallback((size: number) => {
+    setPageSizeState(size);
+    setPageState(1);
+  }, []);
+
+  const refresh = useCallback(() => {
+    void load({ silent: true });
+  }, [load]);
+
+  const runAction = useCallback(
+    async (key: string, fn: () => Promise<unknown>): Promise<AnchorActionResult> => {
+      setPendingAction(key);
+      try {
+        await fn();
+        await load({ silent: true });
+        return { ok: true };
+      } catch (e) {
+        const conflict = e instanceof ApiError && e.code === 40900;
+        return { ok: false, message: describeError(e), conflict };
+      } finally {
+        setPendingAction(null);
+      }
+    },
+    [load],
+  );
+
+  const claim = useCallback(
+    (item: AnchorQueueItem) => runAction(`claim:${item.id}`, () => claimAnchorItem(item.id, item.version)),
+    [runAction],
+  );
+
+  const release = useCallback(
+    (item: AnchorQueueItem) => runAction(`release:${item.id}`, () => releaseAnchorItem(item.id, item.version)),
+    [runAction],
+  );
+
+  const review = useCallback(
+    (item: AnchorQueueItem, outcome: AnchorOutcome, note: string) =>
+      runAction(`review:${item.id}`, () => reviewAnchorItem(item.id, { version: item.version, outcome, note })),
+    [runAction],
+  );
+
+  const close = useCallback(
+    (item: AnchorQueueItem, closeReason: AnchorCloseReason, note?: string) =>
+      runAction(`close:${item.id}`, () => closeAnchorItem(item.id, { version: item.version, closeReason, note })),
+    [runAction],
+  );
+
+  const reopen = useCallback(
+    (item: AnchorQueueItem, note: string) =>
+      runAction(`reopen:${item.id}`, () => reopenAnchorItem(item.id, item.version, note)),
+    [runAction],
+  );
+
+  const claimNext = useCallback(
+    (limit = 5) =>
+      runAction('claim-next', () =>
+        claimNextAnchorItems({ limit, department: filters.department.trim() || undefined }),
+      ),
+    [runAction, filters.department],
+  );
+
+  const scanAlerts = useCallback(() => runAction('scan-alerts', () => scanAnchorAlerts()), [runAction]);
+
+  return useMemo(
+    () => ({
+      rows: data.page?.items ?? [],
+      total: data.page?.total ?? 0,
+      page,
+      pageSize,
+      totalPages: data.page?.totalPages ?? 0,
+      metrics: data.metrics,
+      alerts: data.alerts,
+      filters,
+      loading,
+      refreshing,
+      error,
+      pendingAction,
+      setFilters,
+      setPage,
+      setPageSize,
+      refresh,
+      claim,
+      release,
+      review,
+      close,
+      reopen,
+      claimNext,
+      scanAlerts,
+    }),
+    [
+      data,
+      page,
+      pageSize,
+      filters,
+      loading,
+      refreshing,
+      error,
+      pendingAction,
+      setFilters,
+      setPage,
+      setPageSize,
+      refresh,
+      claim,
+      release,
+      review,
+      close,
+      reopen,
+      claimNext,
+      scanAlerts,
+    ],
+  );
+}

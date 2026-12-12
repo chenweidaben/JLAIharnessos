@@ -1769,6 +1769,8 @@ const EvidenceRules = lazy(() => import('@/pages/evidence-rules'));
 const CircuitBreaker = lazy(() => import('@/pages/circuit-breaker'));
 // M300-D：疗效证据总览 V13
 const EvidenceOverview = lazy(() => import('@/pages/evidence-overview'));
+// S11：证据锚定缺口复核看板
+const AnchorReview = lazy(() => import('@/pages/anchor-review'));
 // M301-A：医生显式反馈闭环 V13
 const Feedback = lazy(() => import('@/pages/feedback'));
 // M301-B：修改点归因与经验补丁 V13
@@ -6654,6 +6656,8 @@ export default function AppRoutes() {
           <Route path="circuit-breaker" element={<CircuitBreaker />} />
           {/* M300-D：疗效证据总览 V13 */}
           <Route path="evidence-overview" element={<EvidenceOverview />} />
+          {/* S11：证据锚定缺口复核看板（分页/科室作用域/SLA 超期/告警出口） */}
+          <Route path="anchor-review" element={<AnchorReview />} />
           {/* M301-A：医生显式反馈闭环 V13 */}
           <Route path="feedback" element={<Feedback />} />
           {/* M301-B：修改点归因与经验补丁 V13 */}

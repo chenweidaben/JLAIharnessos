@@ -1,0 +1,216 @@
+/**
+ * 健澜科技 jlmedaios - S11 证据锚定缺口复核队列 / 缺口指标 API
+ *
+ * 与 BFF `src/bff/routes/anchorReview.ts` 的契约一一对应（蓝图 §17）：
+ *  - 队列查询分页由服务端决定（total/totalPages 不由前端本地计算）；
+ *  - 动作接口必须带 `version`（行级乐观锁），版本冲突 409、策略拒绝 422；
+ *  - 指标与告警只读；告警扫描仅写事件总线，通知开关默认关闭。
+ *
+ * 注意：本模块不做本地口径重算——指标与滞留时长唯一来源是服务端，避免两套口径漂移。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import { get, post } from './client';
+
+export type AnchorPriority = 'P0' | 'P1' | 'P2';
+export type AnchorStatus = 'OPEN' | 'CLAIMED' | 'REVIEWED' | 'CLOSED';
+export type AnchorOutcome = 'ACCEPTED' | 'REMEDIATED' | 'ESCALATED' | 'WAIVED';
+export type AnchorCloseReason = 'REMEDIATED' | 'ESCALATED' | 'DUPLICATE' | 'SUPERSEDED' | 'WAIVED';
+export type AnchorQueueSort = 'backlog' | 'recent';
+
+/** 队列行（与服务端 AnchorQueueItem 对齐，前端只消费展示所需字段） */
+export interface AnchorQueueItem {
+  id: string;
+  fingerprint: string;
+  department: string | null;
+  priority: AnchorPriority;
+  status: AnchorStatus;
+  reasonCodes: string[];
+  gapCount: number;
+  occurrenceCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  claimedBy: string | null;
+  claimedAt: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewOutcome: AnchorOutcome | null;
+  reviewNote: string | null;
+  closedBy: string | null;
+  closedAt: string | null;
+  closeReason: AnchorCloseReason | null;
+  version: number;
+  updatedAt: string;
+}
+
+/** 分页响应（服务端分页口径） */
+export interface AnchorQueuePage {
+  items: AnchorQueueItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+/** 队列查询入参（undefined / 空串表示不筛选） */
+export interface AnchorQueueQuery {
+  page?: number;
+  pageSize?: number;
+  status?: AnchorStatus;
+  priority?: AnchorPriority;
+  department?: string;
+  slaOverdue?: boolean;
+  sort?: AnchorQueueSort;
+}
+
+/** 实时指标行（服务端四桶：P0/P1/P2/ALL） */
+export interface AnchorMetricRow {
+  snapshotDate: string;
+  scope: string;
+  department: string;
+  priority: AnchorPriority | 'ALL';
+  openCount: number;
+  claimedCount: number;
+  reviewedCount: number;
+  closedCount: number;
+  newCount: number;
+  occurrences: number;
+  avgAgeHours: number | null;
+  medianAgeHours: number | null;
+}
+
+/** SLA 超期条目 */
+export interface AnchorSlaOverdueEntry {
+  id: string;
+  priority: AnchorPriority;
+  status: AnchorStatus;
+  department: string | null;
+  firstSeenAt: string;
+  slaHours: number;
+  ageHours: number;
+  overdueHours: number;
+}
+
+/** 告警快照 */
+export interface AnchorAlertSnapshot {
+  generatedAt: string;
+  slaOverdue: AnchorSlaOverdueEntry[];
+  slaOverdueByPriority: Record<AnchorPriority, number>;
+  p0Backlog: number;
+  backlog: number;
+  breached: boolean;
+  truncated?: boolean;
+}
+
+/** 告警扫描结果（多出事件 id、通知条数与文案） */
+export interface AnchorAlertScanResult extends AnchorAlertSnapshot {
+  message: { title: string; text: string };
+  eventIds: string[];
+  notified: number;
+}
+
+/** 队列详情（含事件回放） */
+export interface AnchorQueueEvent {
+  seq: string;
+  event: string;
+  fromStatus: AnchorStatus | null;
+  toStatus: AnchorStatus;
+  actorId: string;
+  note: string | null;
+  at: string;
+}
+
+export interface AnchorQueueDetail {
+  item: AnchorQueueItem;
+  events: AnchorQueueEvent[];
+}
+
+const BASE = '/api/v1/anchor-review';
+
+/** 组装查询参数：undefined / 空串一律不传，避免服务端把空串当非法值拒绝 */
+function toQuery(query: AnchorQueueQuery): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (query.page !== undefined) out.page = String(query.page);
+  if (query.pageSize !== undefined) out.pageSize = String(query.pageSize);
+  if (query.status) out.status = query.status;
+  if (query.priority) out.priority = query.priority;
+  if (query.department) out.department = query.department;
+  if (query.slaOverdue) out.slaOverdue = 'true';
+  if (query.sort) out.sort = query.sort;
+  return out;
+}
+
+/** 分页查询队列 */
+export function listAnchorQueue(query: AnchorQueueQuery = {}, signal?: AbortSignal): Promise<AnchorQueuePage> {
+  return get<AnchorQueuePage>(`${BASE}/queue`, toQuery(query), signal);
+}
+
+/** 单条详情 + 事件回放 */
+export function getAnchorQueueDetail(id: string, signal?: AbortSignal): Promise<AnchorQueueDetail> {
+  return get<AnchorQueueDetail>(`${BASE}/queue/${encodeURIComponent(id)}`, undefined, signal);
+}
+
+/** 认领（OPEN → CLAIMED） */
+export function claimAnchorItem(id: string, version: number, note?: string): Promise<AnchorQueueItem> {
+  return post<AnchorQueueItem>(`${BASE}/queue/${encodeURIComponent(id)}/claim`, { version, note });
+}
+
+/** 释放（CLAIMED → OPEN） */
+export function releaseAnchorItem(id: string, version: number, note?: string): Promise<AnchorQueueItem> {
+  return post<AnchorQueueItem>(`${BASE}/queue/${encodeURIComponent(id)}/release`, { version, note });
+}
+
+/** 复核（CLAIMED → REVIEWED，note 必填） */
+export function reviewAnchorItem(
+  id: string,
+  payload: { version: number; outcome: AnchorOutcome; note: string },
+): Promise<AnchorQueueItem> {
+  return post<AnchorQueueItem>(`${BASE}/queue/${encodeURIComponent(id)}/review`, payload);
+}
+
+/** 关闭（REVIEWED → CLOSED；关闭原因需与复核结论一致） */
+export function closeAnchorItem(
+  id: string,
+  payload: { version: number; closeReason: AnchorCloseReason; note?: string },
+): Promise<AnchorQueueItem> {
+  return post<AnchorQueueItem>(`${BASE}/queue/${encodeURIComponent(id)}/close`, payload);
+}
+
+/** 重开（REVIEWED → OPEN，note 必填） */
+export function reopenAnchorItem(id: string, version: number, note: string): Promise<AnchorQueueItem> {
+  return post<AnchorQueueItem>(`${BASE}/queue/${encodeURIComponent(id)}/reopen`, { version, note });
+}
+
+/** 批量取件（科室作用域可选，limit ≤ 50） */
+export function claimNextAnchorItems(
+  payload: { limit?: number; department?: string } = {},
+): Promise<{ items: AnchorQueueItem[]; claimed: number }> {
+  return post<{ items: AnchorQueueItem[]; claimed: number }>(`${BASE}/queue/claim-next`, payload);
+}
+
+/** 实时四桶指标 */
+export function getAnchorMetricsLive(signal?: AbortSignal): Promise<{ rows: AnchorMetricRow[] }> {
+  return get<{ rows: AnchorMetricRow[] }>(`${BASE}/metrics/live`, undefined, signal);
+}
+
+/** 日快照区间 */
+export function getAnchorMetricsDaily(
+  from: string,
+  to?: string,
+  signal?: AbortSignal,
+): Promise<{ from: string; to: string; rows: AnchorMetricRow[] }> {
+  const query: Record<string, string> = { from };
+  if (to) query.to = to;
+  return get<{ from: string; to: string; rows: AnchorMetricRow[] }>(`${BASE}/metrics/daily`, query, signal);
+}
+
+/** 当前 SLA 超期 / P0 积压快照（只读） */
+export function getAnchorAlerts(signal?: AbortSignal): Promise<AnchorAlertSnapshot> {
+  return get<AnchorAlertSnapshot>(`${BASE}/alerts`, undefined, signal);
+}
+
+/** 扫描并写事件总线（通知开关默认关闭，未开启不外发） */
+export function scanAnchorAlerts(): Promise<AnchorAlertScanResult> {
+  return post<AnchorAlertScanResult>(`${BASE}/alerts/scan`, {});
+}
