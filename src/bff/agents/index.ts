@@ -13,6 +13,7 @@
 
 export * from './agentAdmission.js';
 export * from './anchorGapMetrics.js';
+export * from './anchorQueueQuery.js';
 export * from './anchorReviewQueue.js';
 export * from './evidenceAnchorPolicy.js';
 export * from './goldenGate.js';

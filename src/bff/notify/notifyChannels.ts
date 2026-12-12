@@ -37,6 +37,16 @@ export interface NotifyEventSwitches {
   pendingApproval: boolean;
   /** 随访提醒 */
   followup: boolean;
+  /**
+   * 证据锚定缺口队列 SLA 超期提醒（S11）。
+   * **默认 false**：属于院内运营提醒，未经质控/医务确认不得自动外发。
+   */
+  anchorSla: boolean;
+  /**
+   * 证据锚定缺口队列 P0 积压提醒（S11）。
+   * **默认 false**：同上，需显式开启。
+   */
+  anchorP0Backlog: boolean;
 }
 
 /** 通知配置（内存态） */
@@ -59,7 +69,15 @@ export interface NotifyConfigPatch {
 const DEFAULT_CONFIG: NotifyConfig = {
   wechatWebhookUrl: '',
   dingTalkWebhookUrl: '',
-  enabled: { criticalValue: true, pendingApproval: true, followup: true },
+  // 前三项为既有院内业务提醒（历史默认 true，保持不变）；
+  // S11 新增的缺口队列提醒默认 false —— 不擅自向院内发通知。
+  enabled: {
+    criticalValue: true,
+    pendingApproval: true,
+    followup: true,
+    anchorSla: false,
+    anchorP0Backlog: false,
+  },
 };
 
 /** 进程内存配置副本（避免外部直接篡改内部状态） */
@@ -163,6 +181,59 @@ function dispatch(payload: NotifyPayload): SendResult[] {
 /* ------------------------------------------------------------------ */
 /* 业务事件封装                                                        */
 /* ------------------------------------------------------------------ */
+
+export interface AnchorSlaAlertEvent {
+  /** 超期总数与分优先级计数 */
+  overdueTotal: number;
+  overdueByPriority: Record<'P0' | 'P1' | 'P2', number>;
+  /** P0 未关闭积压条数 */
+  p0Backlog: number;
+  /** 最久超期前若干条摘要（不含患者标识符） */
+  topOverdue: string[];
+}
+
+/**
+ * 证据锚定缺口队列 SLA 超期提醒（S11）。
+ * 开关 `anchorSla` 默认关闭；关闭时只打印一行跳过日志，不产生任何外发。
+ */
+export function notifyAnchorSla(ev: AnchorSlaAlertEvent): SendResult[] {
+  const cfg = getNotifyConfig();
+  if (!cfg.enabled.anchorSla) {
+    console.info('[notify:anchorSla] 开关关闭（默认），跳过', ev.overdueTotal);
+    return [];
+  }
+  const payload: NotifyPayload = {
+    title: '【证据锚定缺口复核 SLA 超期】',
+    text:
+      `超期合计：${ev.overdueTotal} 条\n` +
+      `分级：P0 ${ev.overdueByPriority.P0} / P1 ${ev.overdueByPriority.P1} / P2 ${ev.overdueByPriority.P2}\n` +
+      (ev.topOverdue.length > 0 ? `${ev.topOverdue.join('\n')}\n` : '') +
+      '请登录复核队列看板分派处理。',
+    meta: { kind: 'anchorSla', ...ev },
+  };
+  return dispatch(payload);
+}
+
+/**
+ * 证据锚定缺口队列 P0 积压提醒（S11）。
+ * 开关 `anchorP0Backlog` 默认关闭；关闭时不外发。
+ */
+export function notifyAnchorP0Backlog(ev: AnchorSlaAlertEvent): SendResult[] {
+  const cfg = getNotifyConfig();
+  if (!cfg.enabled.anchorP0Backlog) {
+    console.info('[notify:anchorP0Backlog] 开关关闭（默认），跳过', ev.p0Backlog);
+    return [];
+  }
+  const payload: NotifyPayload = {
+    title: '【证据锚定缺口 P0 积压】',
+    text:
+      `P0 未关闭积压：${ev.p0Backlog} 条\n` +
+      `其中 SLA 超期：${ev.overdueByPriority.P0} 条\n` +
+      '请优先安排核查与补证据。',
+    meta: { kind: 'anchorP0Backlog', ...ev },
+  };
+  return dispatch(payload);
+}
 
 export interface CriticalValueEvent {
   patientName: string;

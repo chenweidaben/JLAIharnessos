@@ -31,6 +31,9 @@ function normalizeEnabled(input: unknown): NotifyConfig['enabled'] | undefined {
     criticalValue: Boolean(o.criticalValue),
     pendingApproval: Boolean(o.pendingApproval),
     followup: Boolean(o.followup),
+    // S11：缺口队列提醒开关，缺省 false（不擅自向院内发通知）
+    anchorSla: Boolean(o.anchorSla),
+    anchorP0Backlog: Boolean(o.anchorP0Backlog),
   };
 }
 

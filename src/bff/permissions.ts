@@ -216,3 +216,26 @@ export type ConsultAgentPermissionCode =
 /** 全部已登记的咨询智能体权限码（便于种子 / 自检遍历） */
 export const ALL_CONSULT_AGENT_PERMISSION_CODES: readonly string[] =
   Object.values(CONSULT_AGENT_PERMISSIONS);
+
+/* =========================================================================
+ * 证据锚定缺口复核队列 + 缺口指标（S11）
+ *
+ *  - anchor_review:read      查看复核队列（分页 / 筛选 / 单条详情）
+ *  - anchor_review:manage    认领 / 释放 / 复核 / 关闭 / 重开 / 批量取件
+ *  - anchor_gap:metrics      查看缺口指标、日快照与 SLA 超期告警
+ *
+ * 医疗安全：队列动作只驱动「补证据 / 人工复核」作业，不改变医嘱、处方或质控结论；
+ * 告警只走事件总线，对外通知需显式开启开关（默认关闭）。
+ * ========================================================================= */
+export const ANCHOR_REVIEW_PERMISSIONS = {
+  READ: 'anchor_review:read',
+  MANAGE: 'anchor_review:manage',
+  METRICS: 'anchor_gap:metrics',
+} as const;
+
+export type AnchorReviewPermissionCode =
+  (typeof ANCHOR_REVIEW_PERMISSIONS)[keyof typeof ANCHOR_REVIEW_PERMISSIONS];
+
+/** 全部已登记的复核队列权限码（便于种子 / 自检遍历） */
+export const ALL_ANCHOR_REVIEW_PERMISSION_CODES: readonly string[] =
+  Object.values(ANCHOR_REVIEW_PERMISSIONS);

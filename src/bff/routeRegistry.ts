@@ -4148,6 +4148,9 @@ import { inpatientDepositSettleTradeRoutes } from './routes/inpatientDepositSett
 import { orderCpoeRoutes } from './routes/orderCpoe'; // P0-2：医嘱 CPOE 交易闭环（审核/成套/执行单/权限分级）
 
 
+// S11：证据锚定缺口复核队列 / 缺口指标（分页、科室作用域、SLA 超期筛选、告警出口）
+import { anchorReviewRoutes } from './routes/anchorReview';
+
 export const allRoutes: RouteDef[] = [
   ...healthRoutes,
   ...demoStatusRoutes,
@@ -6642,4 +6645,5 @@ export const allRoutes: RouteDef[] = [
   ...pharmacyDispenseTradeRoutes, // P0-4：药房发药交易（摆药批次/双人核对发药/退药审批）
   ...inpatientDepositSettleTradeRoutes, // P0-5：住院押金/出院结算交易（预交金缴纳/押金预警/出院结算一日清单）
   ...knowledgePromotionRoutes, // S3：知识晋升（个人→科室→医院）与链路追溯、入职基线
+  ...anchorReviewRoutes, // S11：证据锚定缺口复核队列 + 缺口指标 + SLA/P0 告警出口
 ];

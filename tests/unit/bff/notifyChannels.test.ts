@@ -16,6 +16,8 @@ import { afterEach, describe, expect, it } from 'bun:test';
 
 import {
   getNotifyConfig,
+  notifyAnchorP0Backlog,
+  notifyAnchorSla,
   notifyCriticalValue,
   notifyFollowup,
   notifyPendingApproval,
@@ -28,7 +30,13 @@ function resetConfig(): void {
   setNotifyConfig({
     wechatWebhookUrl: '',
     dingTalkWebhookUrl: '',
-    enabled: { criticalValue: true, pendingApproval: true, followup: true },
+    enabled: {
+      criticalValue: true,
+      pendingApproval: true,
+      followup: true,
+      anchorSla: false,
+      anchorP0Backlog: false,
+    },
   });
 }
 
@@ -39,7 +47,13 @@ describe('通知配置 - 读取副本与合并写入', () => {
     const cfg = getNotifyConfig();
     expect(cfg.wechatWebhookUrl).toBe('');
     expect(cfg.dingTalkWebhookUrl).toBe('');
-    expect(cfg.enabled).toEqual({ criticalValue: true, pendingApproval: true, followup: true });
+    expect(cfg.enabled).toEqual({
+      criticalValue: true,
+      pendingApproval: true,
+      followup: true,
+      anchorSla: false,
+      anchorP0Backlog: false,
+    });
   });
 
   it('getNotifyConfig 返回安全副本，外部修改不影响内部状态', () => {
@@ -119,5 +133,49 @@ describe('业务事件 - 开关拦截与分发', () => {
     setNotifyConfig({ enabled: { pendingApproval: false, followup: false } });
     expect(notifyPendingApproval({ title: '处方复核' })).toEqual([]);
     expect(notifyFollowup({ patientName: '李四' })).toEqual([]);
+  });
+});
+
+
+describe('S11 缺口队列提醒 - 默认关闭', () => {
+  it('anchorSla / anchorP0Backlog 默认关闭，调用只返回空数组', () => {
+    const cfg = getNotifyConfig();
+    expect(cfg.enabled.anchorSla).toBe(false);
+    expect(cfg.enabled.anchorP0Backlog).toBe(false);
+    expect(
+      notifyAnchorSla({
+        overdueTotal: 3,
+        overdueByPriority: { P0: 1, P1: 1, P2: 1 },
+        p0Backlog: 2,
+        topOverdue: ['P0(心内科) 超 6h'],
+      }),
+    ).toEqual([]);
+    expect(
+      notifyAnchorP0Backlog({
+        overdueTotal: 3,
+        overdueByPriority: { P0: 1, P1: 1, P2: 1 },
+        p0Backlog: 2,
+        topOverdue: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it('显式开启后分发到两个渠道（未配 URL 均跳过）', () => {
+    setNotifyConfig({ enabled: { anchorSla: true, anchorP0Backlog: true } });
+    const sla = notifyAnchorSla({
+      overdueTotal: 1,
+      overdueByPriority: { P0: 1, P1: 0, P2: 0 },
+      p0Backlog: 1,
+      topOverdue: ['P0(心内科) 超 6h'],
+    });
+    const p0 = notifyAnchorP0Backlog({
+      overdueTotal: 1,
+      overdueByPriority: { P0: 1, P1: 0, P2: 0 },
+      p0Backlog: 1,
+      topOverdue: [],
+    });
+    expect(sla).toHaveLength(2);
+    expect(p0).toHaveLength(2);
+    expect(sla.map((r) => r.channel)).toEqual(['wechat', 'dingtalk']);
   });
 });

@@ -544,3 +544,160 @@ export async function countAnchorQueue(): Promise<number> {
   const rows = await getDb()`SELECT count(*)::int AS n FROM medmuse.anchor_review_queue`;
   return Number((rows[0] as { n: number }).n);
 }
+
+/* ------------------------------------------------------------------------- */
+/* S11：分页查询 / 单条详情 / 事件回放 / 告警扫描取件                          */
+/* ------------------------------------------------------------------------- */
+
+/** 分页查询条件（page/pageSize 已由 anchorQueueQuery.parseAnchorQueueQuery 归一） */
+export interface AnchorQueuePageFilters {
+  status?: AnchorReviewStatus;
+  priority?: AnchorReviewPriority;
+  department?: string;
+  /** 只看未关闭且滞留超 SLA 阈值（阈值 P0 24h / P1 72h / P2 168h） */
+  slaOverdue?: boolean;
+  sort?: 'backlog' | 'recent';
+  page: number;
+  pageSize: number;
+}
+
+/** 分页结果：total 由库侧 COUNT 提供，前端不本地分页 */
+export interface AnchorQueuePageResult {
+  items: AnchorQueueItem[];
+  total: number;
+}
+
+/**
+ * SLA 阈值（写在上面的 SQL 里）：P0 24h / P1 72h / P2 168h，
+ * 与 `anchorQueueQuery.slaHoursForPriority` 逐项对齐，由单测比对边界。
+ */
+
+/**
+ * 分页查询队列。
+ *
+ * 排序口径必须与 `anchorQueueQuery.compareBacklogOrder` / `compareRecentOrder` 一致：
+ *   - backlog：`priority ASC, first_seen_at ASC, id ASC`
+ *   - recent：`last_seen_at DESC, id ASC`
+ * 两条 ORDER BY 都是静态 SQL 常量（不拼接用户输入），LIMIT/OFFSET 走参数化。
+ */
+export async function pageAnchorQueue(
+  filters: AnchorQueuePageFilters,
+  now: Date = new Date(),
+): Promise<AnchorQueuePageResult> {
+  const exec = getDb();
+  const status = filters.status ?? null;
+  const priority = filters.priority ?? null;
+  const department = filters.department ?? null;
+  const slaOverdue = filters.slaOverdue === true;
+  const nowIso = now.toISOString();
+  const limit = filters.pageSize;
+  const offset = (filters.page - 1) * filters.pageSize;
+
+  const where = exec`
+    WHERE (${status}::text IS NULL OR status = ${status}::text)
+      AND (${priority}::text IS NULL OR priority = ${priority}::text)
+      AND (${department}::text IS NULL OR department = ${department}::text)
+      AND (
+        ${slaOverdue}::boolean IS FALSE
+        OR (
+          status <> 'CLOSED'
+          AND first_seen_at < ${nowIso}::timestamptz - (
+            CASE priority
+              WHEN 'P0' THEN interval '24 hours'
+              WHEN 'P1' THEN interval '72 hours'
+              ELSE interval '168 hours'
+            END
+          )
+        )
+      )
+  `;
+
+  // 同一只读事务内取 COUNT 与数据页，避免两个快照对不上（并发入队/关闭时 total 抖动）
+  return exec.begin('read only', async (trx) => {
+    const countRows = await trx`SELECT count(*)::int AS n FROM medmuse.anchor_review_queue ${where}`;
+    const total = Number((countRows[0] as { n: number }).n);
+    // 两条 ORDER BY 都是静态 SQL（不拼接用户输入），分支只决定用哪一条
+    const rows =
+      filters.sort === 'recent'
+        ? await trx`
+            SELECT * FROM medmuse.anchor_review_queue
+            ${where}
+            ORDER BY last_seen_at DESC, id ASC
+            LIMIT ${limit} OFFSET ${offset}
+          `
+        : await trx`
+            SELECT * FROM medmuse.anchor_review_queue
+            ${where}
+            ORDER BY priority ASC, first_seen_at ASC, id ASC
+            LIMIT ${limit} OFFSET ${offset}
+          `;
+    return { items: (rows as Record<string, unknown>[]).map(mapRow), total };
+  });
+}
+
+/** 单条详情（不含事件）；不存在返回 null，由路由层转 404 */
+export async function getAnchorQueueItem(id: string): Promise<AnchorQueueItem | null> {
+  const rows = await getDb()`SELECT * FROM medmuse.anchor_review_queue WHERE id = ${id}`;
+  return rows.length === 0 ? null : mapRow(rows[0]);
+}
+
+/** 事件行（append-only 迁移留痕） */
+export interface AnchorQueueEventRow {
+  seq: string;
+  event: AnchorReviewEvent;
+  fromStatus: AnchorReviewStatus | null;
+  toStatus: AnchorReviewStatus;
+  actorId: string;
+  note: string | null;
+  payload: Record<string, unknown>;
+  at: string;
+}
+
+/** 事件回放：按 seq 升序，limit 上限 200 */
+export async function listAnchorQueueEvents(queueId: string, limit = 50): Promise<AnchorQueueEventRow[]> {
+  const n = Math.min(Math.max(limit, 1), 200);
+  const rows = await getDb()`
+    SELECT seq, event, from_status, to_status, actor_id, note, payload, at
+    FROM medmuse.anchor_review_events
+    WHERE queue_id = ${queueId}::uuid
+    ORDER BY seq ASC
+    LIMIT ${n}
+  `;
+  return (rows as Record<string, unknown>[]).map((r) => ({
+    seq: String(r.seq),
+    event: r.event as AnchorReviewEvent,
+    fromStatus: (r.from_status as AnchorReviewStatus | null) ?? null,
+    toStatus: r.to_status as AnchorReviewStatus,
+    actorId: r.actor_id as string,
+    note: (r.note as string | null) ?? null,
+    payload: (r.payload as Record<string, unknown> | null) ?? {},
+    at: iso(r.at),
+  }));
+}
+
+/**
+ * 告警扫描取件：未关闭项按 backlog 排序取前 N（上限 500，避免一次拉全表）。
+ * 返回 truncated 标记——真被截断时调用方必须把计数表述为「≥」，不得当成精确总量。
+ */
+export async function listAnchorQueueForAlerts(
+  limit = 500,
+): Promise<{ items: AnchorQueueItem[]; truncated: boolean }> {
+  const exec = getDb();
+  const n = Math.min(Math.max(limit, 1), 500);
+  return exec.begin('read only', async (trx) => {
+    const countRows = await trx`
+      SELECT count(*)::int AS n FROM medmuse.anchor_review_queue WHERE status <> 'CLOSED'
+    `;
+    const openTotal = Number((countRows[0] as { n: number }).n);
+    const rows = await trx`
+      SELECT * FROM medmuse.anchor_review_queue
+      WHERE status <> 'CLOSED'
+      ORDER BY priority ASC, first_seen_at ASC, id ASC
+      LIMIT ${n}
+    `;
+    return {
+      items: (rows as Record<string, unknown>[]).map(mapRow),
+      truncated: openTotal > n,
+    };
+  });
+}
