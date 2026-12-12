@@ -20,15 +20,31 @@ import {
   createDryRunAdapter,
   DEFAULT_DELIVERY_POLICY,
 } from './alertDelivery.js';
+import {
+  createWebhookAdapter,
+  WebhookTargetError,
+  webhookTargetFromEnv,
+} from './alertWebhookAdapter.js';
 import { type AnchorSlaAlertEvent,getNotifyConfig } from './notifyChannels.js';
 
-/** 投递模式：off（默认，不外发）/ dry-run（只打印与内存留痕） */
-export type AnchorDeliveryMode = 'off' | 'dry-run';
+/**
+ * 投递模式：
+ *  - `off`（默认）：绝不外发；
+ *  - `dry-run`：只打印与内存留痕，零网络；
+ *  - `webhook`：真实 HTTP 出口（地址必须经 `resolveWebhookTarget` 校验，默认只允许回环）。
+ */
+export type AnchorDeliveryMode = 'off' | 'dry-run' | 'webhook';
 
-/** 从环境变量读取投递模式（未知值一律按 off 处理，fail-safe） */
+/**
+ * 从环境变量读取「声明」的投递模式（未知值一律按 off 处理，fail-safe）。
+ *
+ * 注意：`webhook` 只是**声明**；真正投递前还要过 `webhookTargetFromEnv()` 的目标校验
+ * （缺地址 / 指向非回环地址 → 回落 off，见 `deliverAnchorAlerts`）。
+ */
 export function anchorDeliveryModeFromEnv(env: NodeJS.ProcessEnv = process.env): AnchorDeliveryMode {
   const raw = (env.ANCHOR_ALERT_DELIVERY ?? '').trim().toLowerCase();
   if (raw === 'dry-run' || raw === 'dryrun') return 'dry-run';
+  if (raw === 'webhook') return 'webhook';
   return 'off';
 }
 
@@ -112,6 +128,8 @@ export function buildAnchorDeliveryEnvelopes(
 /** 一次扫描的投递汇总（回给路由，便于响应字段与排障） */
 export interface AnchorAlertDeliveryReport {
   mode: AnchorDeliveryMode;
+  /** 实际渠道名（off 时为 none；dry-run / webhook 取编排器渠道） */
+  channel: string;
   /** 运营开关放行的信封数 */
   attempted: number;
   delivered: number;
@@ -120,44 +138,84 @@ export interface AnchorAlertDeliveryReport {
   outcomes: AlertDeliveryOutcome[];
 }
 
-let singleton: AlertDeliveryDispatcher | null = null;
+let override: AlertDeliveryDispatcher | null = null;
+const dispatcherCache = new Map<Exclude<AnchorDeliveryMode, 'off'>, AlertDeliveryDispatcher>();
 
-/** 取（并惰性创建）进程级编排器：本机固定 dry-run 适配器，绝不外发 */
-export function getAnchorDeliveryDispatcher(): AlertDeliveryDispatcher {
-  singleton ??= new AlertDeliveryDispatcher(
-    createDryRunAdapter(),
-    undefined,
-    {
-      now: () => Date.now(),
-      sleep: async (ms: number) => {
-        if (ms <= 0) return;
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, ms);
-        });
-      },
+function realClock(): {
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+} {
+  return {
+    now: () => Date.now(),
+    sleep: async (ms: number) => {
+      if (ms <= 0) return;
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, ms);
+      });
     },
-  );
-  return singleton;
+  };
 }
 
-/** 仅测试/演练用：替换进程级编排器 */
+/**
+ * 取（并惰性创建）进程级编排器。
+ *
+ *  - 不传 mode（或 off）时固定 dry-run 适配器：本机默认路径绝不外发；
+ *  - `webhook` 才构造真实出口，且地址若未通过校验会抛 `WebhookTargetError`
+ *    （`deliverAnchorAlerts` 会先校验并回落 off，不会把异常抛给扫描请求）。
+ */
+export function getAnchorDeliveryDispatcher(mode: Exclude<AnchorDeliveryMode, 'off'> = 'dry-run'): AlertDeliveryDispatcher {
+  if (override !== null) return override;
+  const cached = dispatcherCache.get(mode);
+  if (cached) return cached;
+  let dispatcher: AlertDeliveryDispatcher;
+  if (mode === 'webhook') {
+    const target = webhookTargetFromEnv();
+    if (!target.ok) throw new WebhookTargetError(target.code, target.message);
+    dispatcher = new AlertDeliveryDispatcher(
+      createWebhookAdapter({
+        url: target.url,
+        token: process.env.ANCHOR_ALERT_WEBHOOK_TOKEN ?? null,
+        allowNonLoopback: true, // 目标已在上面按 env 规则校验过（仅 ALLOW_EXTERNAL=1 才会到这里）
+      }),
+      undefined,
+      realClock(),
+    );
+  } else {
+    dispatcher = new AlertDeliveryDispatcher(createDryRunAdapter(), undefined, realClock());
+  }
+  dispatcherCache.set(mode, dispatcher);
+  return dispatcher;
+}
+
+/** 仅测试/演练用：替换进程级编排器（传 null 清空覆盖与缓存） */
 export function setAnchorDeliveryDispatcher(dispatcher: AlertDeliveryDispatcher | null): void {
-  singleton = dispatcher;
+  override = dispatcher;
+  if (dispatcher === null) dispatcherCache.clear();
 }
 
 /**
  * 投递一次扫描的两类告警。
  *
- * 默认（`ANCHOR_ALERT_DELIVERY` 未设置 / off / 运营开关关闭）不产生任何外发，
- * 只打一行跳过日志；模式为 dry-run 且开关打开时走 dry-run 适配器（打印 + 内存留痕）。
+ * 默认（`ANCHOR_ALERT_DELIVERY` 未设置 / off / 运营开关关闭）不产生任何外发，只打一行跳过日志；
+ * 模式为 dry-run 且开关打开时走 dry-run 适配器（打印 + 内存留痕）；
+ * 模式为 webhook 时先校验出口目标——缺地址或指向非回环地址即**回落 off**（绝不把异常抛给扫描请求），
+ * 只有显式 `ANCHOR_ALERT_WEBHOOK_ALLOW_EXTERNAL=1` 指向真实渠道才会真正 POST。
  */
 export async function deliverAnchorAlerts(
   ev: AnchorSlaAlertEvent,
   options: { now?: Date; mode?: AnchorDeliveryMode; switches?: { anchorSla: boolean; anchorP0Backlog: boolean } } = {},
 ): Promise<AnchorAlertDeliveryReport> {
-  const mode = options.mode ?? anchorDeliveryModeFromEnv();
+  const declared = options.mode ?? anchorDeliveryModeFromEnv();
   const switches = options.switches ?? anchorDeliverySwitches();
-  const dispatcher = getAnchorDeliveryDispatcher();
+  let mode: AnchorDeliveryMode = declared;
+  if (declared === 'webhook') {
+    const target = webhookTargetFromEnv();
+    if (!target.ok) {
+      console.warn(`[deliver:anchor] webhook 出口未就绪（${target.code}）：${target.message}，本次按 off 处理`);
+      mode = 'off';
+    }
+  }
+  const dispatcher = getAnchorDeliveryDispatcher(mode === 'webhook' ? 'webhook' : 'dry-run');
   const ctx: AnchorDeliveryContext = {
     now: options.now ?? new Date(),
     suppressionMs: dispatcher.getPolicy().suppressionMs,
@@ -169,7 +227,7 @@ export async function deliverAnchorAlerts(
       `[deliver:anchor] 开关关闭（mode=${mode}，anchorSla=${switches.anchorSla}，`
       + `anchorP0Backlog=${switches.anchorP0Backlog}），跳过 ${envelopes.length}`,
     );
-    return { mode, attempted: envelopes.length, delivered: 0, deduped: 0, failed: 0, outcomes: [] };
+    return { mode, channel: 'none', attempted: envelopes.length, delivered: 0, deduped: 0, failed: 0, outcomes: [] };
   }
 
   const outcomes: AlertDeliveryOutcome[] = [];
@@ -178,6 +236,7 @@ export async function deliverAnchorAlerts(
   }
   return {
     mode,
+    channel: dispatcher.channel,
     attempted: envelopes.length,
     delivered: outcomes.filter((o) => o.delivered).length,
     deduped: outcomes.filter((o) => o.deduped).length,

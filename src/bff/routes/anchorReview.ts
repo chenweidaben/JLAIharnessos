@@ -396,10 +396,19 @@ export const anchorReviewRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
       if (denied) return denied;
-      const body = (await parseBody(c, snapshotSchema)) ?? {};
+      const body = await parseBody(c, snapshotSchema);
+      // 空 body 允许（按当日 + hospital 生成）；**非空但校验失败必须 400**，
+      // 不能静默回落成默认值（否则 scope='ward' 这类拼错会被当成 hospital 悄悄执行）
+      if (body === null && (c.rawBody ?? '').trim() !== '') {
+        return json(
+          fail(ErrorCode.BAD_REQUEST, '请求体不合法：scope 只能是 hospital 或 dept，snapshotDate 格式为 YYYY-MM-DD', c.traceId),
+          400,
+        );
+      }
+      const payload = body ?? {};
       try {
-        const rows = await snapshotAnchorGapMetricsDaily(body.snapshotDate, body.scope ?? 'hospital');
-        return json(ok({ snapshotDate: body.snapshotDate ?? null, scope: body.scope ?? 'hospital', rows }, 'ok', c.traceId));
+        const rows = await snapshotAnchorGapMetricsDaily(payload.snapshotDate, payload.scope ?? 'hospital');
+        return json(ok({ snapshotDate: payload.snapshotDate ?? null, scope: payload.scope ?? 'hospital', rows }, 'ok', c.traceId));
       } catch (e) {
         return mapAnchorError(e, c);
       }
@@ -492,7 +501,7 @@ export const anchorReviewRoutes: RouteDef[] = [
               notified: delivery.delivered,
               delivery: {
                 mode: delivery.mode,
-                channel: 'dry-run',
+                channel: delivery.channel,
                 attempted: delivery.attempted,
                 delivered: delivery.delivered,
                 deduped: delivery.deduped,
