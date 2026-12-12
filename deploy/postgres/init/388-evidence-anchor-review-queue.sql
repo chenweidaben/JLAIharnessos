@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS medmuse.anchor_review_queue (
     status <> 'CLAIMED' OR (claimed_by IS NOT NULL AND claimed_at IS NOT NULL)
   ),
   CONSTRAINT ck_anchor_queue_review CHECK (
-    status NOT IN ('REVIEWED', 'CLOSED') OR (review_outcome IS NOT NULL AND reviewed_at IS NOT NULL)
+    status <> 'REVIEWED' OR (review_outcome IS NOT NULL AND reviewed_at IS NOT NULL)
   ),
   CONSTRAINT ck_anchor_queue_close CHECK (
     status <> 'CLOSED' OR (closed_at IS NOT NULL AND close_reason IS NOT NULL)
