@@ -17,9 +17,14 @@ import { describe, expect, it } from 'bun:test';
 
 import { createCache } from '../../src/bff/utils/queryCache';
 
-/** 测试用等待（毫秒） */
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+/** 可推进的假时钟：TTL 判定完全确定，不依赖真实时间流逝 */
+function fakeClock(start = 1_000): { now: () => number; advance: (ms: number) => void } {
+  let t = start;
+  return {
+    now: () => t,
+    advance: (ms: number) => { t += ms; },
+  };
+}
 
 describe('queryCache / createCache', () => {
   it('未命中返回 undefined；set 后 get 命中同一值', () => {
@@ -53,31 +58,39 @@ describe('queryCache / createCache', () => {
     expect(cache.get('k2')).toBeUndefined();
   });
 
-  it('TTL 到期后条目自动过期（懒过期）', async () => {
-    // 极短 TTL：30ms
-    const cache = createCache<string>(30);
-    cache.set('role', 'doctor');
+  it('TTL 到期后条目自动过期（懒过期，注入时钟）', () => {
+    const clock = fakeClock();
+    const cache = createCache<string>(30, { now: clock.now });
 
-    // 写入后立刻命中
+    cache.set('role', 'doctor');
     expect(cache.get('role')).toBe('doctor');
 
-    // 等待超过 TTL
-    await sleep(60);
+    clock.advance(29); // 严格小于 TTL：仍命中
+    expect(cache.get('role')).toBe('doctor');
+
+    clock.advance(1); // 恰好到达 expiresAt：Date.now() >= expiresAt 即过期
+    expect(cache.get('role')).toBeUndefined();
+    // 懒过期已剔除条目：回拨时钟也不会「复活」
+    clock.advance(-30);
     expect(cache.get('role')).toBeUndefined();
   });
 
-  it('过期后重新 set 从写入时刻重新计时 TTL', async () => {
-    const cache = createCache<string>(40);
+  it('过期后重新 set 从写入时刻重新计时 TTL', () => {
+    const clock = fakeClock();
+    const cache = createCache<string>(40, { now: clock.now });
+
     cache.set('k', 'v1');
     expect(cache.get('k')).toBe('v1');
 
-    await sleep(60); // 第一次写入过期
+    clock.advance(40); // 第一次写入过期
     expect(cache.get('k')).toBeUndefined();
 
     cache.set('k', 'v2'); // 重新计时
     expect(cache.get('k')).toBe('v2');
-    await sleep(20); // 新 TTL 内
+    clock.advance(39); // 新 TTL 内（旧实现若沿用首次写入时刻，此处必然 miss）
     expect(cache.get('k')).toBe('v2');
+    clock.advance(1);
+    expect(cache.get('k')).toBeUndefined();
   });
 
   it('负缓存值（null / 空结构）可正常驻留，TTL 内不误判为未命中', () => {

@@ -80,13 +80,18 @@ export interface QueryCache<T = unknown> {
  *
  * @typeParam T 缓存值类型
  * @param ttlMs 条目存活时长（毫秒）
+ * @param options.now 可选时钟（默认 `Date.now`）；注入假时钟后 TTL 行为完全确定，便于单测与回放
  * @returns { get, set, clear } 缓存句柄
  * @throws 当 ttlMs 不是有限非负数时抛出 RangeError
  */
-export function createCache<T = unknown>(ttlMs: number): QueryCache<T> {
+export function createCache<T = unknown>(
+  ttlMs: number,
+  options: { now?: () => number } = {},
+): QueryCache<T> {
   if (!Number.isFinite(ttlMs) || ttlMs < 0) {
     throw new RangeError(`createCache: ttlMs 必须为有限非负数，收到 ${ttlMs}`);
   }
+  const now = options.now ?? Date.now;
 
   /** 私有存储：键 -> 条目；不导出，杜绝外部绕过 TTL 直改 */
   const store = new Map<string, CacheEntry<T>>();
@@ -96,7 +101,7 @@ export function createCache<T = unknown>(ttlMs: number): QueryCache<T> {
       const entry = store.get(key);
       if (!entry) return undefined;
       // 懒过期：命中即检查，过期当场剔除
-      if (Date.now() >= entry.expiresAt) {
+      if (now() >= entry.expiresAt) {
         store.delete(key);
         return undefined;
       }
@@ -104,7 +109,7 @@ export function createCache<T = unknown>(ttlMs: number): QueryCache<T> {
     },
 
     set(key: string, value: T): void {
-      store.set(key, { value, expiresAt: Date.now() + ttlMs });
+      store.set(key, { value, expiresAt: now() + ttlMs });
     },
 
     clear(): void {

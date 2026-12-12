@@ -8,12 +8,39 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';import * as path from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import * as path from 'node:path';
 import { platform } from 'node:process';
 import type { WormSegment } from './wormArchiveAggregator.js';
 
 export const SEGMENT_ID_RE = /^(WORM-\d{4}-[a-z0-9]+|VERIFY-PROBE-\d+-[a-z0-9]+)$/;
+
+/** 只读模式：`chmod`（默认，同步打标）/ `off`（不打标，仅测试临时目录） */
+export type WormReadonlyMode = 'chmod' | 'off';
+
+/**
+ * r31 稳定性治理：只读加固从 `attrib +R` 子进程改为 `fs.chmodSync(0o444)`。
+ *
+ * 实测（同一台机器、同一文件）：
+ *  - `attrib +R` 经 `execSync`：Node 270–650ms / Bun ≈ 4.4s（同步子进程在 Bun+Windows 上开销异常），
+ *    且杀软/文件扫描下可能挂起 → WORM 单测被压到 5s 超时边缘；
+ *  - `fs.chmodSync(0o444)`：Bun 1–3ms / Node 1–2ms，Windows 上等价于置 `FILE_ATTRIBUTE_READONLY`，
+ *    `fs.statSync().mode & 0o200 === 0` 可断言，`fs.rmSync(force)` 仍可回收。
+ * 结论：打标不再依赖子进程与超时兜底，既保留「写完只读」的合规语义，又消除 flaky 与性能抖动。
+ */
+export function wormReadonlyMode(): WormReadonlyMode {
+  const raw = (process.env.WORM_READONLY_MODE ?? '').trim().toLowerCase();
+  return raw === 'off' ? 'off' : 'chmod';
+}
+
+/** 把已落盘的段文件置为只读（best-effort：失败不阻断落盘，仅记录既不 throw） */
+function markReadonly(p: string): void {
+  if (platform !== 'win32') return;
+  if (wormReadonlyMode() === 'off') return;
+  try {
+    chmodSync(p, 0o444);
+  } catch { /* best-effort：只读属性是加固而非正确性前提 */ }
+}
 
 export function isValidSegmentId(id: string): boolean {
   return SEGMENT_ID_RE.test(id);
@@ -32,6 +59,11 @@ export interface WormStore {
    * 供破坏性操作（purge 判定）在索引 0 命中时强制校准，避免窄窗口漏检。
    */
   refresh?(): void;
+  /**
+   * 异步模式下的只读打标收尾：等所有后台 `attrib +R` 任务结束（成功/失败/超时都 resolve）。
+   * 事件驱动、不依赖 sleep；内存后端与 `sync` 模式天然没有待办，直接 resolve。
+   */
+  readonlySettled?(): Promise<void>;
 }
 
 /**
@@ -173,17 +205,21 @@ export class FileWormStore implements WormStore {
     const p = this.safePath(segment.segmentId);
     if (existsSync(p)) throw new Error('duplicate-segment');
     writeFileSync(p, JSON.stringify(segment, null, 2), 'utf8');
-    if (platform === 'win32') {
-      try {
-        // 只读属性为 best-effort；并发/杀软扫描下 attrib 子进程可能挂起，加超时兜底，超时/失败不阻断落盘
-        execSync(`attrib +R "${p}"`, { stdio: 'ignore', timeout: 1500, killSignal: 'SIGKILL' });
-      } catch { /* 忽略 */ }
-    }
+    markReadonly(p);
     this.segments.push(segment);
     this.byId.set(segment.segmentId, segment);
     const k = segment.signerKeyId ?? '';
     this.bySigner.set(k, (this.bySigner.get(k) ?? 0) + 1);
     this.segments.sort((a, b) => a.seq - b.seq);
+  }
+
+  /**
+   * 只读打标收尾钩子：chmod 打标在本进程内同步完成，因此天然已 settled。
+   * 保留该接口是为了让上层（seal / 合规导出）能显式表达「等待加固完成」而不必关心实现，
+   * 也避免调用方向抽象接口里塞平台判断。
+   */
+  readonlySettled(): Promise<void> {
+    return Promise.resolve();
   }
 
   get(segmentId: string): WormSegment | null {

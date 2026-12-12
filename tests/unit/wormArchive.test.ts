@@ -5,7 +5,7 @@
  */
 
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync, statSync } from 'node:fs';
 import { __resetStore as resetAudit, recordEvent } from '../../src/bff/aggregators/auditEventAggregator';
 import {
   __counters, __getCipherHex, __resetStore, __sm3StandardVector, checkSeqContinuity,
@@ -210,6 +210,11 @@ describe('P5-5 FileWormStore', async () => {
       cipherBytes: 'ef', sm2Signature: 'f'.repeat(128), signerKeyId: 'x', keySource: 'demo-ephemeral',
     } as const;
     s1.put(fake as never);
+    // r31：落盘同步完成 + 只读加固已生效（不再依赖 attrib 子进程）
+    expect(existsSync(`${dir}/WORM-9999-test.json`)).toBe(true);
+    if (process.platform === 'win32') {
+      expect(statSync(`${dir}/WORM-9999-test.json`).mode & 0o200).toBe(0);
+    }
     // 新实例读同目录
     const s2 = new FileWormStore(dir);
     const got = s2.get('WORM-9999-test');
@@ -218,6 +223,27 @@ describe('P5-5 FileWormStore', async () => {
     expect(s2.count()).toBe(1);
     // 重复 put → duplicate
     expect(() => s1.put(fake as never)).toThrow(/duplicate/);
+  });
+
+  test('只读打标不阻塞 put：连续 5 次 put 均为毫秒级同步完成', async () => {
+    const dir = `logs/worm-store-ro-${Math.random().toString(36).slice(2)}`;
+    const s = new FileWormStore(dir);
+    const t0 = performance.now();
+    for (let i = 1; i <= 5; i++) {
+      s.put({
+        segmentId: `WORM-2026-ro${i}`, seq: i, fromSeq: i, toSeq: i, eventCount: 1,
+        segmentHash: 'a'.repeat(64), prevSegmentHash: 'GENESIS', sourceChainHead: 'b'.repeat(64),
+        sourceChainValid: true, sealedAt: new Date().toISOString(), bytes: 10,
+        digestAlg: 'SM3', digestSm3: 'c'.repeat(64), sm4Encrypted: true, iv: 'd'.repeat(32),
+        cipherBytes: 'ef', sm2Signature: 'f'.repeat(128), signerKeyId: 'x', keySource: 'demo-ephemeral',
+      } as never);
+    }
+    // 5 次 put 的预算按「毫秒级同步打标」给 4s：旧实现单次 attrib 即 1.5s×5=7.5s，
+    // 本断言只用来证明「不再走子进程」，不是性能门禁。
+    expect(performance.now() - t0).toBeLessThan(4_000);
+    expect(s.count()).toBe(5);
+    expect(await s.readonlySettled()).toBeUndefined();
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 
