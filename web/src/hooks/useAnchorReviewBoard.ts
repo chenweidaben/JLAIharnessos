@@ -14,6 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiError } from '@/api/client';
 import {
+  type AnchorAlertAction,
+  type AnchorAlertLedgerRow,
   type AnchorAlertSnapshot,
   type AnchorCloseReason,
   type AnchorMetricRow,
@@ -23,9 +25,11 @@ import {
   type AnchorQueuePage,
   type AnchorQueueSort,
   type AnchorStatus,
+  actOnAnchorAlertLedger,
   claimAnchorItem,
   claimNextAnchorItems,
   closeAnchorItem,
+  getAnchorAlertLedger,
   getAnchorAlerts,
   getAnchorDeptMetrics,
   getAnchorMetricsLive,
@@ -67,6 +71,11 @@ interface BoardData {
   deptMetrics: AnchorMetricRow[];
   deptDepartments: string[];
   alerts: AnchorAlertSnapshot | null;
+  /** S12-C3 告警留痕台账（独立表，缺表时 null） */
+  ledger: AnchorAlertLedgerRow[] | null;
+  ledgerTotal: number;
+  /** 台账表未迁移（服务端 503）：看板其余部分照常可用，仅台账区提示迁移 */
+  ledgerUnavailable: boolean;
 }
 
 /** 把异常转成用户可读提示（不回显堆栈） */
@@ -88,6 +97,10 @@ export interface AnchorBoardState {
   /** 科室维度可选科室（服务端返回，前端不猜） */
   deptDepartments: string[];
   alerts: AnchorAlertSnapshot | null;
+  /** S12-C3 台账行（窗口倒序；缺表时 null） */
+  ledger: AnchorAlertLedgerRow[] | null;
+  ledgerTotal: number;
+  ledgerUnavailable: boolean;
   filters: AnchorBoardFilters;
   loading: boolean;
   refreshing: boolean;
@@ -105,6 +118,8 @@ export interface AnchorBoardState {
   reopen: (item: AnchorQueueItem, note: string) => Promise<AnchorActionResult>;
   claimNext: (limit?: number) => Promise<AnchorActionResult>;
   scanAlerts: () => Promise<AnchorActionResult>;
+  /** S12-C3 台账动作（ACK / ESCALATE / RESOLVE），成功后刷新台账与告警 */
+  actOnLedger: (row: AnchorAlertLedgerRow, action: AnchorAlertAction, note?: string) => Promise<AnchorActionResult>;
 }
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -113,7 +128,16 @@ export function useAnchorReviewBoard(): AnchorBoardState {
   const [filters, setFiltersState] = useState<AnchorBoardFilters>(DEFAULT_FILTERS);
   const [page, setPageState] = useState(1);
   const [pageSize, setPageSizeState] = useState(DEFAULT_PAGE_SIZE);
-  const [data, setData] = useState<BoardData>({ page: null, metrics: [], deptMetrics: [], deptDepartments: [], alerts: null });
+  const [data, setData] = useState<BoardData>({
+    page: null,
+    metrics: [],
+    deptMetrics: [],
+    deptDepartments: [],
+    alerts: null,
+    ledger: null,
+    ledgerTotal: 0,
+    ledgerUnavailable: false,
+  });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,7 +153,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       else setLoading(true);
       setError(null);
       try {
-        const [queuePage, metricsResp, deptResp, alerts] = await Promise.all([
+        const [queuePage, metricsResp, deptResp, alerts, ledgerResp] = await Promise.all([
           listAnchorQueue({
             page,
             pageSize,
@@ -142,6 +166,8 @@ export function useAnchorReviewBoard(): AnchorBoardState {
           getAnchorMetricsLive(),
           getAnchorDeptMetrics({ limit: 240 }),
           getAnchorAlerts(),
+          // 台账缺表（未执行 390）时按不可用降级，不拖垮整个看板
+          getAnchorAlertLedger({ limit: 20 }).catch(() => null),
         ]);
         if (requestSeq.current !== seq) return;
         setData({
@@ -150,6 +176,9 @@ export function useAnchorReviewBoard(): AnchorBoardState {
           deptMetrics: deptResp.rows,
           deptDepartments: deptResp.departments,
           alerts,
+          ledger: ledgerResp ? ledgerResp.rows : null,
+          ledgerTotal: ledgerResp ? ledgerResp.total : 0,
+          ledgerUnavailable: ledgerResp === null,
         });
       } catch (e) {
         if (requestSeq.current !== seq) return;
@@ -242,6 +271,14 @@ export function useAnchorReviewBoard(): AnchorBoardState {
 
   const scanAlerts = useCallback(() => runAction('scan-alerts', () => scanAnchorAlerts()), [runAction]);
 
+  const actOnLedger = useCallback(
+    (row: AnchorAlertLedgerRow, action: AnchorAlertAction, note?: string) =>
+      runAction(`ledger:${action}:${row.id}`, () =>
+        actOnAnchorAlertLedger(row.id, { version: row.version, action, note }),
+      ),
+    [runAction],
+  );
+
   return useMemo(
     () => ({
       rows: data.page?.items ?? [],
@@ -253,6 +290,9 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       deptMetrics: data.deptMetrics,
       deptDepartments: data.deptDepartments,
       alerts: data.alerts,
+      ledger: data.ledger,
+      ledgerTotal: data.ledgerTotal,
+      ledgerUnavailable: data.ledgerUnavailable,
       filters,
       loading,
       refreshing,
@@ -269,6 +309,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       reopen,
       claimNext,
       scanAlerts,
+      actOnLedger,
     }),
     [
       data,
@@ -290,6 +331,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       reopen,
       claimNext,
       scanAlerts,
+      actOnLedger,
     ],
   );
 }

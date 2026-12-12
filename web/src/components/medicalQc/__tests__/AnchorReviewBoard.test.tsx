@@ -11,13 +11,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/api/client';
-import type { AnchorAlertSnapshot, AnchorMetricRow, AnchorQueueItem, AnchorQueuePage } from '@/api/anchorReview';
+import type {
+  AnchorAlertLedgerRow,
+  AnchorAlertSnapshot,
+  AnchorMetricRow,
+  AnchorQueueItem,
+  AnchorQueuePage,
+} from '@/api/anchorReview';
 
 vi.mock('@/api/anchorReview', () => ({
   listAnchorQueue: vi.fn(),
   getAnchorMetricsLive: vi.fn(),
   getAnchorDeptMetrics: vi.fn(),
   getAnchorAlerts: vi.fn(),
+  getAnchorAlertLedger: vi.fn(),
   claimAnchorItem: vi.fn(),
   releaseAnchorItem: vi.fn(),
   reviewAnchorItem: vi.fn(),
@@ -25,6 +32,7 @@ vi.mock('@/api/anchorReview', () => ({
   reopenAnchorItem: vi.fn(),
   claimNextAnchorItems: vi.fn(),
   scanAnchorAlerts: vi.fn(),
+  actOnAnchorAlertLedger: vi.fn(),
 }));
 
 import * as api from '@/api/anchorReview';
@@ -129,6 +137,36 @@ function deptMetricsResponse(rows: AnchorMetricRow[] = deptMetricRows()): { scop
   return { scope: 'dept', departments: Array.from(new Set(rows.map((r) => r.department))), rows };
 }
 
+function ledgerRow(over: Partial<AnchorAlertLedgerRow> & { id: string }): AnchorAlertLedgerRow {
+  return {
+    kind: 'SLA_OVERDUE',
+    priority: 'P0',
+    department: '心内科',
+    windowStart: '2026-12-12T00:00:00.000Z',
+    windowHours: 24,
+    triggerCount: 3,
+    sampleIds: ['a'],
+    firstDetectedAt: '2026-12-12T00:10:00.000Z',
+    lastDetectedAt: '2026-12-12T01:10:00.000Z',
+    status: 'OPEN',
+    escalationLevel: 0,
+    detections: 2,
+    ackedBy: null,
+    ackedAt: null,
+    resolvedBy: null,
+    resolvedAt: null,
+    note: null,
+    version: 2,
+    createdAt: '2026-12-12T00:10:00.000Z',
+    updatedAt: '2026-12-12T01:10:00.000Z',
+    ...over,
+  };
+}
+
+function ledgerResponse(rows: AnchorAlertLedgerRow[] = []): { rows: AnchorAlertLedgerRow[]; total: number } {
+  return { rows, total: rows.length };
+}
+
 function primeHappyPath(items: AnchorQueueItem[] = [P0_OVERDUE], total = items.length): void {
   mocked.listAnchorQueue.mockResolvedValue(queuePage(items, total));
   mocked.getAnchorMetricsLive.mockResolvedValue({ rows: metricRows() });
@@ -156,6 +194,8 @@ function primeHappyPath(items: AnchorQueueItem[] = [P0_OVERDUE], total = items.l
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // 默认台账为空（可用）：单个用例再按需覆盖为空表/缺表降级/有行
+  mocked.getAnchorAlertLedger.mockResolvedValue(ledgerResponse());
 });
 
 describe('AnchorReviewBoard', () => {
@@ -286,6 +326,71 @@ describe('AnchorReviewBoard', () => {
 
     render(<AnchorReviewBoard />);
     expect(await screen.findByText('暂无科室维度数据：队列尚无带科室归属的缺口')).toBeInTheDocument();
+  });
+
+  it('S12-C3 台账表：展示窗口/峰值/探测次数/状态，已关闭行不再给动作', async () => {
+    mocked.getAnchorAlertLedger.mockResolvedValue(
+      ledgerResponse([
+        ledgerRow({ id: 'l1' }),
+        ledgerRow({ id: 'l2', kind: 'P0_BACKLOG', priority: 'P0', status: 'ESCALATED', escalationLevel: 2 }),
+        ledgerRow({ id: 'l3', status: 'RESOLVED', resolvedBy: 'u', resolvedAt: '2026-12-12T02:00:00.000Z' }),
+      ]),
+    );
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(screen.getByText('告警留痕台账（独立表 · 幂等窗口 · 不写审计链）')).toBeInTheDocument();
+    // 三类状态标签都在
+    expect(screen.getByText('待处置')).toBeInTheDocument();
+    expect(screen.getByText('已升级')).toBeInTheDocument();
+    expect(screen.getByText('已关闭')).toBeInTheDocument();
+    expect(screen.getByText('升级 L2')).toBeInTheDocument();
+    // 已关闭行不给动作，改为终态文案
+    expect(screen.getByText('已关闭（下一窗口重扫可重开）')).toBeInTheDocument();
+    // 两行可处置：确认/关闭各 2 个（ACKED 未占用确认位）
+    expect(screen.getAllByRole('button', { name: /确\s*认/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /关\s*闭/ })).toHaveLength(2);
+  });
+
+  it('S12-C3 台账动作：带 version 调用并按选择动作传参，成功后刷新', async () => {
+    mocked.getAnchorAlertLedger.mockResolvedValue(ledgerResponse([ledgerRow({ id: 'l1', version: 2 })]));
+    mocked.actOnAnchorAlertLedger.mockResolvedValue(ledgerRow({ id: 'l1', status: 'ESCALATED', escalationLevel: 1, version: 3 }));
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    const callsBefore = mocked.getAnchorAlertLedger.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: /升\s*级/ }));
+    await waitFor(() =>
+      expect(mocked.actOnAnchorAlertLedger).toHaveBeenCalledWith('l1', { version: 2, action: 'ESCALATE', note: undefined }),
+    );
+    await waitFor(() => expect(mocked.getAnchorAlertLedger.mock.calls.length).toBe(callsBefore + 1));
+    expect(await screen.findByText(/台账已升级/)).toBeInTheDocument();
+  });
+
+  it('S12-C3 台账版本冲突（409）：提示刷新而不吞错', async () => {
+    mocked.getAnchorAlertLedger.mockResolvedValue(ledgerResponse([ledgerRow({ id: 'l1', version: 2 })]));
+    mocked.actOnAnchorAlertLedger.mockRejectedValue(new ApiError('版本已变更', 40900, { status: 409 }));
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    fireEvent.click(screen.getByRole('button', { name: /关\s*闭/ }));
+    expect(await screen.findByText(/已被他人处理（版本冲突）/)).toBeInTheDocument();
+  });
+
+  it('S12-C3 台账缺表降级：只提示迁移，看板其余部分照常可用', async () => {
+    mocked.getAnchorAlertLedger.mockRejectedValue(new ApiError('告警台账表未迁移', 50300, { status: 503 }));
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('台账表未迁移，告警扫描不会留痕')).toBeInTheDocument();
+    expect(screen.getByText(/390-anchor-alert-ledger\.sql/)).toBeInTheDocument();
+    // 队列与指标没有被台账错误拖垮
+    expect(screen.getByText('MISSING_EVIDENCE')).toBeInTheDocument();
+    expect(screen.queryByText('看板数据加载失败')).not.toBeInTheDocument();
   });
 });
 

@@ -31,7 +31,19 @@
 
 import { z } from 'zod';
 
-import { readAnchorDeptMetricsLive, readAnchorGapMetricsDaily, readAnchorGapMetricsLive, snapshotAnchorGapMetricsDaily } from '../../db/repositories/anchorGapMetricsRepo.js';
+import {
+  actOnAnchorAlertLedger,
+  AnchorAlertLedgerError,
+  anchorAlertLedgerReady,
+  listAnchorAlertLedger,
+  recordAnchorAlertLedger,
+} from '../../db/repositories/anchorAlertLedgerRepo.js';
+import {
+  readAnchorDeptMetricsLive,
+  readAnchorGapMetricsDaily,
+  readAnchorGapMetricsLive,
+  snapshotAnchorGapMetricsDaily,
+} from '../../db/repositories/anchorGapMetricsRepo.js';
 import {
   AnchorQueueError,
   claimAnchorItem,
@@ -45,6 +57,7 @@ import {
   reopenAnchorItem,
   reviewAnchorItem,
 } from '../../db/repositories/anchorReviewRepo.js';
+import { buildAlertLedgerEntries, normalizeAlertWindowHours } from '../agents/anchorAlertLedger.js';
 import { buildAnchorAlertMessage, buildAnchorAlertSnapshot, parseAnchorQueueQuery, toAnchorQueuePage } from '../agents/anchorQueueQuery.js';
 import { publishEvent } from '../events/outbox.js';
 import { requirePermissionCode } from '../middleware/auth.js';
@@ -83,6 +96,15 @@ const snapshotSchema = z.object({
   snapshotDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   scope: z.enum(['hospital', 'dept']).optional(),
 });
+
+/** S12-C3 台账动作：ACK 确认 / ESCALATE 升级 / RESOLVE 关闭（必须带 version） */
+const alertActionSchema = z.object({
+  version: z.number().int().min(0),
+  action: z.enum(['ACK', 'ESCALATE', 'RESOLVE']),
+  note: z.string().trim().max(2000).optional(),
+});
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 领域错误 → HTTP 状态与提示（不回显数据库原文） */
 function mapAnchorError(error: unknown, c: Ctx): Response {
@@ -407,8 +429,9 @@ export const anchorReviewRoutes: RouteDef[] = [
       const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
       if (denied) return denied;
       try {
+        const now = new Date();
         const scan = await listAnchorQueueForAlerts();
-        const snapshot = buildAnchorAlertSnapshot(scan.items, new Date());
+        const snapshot = buildAnchorAlertSnapshot(scan.items, now);
         const message = buildAnchorAlertMessage(snapshot);
         const eventIds: string[] = [];
         if (snapshot.slaOverdue.length > 0) {
@@ -445,6 +468,22 @@ export const anchorReviewRoutes: RouteDef[] = [
           ...notifyAnchorSla(notifyEvent),
           ...notifyAnchorP0Backlog(notifyEvent),
         ];
+        // S12-C3：告警留痕台账（幂等 key + 去重窗口），**不写审计链**；缺表时明确报错而不是静默丢留痕
+        if (!(await anchorAlertLedgerReady())) {
+          return json(
+            fail(
+              ErrorCode.SERVICE_UNAVAILABLE,
+              '告警台账表未迁移（390-anchor-alert-ledger.sql），本次扫描未留痕，请先执行迁移',
+              c.traceId,
+            ),
+            503,
+          );
+        }
+        const windowHours = normalizeAlertWindowHours(
+          c.query.get('windowHours') === null ? undefined : Number(c.query.get('windowHours')),
+        );
+        const ledgerEntries = buildAlertLedgerEntries(snapshot, now, windowHours);
+        const ledgerRows = await recordAnchorAlertLedger(ledgerEntries);
         return json(
           ok(
             {
@@ -453,12 +492,77 @@ export const anchorReviewRoutes: RouteDef[] = [
               message,
               eventIds,
               notified: notifyResults.length,
+              windowHours,
+              ledgerIds: ledgerRows.map((row) => row.id),
+              ledgerCount: ledgerRows.length,
             },
             'ok',
             c.traceId,
           ),
         );
       } catch (e) {
+        return mapAnchorError(e, c);
+      }
+    },
+  },
+  {
+    method: 'GET',
+    path: '/api/v1/anchor-review/alerts/ledger',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
+      if (denied) return denied;
+      const statusRaw = (c.query.get('status') ?? '').trim();
+      if (statusRaw !== '' && !['OPEN', 'ACKED', 'ESCALATED', 'RESOLVED'].includes(statusRaw)) {
+        return json(fail(ErrorCode.BAD_REQUEST, 'status 只能是 OPEN/ACKED/ESCALATED/RESOLVED', c.traceId), 400);
+      }
+      const kindRaw = (c.query.get('kind') ?? '').trim();
+      if (kindRaw !== '' && !['SLA_OVERDUE', 'P0_BACKLOG'].includes(kindRaw)) {
+        return json(fail(ErrorCode.BAD_REQUEST, 'kind 只能是 SLA_OVERDUE 或 P0_BACKLOG', c.traceId), 400);
+      }
+      if (!(await anchorAlertLedgerReady())) {
+        return json(
+          fail(ErrorCode.SERVICE_UNAVAILABLE, '告警台账表未迁移（390-anchor-alert-ledger.sql）', c.traceId),
+          503,
+        );
+      }
+      try {
+        const rows = await listAnchorAlertLedger({
+          status: statusRaw === '' ? undefined : (statusRaw as 'OPEN' | 'ACKED' | 'ESCALATED' | 'RESOLVED'),
+          kind: kindRaw === '' ? undefined : (kindRaw as 'SLA_OVERDUE' | 'P0_BACKLOG'),
+          department: c.query.get('department'),
+          limit: Number(c.query.get('limit') ?? 20),
+        });
+        return json(ok({ rows, total: rows.length }, 'ok', c.traceId));
+      } catch (e) {
+        return mapAnchorError(e, c);
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/v1/anchor-review/alerts/ledger/:id/act',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.MANAGE);
+      if (denied) return denied;
+      const actor = actorOf(c);
+      if (!actor) return json(fail(ErrorCode.UNAUTHORIZED, '未登录', c.traceId), 401);
+      const id = c.params.id ?? '';
+      if (!UUID_RE.test(id)) {
+        return json(fail(ErrorCode.BAD_REQUEST, 'id 必须是 UUID', c.traceId), 400);
+      }
+      const body = await parseBody(c, alertActionSchema);
+      if (body === null) return json(fail(ErrorCode.BAD_REQUEST, '请求体不合法', c.traceId), 400);
+      try {
+        const row = await actOnAnchorAlertLedger(id, actor.id, body.version, body.action, body.note ?? null);
+        return json(ok(row, 'ok', c.traceId));
+      } catch (e) {
+        if (e instanceof AnchorAlertLedgerError) {
+          if (e.code === 'NOT_FOUND') return json(fail(ErrorCode.NOT_FOUND, e.message, c.traceId), 404);
+          if (e.code === 'CONFLICT') return json(fail(ErrorCode.CONFLICT, e.message, c.traceId), 409);
+          return json(fail(ErrorCode.BAD_REQUEST, e.message, c.traceId), 422);
+        }
         return mapAnchorError(e, c);
       }
     },

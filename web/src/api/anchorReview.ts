@@ -103,11 +103,45 @@ export interface AnchorAlertSnapshot {
   truncated?: boolean;
 }
 
-/** 告警扫描结果（多出事件 id、通知条数与文案） */
+/** 告警扫描结果（多出事件 id、通知条数、文案与 S12-C3 台账留痕） */
 export interface AnchorAlertScanResult extends AnchorAlertSnapshot {
   message: { title: string; text: string };
   eventIds: string[];
   notified: number;
+  /** 本次留痕使用的去重窗口（小时） */
+  windowHours?: number;
+  /** 本次写入/更新的台账行 id（幂等键命中同一行时不变） */
+  ledgerIds?: string[];
+  ledgerCount?: number;
+}
+
+/** S12-C3 告警台账行（独立表，不写审计链） */
+export type AnchorAlertKind = 'SLA_OVERDUE' | 'P0_BACKLOG';
+export type AnchorAlertLedgerStatus = 'OPEN' | 'ACKED' | 'ESCALATED' | 'RESOLVED';
+export type AnchorAlertAction = 'ACK' | 'ESCALATE' | 'RESOLVE';
+
+export interface AnchorAlertLedgerRow {
+  id: string;
+  kind: AnchorAlertKind;
+  priority: AnchorPriority | 'ALL';
+  department: string;
+  windowStart: string;
+  windowHours: number;
+  triggerCount: number;
+  sampleIds: string[];
+  firstDetectedAt: string;
+  lastDetectedAt: string;
+  status: AnchorAlertLedgerStatus;
+  escalationLevel: number;
+  detections: number;
+  ackedBy: string | null;
+  ackedAt: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
+  note: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** 队列详情（含事件回放） */
@@ -227,4 +261,28 @@ export function getAnchorAlerts(signal?: AbortSignal): Promise<AnchorAlertSnapsh
 /** 扫描并写事件总线（通知开关默认关闭，未开启不外发） */
 export function scanAnchorAlerts(): Promise<AnchorAlertScanResult> {
   return post<AnchorAlertScanResult>(`${BASE}/alerts/scan`, {});
+}
+
+/**
+ * S12-C3 台账检索（只读）：status/kind/department 精确过滤，窗口时间倒序。
+ * 台账表未迁移时服务端返回 503，前端按错误提示引导执行 390 迁移。
+ */
+export function getAnchorAlertLedger(
+  options: { status?: AnchorAlertLedgerStatus; kind?: AnchorAlertKind; department?: string; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<{ rows: AnchorAlertLedgerRow[]; total: number }> {
+  const query: Record<string, string> = {};
+  if (options.status) query.status = options.status;
+  if (options.kind) query.kind = options.kind;
+  if (options.department) query.department = options.department;
+  if (options.limit !== undefined) query.limit = String(options.limit);
+  return get<{ rows: AnchorAlertLedgerRow[]; total: number }>(`${BASE}/alerts/ledger`, query, signal);
+}
+
+/** 台账动作（ACK 确认 / ESCALATE 升级 / RESOLVE 关闭）：必须带 version，409 表示版本已变 */
+export function actOnAnchorAlertLedger(
+  id: string,
+  payload: { version: number; action: AnchorAlertAction; note?: string },
+): Promise<AnchorAlertLedgerRow> {
+  return post<AnchorAlertLedgerRow>(`${BASE}/alerts/ledger/${encodeURIComponent(id)}/act`, payload);
 }

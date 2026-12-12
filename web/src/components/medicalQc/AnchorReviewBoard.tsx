@@ -40,6 +40,9 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 
 import type {
+  AnchorAlertAction,
+  AnchorAlertLedgerRow,
+  AnchorAlertLedgerStatus,
   AnchorCloseReason,
   AnchorOutcome,
   AnchorPriority,
@@ -50,6 +53,23 @@ import { useAnchorReviewBoard } from '@/hooks/useAnchorReviewBoard';
 
 const { Title, Text } = Typography;
 const VI = { deep: '#0A2540', mid: '#1E5F8C', accent: '#4A90D9', bg: '#f5f7fa' };
+
+const LEDGER_KIND_LABEL: Record<AnchorAlertLedgerRow['kind'], string> = {
+  SLA_OVERDUE: 'SLA 超期',
+  P0_BACKLOG: 'P0 积压',
+};
+const LEDGER_STATUS_COLOR: Record<AnchorAlertLedgerStatus, string> = {
+  OPEN: 'gold',
+  ACKED: 'processing',
+  ESCALATED: 'red',
+  RESOLVED: 'default',
+};
+const LEDGER_STATUS_LABEL: Record<AnchorAlertLedgerStatus, string> = {
+  OPEN: '待处置',
+  ACKED: '已确认',
+  ESCALATED: '已升级',
+  RESOLVED: '已关闭',
+};
 
 const PRIORITY_COLOR: Record<AnchorPriority, string> = { P0: 'red', P1: 'orange', P2: 'blue' };
 const STATUS_COLOR: Record<AnchorStatus, string> = {
@@ -158,7 +178,7 @@ export default function AnchorReviewBoard() {
   const [reviewForm] = Form.useForm<{ outcome: AnchorOutcome; note: string }>();
   const [closeForm] = Form.useForm<{ closeReason: AnchorCloseReason; note?: string }>();
 
-  const { rows, filters, alerts, metrics, deptMetrics, loading, refreshing, error, pendingAction } = board;
+  const { rows, filters, alerts, metrics, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, loading, refreshing, error, pendingAction } = board;
 
   /** SLA 超期 id 集合：标记由服务端告警快照给出，前端不重算 */
   const overdueIds = useMemo(
@@ -252,6 +272,22 @@ export default function AnchorReviewBoard() {
     const result = await board.scanAlerts();
     notifyResult(result, '告警扫描完成（事件已入总线；通知开关默认关闭）');
   }, [board, notifyResult]);
+
+  const LEDGER_ACTION_LABEL: Record<AnchorAlertAction, string> = {
+    ACK: '确认',
+    ESCALATE: '升级',
+    RESOLVE: '关闭',
+  };
+
+  const handleLedgerAction = useCallback(
+    async (row: AnchorAlertLedgerRow, action: AnchorAlertAction) => {
+      notifyResult(
+        await board.actOnLedger(row, action),
+        `台账已${LEDGER_ACTION_LABEL[action]}：${LEDGER_KIND_LABEL[row.kind]} · ${row.priority} · ${row.department}`,
+      );
+    },
+    [board, notifyResult],
+  );
 
   const columns: ColumnsType<AnchorQueueItem> = [
     {
@@ -370,6 +406,100 @@ export default function AnchorReviewBoard() {
               </>
             ) : null}
             {row.status === 'CLOSED' ? <Text type="secondary">已封闭</Text> : null}
+          </Space>
+        );
+      },
+    },
+  ];
+
+  const ledgerColumns: ColumnsType<AnchorAlertLedgerRow> = [
+    {
+      title: '窗口',
+      dataIndex: 'windowStart',
+      width: 200,
+      render: (value: string, row) => (
+        <Space direction="vertical" size={0}>
+          <Text>{formatTime(value)}</Text>
+          <Text type="secondary">{row.windowHours}h 去重窗口</Text>
+        </Space>
+      ),
+    },
+    {
+      title: '类型',
+      dataIndex: 'kind',
+      width: 110,
+      render: (kind: AnchorAlertLedgerRow['kind']) => <Tag>{LEDGER_KIND_LABEL[kind]}</Tag>,
+    },
+    {
+      title: '优先级',
+      dataIndex: 'priority',
+      width: 88,
+      render: (priority: AnchorAlertLedgerRow['priority']) =>
+        priority === 'ALL' ? <Tag>ALL</Tag> : <Tag color={PRIORITY_COLOR[priority]}>{priority}</Tag>,
+    },
+    { title: '科室', dataIndex: 'department', width: 140 },
+    {
+      title: '窗口内峰值',
+      dataIndex: 'triggerCount',
+      width: 110,
+      align: 'right',
+      render: (value: number) => <Text strong>{value}</Text>,
+    },
+    { title: '探测次数', dataIndex: 'detections', width: 100, align: 'right' },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 140,
+      render: (status: AnchorAlertLedgerStatus, row) => (
+        <Space direction="vertical" size={0}>
+          <Tag color={LEDGER_STATUS_COLOR[status]}>{LEDGER_STATUS_LABEL[status]}</Tag>
+          {row.escalationLevel > 0 ? <Text type="secondary">升级 L{row.escalationLevel}</Text> : null}
+        </Space>
+      ),
+    },
+    {
+      title: '最近探测',
+      dataIndex: 'lastDetectedAt',
+      width: 170,
+      render: (value: string) => formatTime(value),
+    },
+    {
+      title: '处置',
+      key: 'ledgerActions',
+      width: 200,
+      render: (_: unknown, row) => {
+        const busy = pendingAction !== null;
+        if (row.status === 'RESOLVED') return <Text type="secondary">已关闭（下一窗口重扫可重开）</Text>;
+        return (
+          <Space size={4} wrap>
+            {row.status !== 'ACKED' ? (
+              <Button
+                size="small"
+                disabled={busy}
+                loading={pendingAction === `ledger:ACK:${row.id}`}
+                onClick={() => void handleLedgerAction(row, 'ACK')}
+              >
+                确认
+              </Button>
+            ) : null}
+            <Button
+              size="small"
+              danger
+              disabled={busy}
+              loading={pendingAction === `ledger:ESCALATE:${row.id}`}
+              onClick={() => void handleLedgerAction(row, 'ESCALATE')}
+            >
+              升级
+            </Button>
+            <Button
+              size="small"
+              type="primary"
+              disabled={busy}
+              loading={pendingAction === `ledger:RESOLVE:${row.id}`}
+              onClick={() => void handleLedgerAction(row, 'RESOLVE')}
+            >
+              关闭
+            </Button>
           </Space>
         );
       },
@@ -497,6 +627,47 @@ export default function AnchorReviewBoard() {
                   emptyText: <Empty description="暂无科室维度数据：队列尚无带科室归属的缺口" image={Empty.PRESENTED_IMAGE_SIMPLE} />,
                 }}
               />
+            </Card>
+
+            <Card
+              style={{ marginBottom: 16 }}
+              title="告警留痕台账（独立表 · 幂等窗口 · 不写审计链）"
+              extra={
+                <Text type="secondary">
+                  同窗口重复扫描只累加探测次数，不新增行；审计链挂钩待「seq1647 备份授权」拍板后接入
+                </Text>
+              }
+            >
+              {ledgerUnavailable ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="台账表未迁移，告警扫描不会留痕"
+                  description="请先执行 deploy/postgres/init/390-anchor-alert-ledger.sql，再重新扫描告警。"
+                />
+              ) : (
+                <Table<AnchorAlertLedgerRow>
+                  rowKey="id"
+                  size="small"
+                  loading={refreshing}
+                  columns={ledgerColumns}
+                  dataSource={ledger ?? []}
+                  pagination={false}
+                  scroll={{ x: 1180, y: 260 }}
+                  locale={{
+                    emptyText: (
+                      <Empty
+                        description={
+                          ledgerTotal > 0
+                            ? '台账已按 20 条上限展示，请用扫描口径复核更多历史'
+                            : '暂无留痕：执行一次「扫描 SLA / P0 告警」后，本窗口的命中会落到台账'
+                        }
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      />
+                    ),
+                  }}
+                />
+              )}
             </Card>
 
             <Card style={{ marginBottom: 16 }}>
