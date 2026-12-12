@@ -5,6 +5,8 @@
  * 真实 PG：建筛查200、>=3分risk=true、<3分false、越权403、无权限403。
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, getDb, verifyDbConnection } from '../../src/db/pool.js';

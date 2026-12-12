@@ -8,6 +8,8 @@
  * 患者到达 → 生命体征采集 → AI分诊/鉴别 → 危急值识别 → 绿色通道 → 急诊检查
  */
 
+import './_entry';
+
 import { describe, it, expect } from 'bun:test';
 import { makeDoctorContext, emptyCtx } from '../unit/medical-tools/helpers.js';
 import { diagnosisSuggestionTool } from '@/medical-tools/cds/diagnosisSuggestion.js';

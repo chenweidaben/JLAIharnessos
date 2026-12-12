@@ -120,20 +120,27 @@ jobs:
       - name: 安装依赖
         run: bun install
       - name: 初始化数据库（按编号顺序执行全部迁移与种子）
+        # 集成作业必须使用独立测试库（jl_ci_it），不允许连服务默认库 jlmedaios：
+        # tests/integration/_guard.ts 对库名 jlmedaios 是 fail-closed（import 阶段抛错），
+        # 这样 CI 与本机口径一致，也避免「默认值悄悄接管」造成误连。
+        env:
+          CI_TEST_DB: jl_ci_it
         run: |
+          createdb -h 127.0.0.1 -U postgres "$CI_TEST_DB"
           shopt -s nullglob
           for f in deploy/postgres/init/*.sql; do
             if [ "$(basename "$f")" = "90-pgvector-optional.sql" ]; then
-              psql -h 127.0.0.1 -U postgres -d jlmedaios -f "$f" || echo "::warning::pgvector 扩展不可用，跳过可选向量迁移"
+              psql -h 127.0.0.1 -U postgres -d "$CI_TEST_DB" -f "$f" || echo "::warning::pgvector 扩展不可用，跳过可选向量迁移"
             else
               echo ">> $f"
-              psql -v ON_ERROR_STOP=1 -q -h 127.0.0.1 -U postgres -d jlmedaios -f "$f"
+              psql -v ON_ERROR_STOP=1 -q -h 127.0.0.1 -U postgres -d "$CI_TEST_DB" -f "$f"
             fi
           done
       - name: 启动 BFF 基座（P0 交易 E2E 需要，DEMO 内存兜底）
         env:
           DEMO_MODE: '1'
-          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jlmedaios
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jl_ci_it
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jl_ci_it
           PGSSLMODE: disable
         run: |
           bun run src/bff/server.ts > /tmp/bff-ci.log 2>&1 &
@@ -149,10 +156,12 @@ jobs:
             tail -n 60 /tmp/bff-ci.log || true
             exit 1
           fi
-      - name: 运行集成测试（TEST_REAL=1 连真实库）
+      - name: 运行集成测试（TEST_REAL=1 连独立测试库 jl_ci_it）
         env:
           TEST_REAL: '1'
-          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jlmedaios
+          # 显式注入：不留任何「回落默认库」的口子（_guard 也会二次校验）
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jl_ci_it
+          DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/jl_ci_it
           PGSSLMODE: disable
           BFF_BASE_URL: http://127.0.0.1:8080
         run: bun run test:integration

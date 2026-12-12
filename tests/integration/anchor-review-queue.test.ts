@@ -16,6 +16,8 @@
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 
 import { buildEnqueueSeed } from '../../src/bff/agents/anchorReviewQueue.js';
@@ -34,7 +36,8 @@ import {
   reviewAnchorItem,
 } from '../../src/db/repositories/anchorReviewRepo.js';
 
-const HAS_DB = Boolean(process.env.DATABASE_URL);
+// 基座 tests/integration/_entry 在 import 阶段强制校验显式测试库：无库/主库即抛错，不做 skip
+const HAS_DB = true;
 // audit.audit_logs.actor_id 是 uuid，测试操作者必须用合法 uuid（固定值便于按 actor 检索）
 const ACTOR = '00000000-0000-4000-8000-0000000000a1';
 const OTHER = '00000000-0000-4000-8000-0000000000a2';
@@ -120,7 +123,7 @@ async function expectCode(fn: () => Promise<unknown>, code: string): Promise<voi
   }
 }
 
-describe.skipIf(!HAS_DB)('S10 复核队列（真实 PG）', () => {
+describe('S10 复核队列（真实 PG）', () => {
   let baselineSeq = 0;
 
   beforeAll(async () => {

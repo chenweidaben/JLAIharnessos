@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 患者端住院费用视图集成测试（M50-A）
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, execTestCleanup, getDb, verifyDbConnection } from '../../src/db/pool.js';

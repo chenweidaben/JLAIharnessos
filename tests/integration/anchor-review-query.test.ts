@@ -15,6 +15,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 
 import { buildAnchorAlertSnapshot, compareBacklogOrder } from '../../src/bff/agents/anchorQueueQuery.js';
@@ -26,7 +28,8 @@ import {
   pageAnchorQueue,
 } from '../../src/db/repositories/anchorReviewRepo.js';
 
-const HAS_DB = Boolean(process.env.DATABASE_URL);
+// 基座 tests/integration/_entry 在 import 阶段强制校验显式测试库：无库/主库即抛错，不做 skip
+const HAS_DB = true;
 const DEPT = `S11查询科-${Math.random().toString(36).slice(2, 8)}`;
 const OTHER_DEPT = `${DEPT}-其它`;
 
@@ -82,7 +85,7 @@ async function insertRow(input: {
   return row;
 }
 
-describe.skipIf(!HAS_DB)('S11 复核队列查询（真实 PG）', () => {
+describe('S11 复核队列查询（真实 PG）', () => {
   beforeAll(async () => {
     const db = getDb();
     // 表缺失时自行应用 388 迁移，保证任何已连库环境都能自证（幂等 DDL）

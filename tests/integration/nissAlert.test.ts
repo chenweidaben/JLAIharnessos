@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - M46-B 院感自动工单纯函数+集成测试
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 import { closeDbForTest, getDb, verifyDbConnection } from '../../src/db/pool.js';
 import { buildAuthView, type AuthView } from '../../src/bff/view/userView.js';

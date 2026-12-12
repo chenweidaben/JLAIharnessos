@@ -8,6 +8,8 @@
  * 检验返回 → 危急值识别 → 警报推送 → 分级 → 处置建议 → 通知记录
  */
 
+import './_entry';
+
 import { describe, it, expect } from 'bun:test';
 import { emptyCtx } from '../unit/medical-tools/helpers.js';
 import { criticalValueAlertTool } from '@/medical-tools/cds/criticalValueAlert.js';

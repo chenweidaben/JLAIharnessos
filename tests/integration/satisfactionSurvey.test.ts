@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 患者满意度集成测试（M63-A）
  * Copyright (c) 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, execTestCleanup, verifyDbConnection } from '../../src/db/pool.js';

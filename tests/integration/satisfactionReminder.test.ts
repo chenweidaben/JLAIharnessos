@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 满意度提醒集成测试（M64-A）
  * Copyright (c) 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, execTestCleanup, verifyDbConnection, withTx } from '../../src/db/pool.js';

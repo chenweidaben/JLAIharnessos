@@ -17,6 +17,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,7 +36,8 @@ import {
   reviewAnchorItem,
 } from '../../src/db/repositories/anchorReviewRepo.js';
 
-const HAS_DB = Boolean(process.env.DATABASE_URL);
+// 基座 tests/integration/_entry 在 import 阶段强制校验显式测试库：无库/主库即抛错，不做 skip
+const HAS_DB = true;
 const DEPT = `S12C1科-${Math.random().toString(36).slice(2, 8)}`;
 const ACTOR = '00000000-0000-4000-8000-0000000000c1';
 
@@ -99,7 +102,7 @@ async function insertRow(input: {
   return id;
 }
 
-describe.skipIf(!HAS_DB)('S12-C1 status_since（真实 PG）', () => {
+describe('S12-C1 status_since（真实 PG）', () => {
   beforeAll(async () => {
     const db = getDb();
     const ready = await db`SELECT to_regclass('medmuse.anchor_review_queue') AS t`;

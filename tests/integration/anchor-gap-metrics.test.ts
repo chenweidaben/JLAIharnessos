@@ -6,6 +6,8 @@
  * - 日快照写到固定历史日期 2000-01-01，afterAll 删除该日期的快照行，
  *   不覆盖任何「今天」的真实快照（PK 为 日期+范围+科室+优先级）。
  */
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 
 import { buildEnqueueSeed } from '../../src/bff/agents/anchorReviewQueue.js';
@@ -26,7 +28,8 @@ import {
   reviewAnchorItem,
 } from '../../src/db/repositories/anchorReviewRepo.js';
 
-const HAS_DB = Boolean(process.env.DATABASE_URL);
+// 基座 tests/integration/_entry 在 import 阶段强制校验显式测试库：无库/主库即抛错，不做 skip
+const HAS_DB = true;
 const ACTOR = '00000000-0000-4000-8000-0000000000a1';
 const SNAPSHOT_DATE = '2000-01-01';
 const createdIds: string[] = [];
@@ -77,7 +80,7 @@ async function ensureMetricsTables(): Promise<boolean> {
   return anchorGapMetricsTablesReady();
 }
 
-describe.skipIf(!HAS_DB)('S10 看板指标（真实 PG）', () => {
+describe('S10 看板指标（真实 PG）', () => {
   let ready = false;
 
   beforeAll(async () => {

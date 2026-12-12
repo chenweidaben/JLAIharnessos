@@ -1,3 +1,5 @@
+import './_entry';
+
 ﻿/**
  * 健澜科技 jlmedaios - DRG 分组 Repository 集成测试（M3-D）
  *

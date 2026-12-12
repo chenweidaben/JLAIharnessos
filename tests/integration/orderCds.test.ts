@@ -5,6 +5,8 @@
  * afterAll 仅删 M18A_TEST 标签夹具。
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, getDb, verifyDbConnection } from '../../src/db/pool.js';

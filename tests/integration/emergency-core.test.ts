@@ -17,6 +17,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 
 import * as agg from '../../src/bff/aggregators/emergencyAggregator.js';

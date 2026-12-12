@@ -16,6 +16,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import './_entry';
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -38,7 +40,8 @@ import {
   recordAnchorAlertLedger,
 } from '../../src/db/repositories/anchorAlertLedgerRepo.js';
 
-const HAS_DB = Boolean(process.env.DATABASE_URL);
+// 基座 tests/integration/_entry 在 import 阶段强制校验显式测试库：无库/主库即抛错，不做 skip
+const HAS_DB = true;
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const DEPT_A = `S12C3甲-${SUFFIX}`;
 const DEPT_B = `S12C3乙-${SUFFIX}`;
@@ -111,7 +114,7 @@ function trackEntry(entry: AnchorAlertLedgerEntryInput): AnchorAlertLedgerEntryI
   return entry;
 }
 
-describe.skipIf(!HAS_DB)('S12-C3 告警台账（真实 PG）', () => {
+describe('S12-C3 告警台账（真实 PG）', () => {
   beforeAll(async () => {
     await apply390();
   });

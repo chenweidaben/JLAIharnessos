@@ -56,7 +56,7 @@
     "test": "bun test",
     "test:unit": "node scripts/ci/run-unit-tests.mjs",
     "eval:golden": "bun run scripts/ci/golden-gate.ts",
-    "test:integration": "bun test tests/integration",
+    "test:integration": "bun run scripts/ci/run-integration-tests.ts",
     "test:e2e": "bun test tests/e2e",
     "test:watch": "bun test --watch",
     "test:coverage": "bun test --coverage",

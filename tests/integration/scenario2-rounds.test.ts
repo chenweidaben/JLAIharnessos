@@ -8,6 +8,8 @@
  * 患者列表 → 选择患者 → 调阅病历/检验/医嘱 → AI查房建议 → 查房记录 → 新开医嘱
  */
 
+import './_entry';
+
 import { describe, it, expect } from 'bun:test';
 import { makeDoctorContext, emptyCtx } from '../unit/medical-tools/helpers.js';
 import { queryPatientTool } from '@/medical-tools/patient/queryPatient.js';

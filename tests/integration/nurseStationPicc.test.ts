@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 护士屏 PICC 块集成测试（M69-A）
  * Copyright (c) 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, execTestCleanup, verifyDbConnection } from '../../src/db/pool.js';

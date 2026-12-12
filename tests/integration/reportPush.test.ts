@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 报告推送集成测试（M19-B）
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, getDb, verifyDbConnection } from '../../src/db/pool.js';

@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 续方流转集成测试（M21-A）
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, verifyDbConnection } from '../../src/db/pool.js';

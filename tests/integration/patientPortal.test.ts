@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - 患者端门户集成测试（M80-A）
  * Copyright (c) 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, verifyDbConnection } from '../../src/db/pool.js';

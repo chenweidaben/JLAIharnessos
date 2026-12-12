@@ -10,6 +10,8 @@
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 import {
   closeDbForTest,

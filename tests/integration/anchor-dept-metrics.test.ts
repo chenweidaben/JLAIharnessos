@@ -10,6 +10,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +25,8 @@ import { closeDbForTest, execTestCleanup, getDb } from '../../src/db/pool.js';
 import { splitSqlStatements } from '../../src/db/migrate.js';
 import { readAnchorDeptMetricsLive, readAnchorGapMetricsLive } from '../../src/db/repositories/anchorGapMetricsRepo.js';
 
-const HAS_DB = Boolean(process.env.DATABASE_URL);
+// 基座 tests/integration/_entry 在 import 阶段强制校验显式测试库：无库/主库即抛错，不做 skip
+const HAS_DB = true;
 const DEPT_A = `S12C2甲科-${Math.random().toString(36).slice(2, 8)}`;
 const DEPT_B = `S12C2乙科-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -73,7 +76,7 @@ async function insertRow(input: {
   return id;
 }
 
-describe.skipIf(!HAS_DB)('S12-C2 科室维度指标（真实 PG）', () => {
+describe('S12-C2 科室维度指标（真实 PG）', () => {
   beforeAll(async () => {
     const db = getDb();
     const ready = await db`SELECT to_regclass('medmuse.anchor_review_queue') AS t`;

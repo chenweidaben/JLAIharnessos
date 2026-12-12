@@ -8,6 +8,8 @@
  * 医生开方 → 待审核 → CDS检查 → 药师审核 → 发药状态流转
  */
 
+import './_entry';
+
 import { describe, it, expect } from 'bun:test';
 import { createMedicalToolContext } from '../unit/medical-tools/helpers.js';
 import { createPrescriptionTool } from '@/medical-tools/pharmacy/createPrescription.js';

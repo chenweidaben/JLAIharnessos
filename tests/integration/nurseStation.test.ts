@@ -4,6 +4,8 @@
  * 真实 PG：ward 列表 200、单患者 workbench 200、无权限 403。
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, verifyDbConnection } from '../../src/db/pool.js';

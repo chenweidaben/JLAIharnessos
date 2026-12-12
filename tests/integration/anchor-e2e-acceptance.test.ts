@@ -7,38 +7,30 @@
  *   - 422 状态机拒绝（越级迁移、RESOLVED 后再动作）
  *
  * 口径：
- *  - 只连 `DATABASE_URL` 指向的独立集成库（jl_s10_it），**不触碰院内主库 jlmedaios**；
+ *  - 连接串由集成测试基座 `tests/integration/_entry` 统一校验（显式 TEST_DATABASE_URL /
+ *    显式 DATABASE_URL；指向院内主库 jlmedaios 时 import 阶段直接抛错，不 skip、不造数）；
  *  - beforeAll / afterAll 均 TRUNCATE 四张表（队列 / 事件 / 台账 / 日指标）恢复空表，
- *    使前后指标对比不受历史夹具残留干扰；
+ *    使前后指标对比不受历史夹具残留干扰；因含全局 TRUNCATE，本文件必须**独占批次**运行；
  *  - 断言全部走真实仓库 + 真实路由 handler（newCtx + admin 权限），不回显任何凭据；
  *  - 台账刻意**不写审计链**（audit.* 挂钩仍等 seq1647 备份授权）。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import './_entry';
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { LEDGER_HOSPITAL_DEPARTMENT } from '../../src/bff/agents/anchorAlertLedger.js';
-import { anchorReviewRoutes } from '../../src/bff/routes/anchorReview.js';
 import { newCtx } from '../../src/bff/middleware/auth.js';
+import { anchorReviewRoutes } from '../../src/bff/routes/anchorReview.js';
 import type { Ctx, RouteDef } from '../../src/bff/types.js';
 import { splitSqlStatements } from '../../src/db/migrate.js';
 import { closeDbForTest, execTestCleanup, getDb } from '../../src/db/pool.js';
 import { enqueueAnchorGap } from '../../src/db/repositories/anchorReviewRepo.js';
 
-const DB_URL = process.env.DATABASE_URL ?? '';
-/** 院内主库标识：本用例会 TRUNCATE 队列/台账，绝不能落在 jlmedaios 上 */
-const IS_MAIN_DB = /\/jlmedaios(\?|$)/.test(DB_URL);
-if (IS_MAIN_DB) {
-  // fail-closed：宁可整文件报错，也不允许「跳过」掩盖误连主库（r31 事故复盘）
-  throw new Error(
-    'anchor-e2e-acceptance 拒绝在院内主库 jlmedaios 上运行：请显式设置 DATABASE_URL 指向独立集成库（jl_s10_it）。'
-    + '注意仓库根 .env 的默认 DATABASE_URL 指向主库，直接 bun test 会被本守卫拦下。',
-  );
-}
-const HAS_DB = Boolean(DB_URL);
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const DEPT_A = `S13E2E甲-${SUFFIX}`;
 const DEPT_B = `S13E2E乙-${SUFFIX}`;
@@ -169,7 +161,7 @@ async function enqueue(tag: string, department: string, priority: 'P0' | 'P1' | 
   return seeded[tag];
 }
 
-describe.skipIf(!HAS_DB)('S13-C2 全链路端到端验收（真实 PG + 路由层）', () => {
+describe('S13-C2 全链路端到端验收（真实 PG + 路由层）', () => {
   let metricsBeforeClose: LiveMetricRow | null = null;
   let metricsAfterClose: LiveMetricRow | null = null;
 

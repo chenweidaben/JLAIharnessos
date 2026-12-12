@@ -7,6 +7,8 @@
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { beforeAll, describe, expect, it } from 'bun:test';
 
 const BASE = process.env.BFF_BASE_URL ?? 'http://127.0.0.1:8080';

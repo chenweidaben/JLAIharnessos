@@ -2,6 +2,8 @@
  * 健澜科技 jlmedaios - M83-A 护士屏手术核查块集成测试
  * Copyright (c) 杭州健澜科技有限公司
  */
+import './_entry';
+
 import { afterAll, describe, expect, it } from 'bun:test';
 
 import { closeDbForTest, execTestCleanup, getDb, verifyDbConnection } from '../../src/db/pool.js';

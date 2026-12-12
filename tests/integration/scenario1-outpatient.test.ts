@@ -8,6 +8,8 @@
  * 挂号 → 患者信息调阅 → AI辅助问诊 → 生成病历 → 开具医嘱/处方 → CDS检查 → 审核
  */
 
+import './_entry';
+
 import { describe, it, expect } from 'bun:test';
 import { makeDoctorContext, makeNurseContext } from '../unit/medical-tools/helpers.js';
 import { queryPatientTool } from '@/medical-tools/patient/queryPatient.js';

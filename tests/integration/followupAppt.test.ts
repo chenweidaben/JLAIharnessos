@@ -1,3 +1,5 @@
+import './_entry';
+
 ﻿/**
  * 健澜科技 jlmedaios - 复诊号源预约集成测试（M62-A）
  * Copyright (c) 杭州健澜科技有限公司
