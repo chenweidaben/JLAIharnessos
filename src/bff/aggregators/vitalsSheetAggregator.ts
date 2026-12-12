@@ -13,6 +13,8 @@
 
 import { assertVisitPatientBinding } from './orderCpoeAggregator.js';
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 export class VitalsSheetError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -51,13 +53,13 @@ function requireRange(name: string, v: number | undefined, min: number, max: num
 }
 
 function requireRoles(roles: string[], action: 'write' | 'read'): void {
-  if (roles.includes('admin')) return;
+  if (hasAdminRole(roles)) return;
   if (action === 'write') {
-    if (!roles.includes('nurse')) throw new VitalsSheetError(403, '体温单录入需护士角色');
+    if (!hasRole(roles, 'nurse')) throw new VitalsSheetError(403, '体温单录入需护士角色');
     return;
   }
   // read: nurse or doctor
-  if (!roles.includes('nurse') && !roles.includes('doctor')) {
+  if (!hasRole(roles, 'nurse') && !hasRole(roles, 'doctor')) {
     throw new VitalsSheetError(403, '无权查看体温单');
   }
 }

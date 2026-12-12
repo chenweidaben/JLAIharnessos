@@ -1,3 +1,5 @@
+import { hasAdminRole, hasRole } from '../authz.js';
+
 /**
  * 健澜AI原生医院操作系统OS - P1-6 院前住院管家
  *
@@ -95,13 +97,13 @@ function mustPre(id: string): PreAdmission {
 /** 解析 actor 对某 patientId 的操作权限与所需 scope。 */
 function assertAccess(actor: { roles: string[]; id: string }, patientId: string, scope: string): void {
   const roles = actor.roles;
-  if (roles.includes('admin') || roles.includes('nurse')) return;
-  if (roles.includes('patient')) {
+  if (hasAdminRole(roles) || hasRole(roles, 'nurse')) return;
+  if (hasRole(roles, 'patient')) {
     // patient 本人操作：actor.id 即 patientId（E2E 中自签 sub 与 patientId 对齐）
     if (actor.id === patientId) return;
     throw new ConciergeError(403, '患者只能操作本人预入院');
   }
-  if (roles.includes('family')) {
+  if (hasRole(roles, 'family')) {
     const key = `${patientId}|${actor.id}`;
     const auth = authorizations.get(key);
     if (!auth?.scope.includes(scope)) {
@@ -137,7 +139,7 @@ export function createPreAdmission(input: PreInput): PreAdmission {
 }
 
 export function checkIn(preAdmissionId: string, roles: string[], now: number): PreAdmission {
-  if (!roles.includes('nurse') && !roles.includes('admin')) {
+  if (!hasRole(roles, 'nurse') && !hasAdminRole(roles)) {
     throw new ConciergeError(403, '到院报到需护士站确认');
   }
   const p = mustPre(preAdmissionId);
@@ -173,7 +175,7 @@ export interface EduInput { preAdmissionId: string; topic: string; content: stri
 export function pushEducation(input: EduInput): EducationPush {
   const p = mustPre(input.preAdmissionId);
   // 护士可主动推送；患者/家属本人也可请求推送
-  if (!input.roles.includes('nurse') && !input.roles.includes('admin')) {
+  if (!hasRole(input.roles, 'nurse') && !hasAdminRole(input.roles)) {
     assertAccess({ roles: input.roles, id: input.actorId }, p.patientId, 'education');
   }
   seq += 1;
@@ -224,7 +226,7 @@ export function bookExam(input: BookInput): ExamBooking {
 // ---------- 5) 家属授权 ----------
 export interface AuthInput { patientId: string; familyMemberId: string; familyMemberName: string; scope: string[]; roles: string[]; actorId: string; }
 export function grantAuthorization(input: AuthInput): Authorization {
-  if (!input.roles.includes('admin') && input.actorId !== input.patientId) {
+  if (!hasAdminRole(input.roles) && input.actorId !== input.patientId) {
     // 只能患者本人或 admin 授权
     throw new ConciergeError(403, '仅患者本人或管理员可授权家属代办');
   }

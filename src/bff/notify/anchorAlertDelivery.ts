@@ -30,6 +30,7 @@ import {
   type DeliveryBreakerSnapshot,
   DeliveryCircuitBreaker,
 } from './deliveryCircuitBreaker.js';
+import { recordDeliveryScan } from './deliveryHealth.js';
 import { type AnchorSlaAlertEvent,getNotifyConfig } from './notifyChannels.js';
 
 /**
@@ -238,6 +239,33 @@ export function setAnchorDeliveryDispatcher(dispatcher: AlertDeliveryDispatcher 
  * 只有显式 `ANCHOR_ALERT_WEBHOOK_ALLOW_EXTERNAL=1` 指向真实渠道才会真正 POST。
  */
 export async function deliverAnchorAlerts(
+  ev: AnchorSlaAlertEvent,
+  options: {
+    now?: Date;
+    mode?: AnchorDeliveryMode;
+    switches?: { anchorSla: boolean; anchorP0Backlog: boolean };
+    /** 是否启用连续失败熔断（默认 true；单测可关掉以验证单轮语义） */
+    breaker?: boolean;
+  } = {},
+): Promise<AnchorAlertDeliveryReport> {
+  const report = await deliverAnchorAlertsInner(ev, options);
+  // S18-C1：每轮扫描结束后写一条近窗样本，供 /metrics/live 值班单页聚合；
+  // 样本字段全部取自本轮报告（不二次推算），时刻取服务端时钟。
+  recordDeliveryScan({
+    mode: report.mode,
+    attempted: report.attempted,
+    delivered: report.delivered,
+    deduped: report.deduped,
+    failed: report.failed,
+    skippedByBreaker: report.skippedByBreaker,
+    fallback: report.fallback,
+    breakerAlerted: report.breakerAlerted,
+    at: (options.now ?? new Date()).toISOString(),
+  });
+  return report;
+}
+
+async function deliverAnchorAlertsInner(
   ev: AnchorSlaAlertEvent,
   options: {
     now?: Date;

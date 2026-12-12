@@ -17,6 +17,8 @@
 
 import * as smCrypto from 'sm-crypto';
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 const { sm2, sm3 } = smCrypto;
 
 export type ClinicalObjectType = 'emr' | 'order' | 'nursing-record';
@@ -88,15 +90,15 @@ function stampTsa(digest: string, now: number): TsaStamp {
 
 /** 角色权限：doctor→emr/order，nurse→nursing-record，admin→全部。 */
 function assertSignRole(roles: string[], objectType: ClinicalObjectType): void {
-  if (roles.includes('admin')) return;
+  if (hasAdminRole(roles)) return;
   if (objectType === 'nursing-record') {
-    if (!roles.includes('nurse')) {
+    if (!hasRole(roles, 'nurse')) {
       throw new ClinicalSignatureError(403, '护理记录需护士角色签名');
     }
     return;
   }
   // emr / order
-  if (!roles.includes('doctor')) {
+  if (!hasRole(roles, 'doctor')) {
     throw new ClinicalSignatureError(403, '病历/医嘱需医生角色签名');
   }
 }

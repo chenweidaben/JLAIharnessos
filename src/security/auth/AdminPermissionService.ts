@@ -43,6 +43,8 @@ import {
   type RiskLevelValue,
 } from './PermissionConfigStore';
 
+import { hasAnyRole, hasRole } from '../../bff/authz.js';
+
 export type { PermissionOperator } from './PermissionConfigStore';
 
 /** 条目详情（含覆盖与角色定制范围） */
@@ -273,7 +275,7 @@ export class AdminPermissionService {
 
     // 覆盖层为权威授权
     const effectiveRoles = effectiveEntry?.allowedRoles ?? [];
-    const overlayAllows = user.roles.some((r) => effectiveRoles.includes(r));
+    const overlayAllows = hasAnyRole({ roles: user.roles }, effectiveRoles);
 
     if (!overlayAllows) {
       return {
@@ -313,7 +315,7 @@ export class AdminPermissionService {
 
   /** 校验操作人具备 SYSTEM_ADMIN，否则拒绝（未登录或非管理员 403） */
   private assertAdmin(operator: PermissionOperator): void {
-    if (!operator.roles.includes(RoleCode.SYSTEM_ADMIN)) {
+    if (!hasRole(operator.roles, RoleCode.SYSTEM_ADMIN)) {
       throw new PermissionDeniedError('权限不足：仅系统管理员可配置权限', {
         operatorId: operator.userId,
         operatorRoles: operator.roles,

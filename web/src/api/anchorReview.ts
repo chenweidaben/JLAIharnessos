@@ -162,6 +162,31 @@ export interface AnchorAlertScanResult extends AnchorAlertSnapshot {
   delivery?: AnchorAlertDeliveryView;
 }
 
+/** S18-C1 值班健康度：近窗聚合（服务端按轮求和，前端只展示） */
+export interface AnchorDeliveryHealthWindow {
+  windowSize: number;
+  scans: number;
+  attempted: number;
+  delivered: number;
+  deduped: number;
+  failed: number;
+  skippedByBreaker: number;
+  fallbackTargetNotReady: number;
+  fallbackCircuitOpen: number;
+  breakerAlerted: number;
+  lastScanAt: string | null;
+  lastMode: AnchorDeliveryMode | null;
+}
+
+/** S18-C1 值班健康度视图（`/metrics/delivery` / `/metrics/live` 的 delivery 段原样返回） */
+export interface AnchorDeliveryHealth {
+  available: boolean;
+  reason: 'no-scans-yet' | null;
+  mode: AnchorDeliveryMode | null;
+  breaker: AnchorDeliveryBreakerSnapshot;
+  window: AnchorDeliveryHealthWindow | null;
+}
+
 /** S12-C3 告警台账行（独立表，不写审计链） */
 export type AnchorAlertKind = 'SLA_OVERDUE' | 'P0_BACKLOG';
 export type AnchorAlertLedgerStatus = 'OPEN' | 'ACKED' | 'ESCALATED' | 'RESOLVED';
@@ -270,9 +295,19 @@ export function claimNextAnchorItems(
   return post<{ items: AnchorQueueItem[]; claimed: number }>(`${BASE}/queue/claim-next`, payload);
 }
 
+/**
+ * 值班健康度（S18-C1）：熔断态 + 剩余冷却 + 近窗投递计数，全部服务端聚合。
+ *
+ * 注意：进程启动后尚未扫描时服务端返回 **503**（不返回假零），调用方必须按降级处理
+ * （见 useAnchorReviewBoard：catch 后置 null，面板显示「暂无投递数据」）。
+ */
+export function getAnchorMetricsDelivery(signal?: AbortSignal): Promise<AnchorDeliveryHealth> {
+  return get<AnchorDeliveryHealth>(`${BASE}/metrics/delivery`, undefined, signal);
+}
+
 /** 实时四桶指标（全院） */
-export function getAnchorMetricsLive(signal?: AbortSignal): Promise<{ rows: AnchorMetricRow[] }> {
-  return get<{ rows: AnchorMetricRow[] }>(`${BASE}/metrics/live`, undefined, signal);
+export function getAnchorMetricsLive(signal?: AbortSignal): Promise<{ rows: AnchorMetricRow[]; delivery?: AnchorDeliveryHealth }> {
+  return get<{ rows: AnchorMetricRow[]; delivery?: AnchorDeliveryHealth }>(`${BASE}/metrics/live`, undefined, signal);
 }
 
 /**

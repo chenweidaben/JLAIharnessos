@@ -37,6 +37,8 @@ import {
 } from '../aggregators/patientMuseAggregator.js';
 import { rootLogger } from '../../core/logging/Logger.js';
 
+import { hasRole } from '../authz.js';
+
 /** DB 演示模式：返回样例健康画像，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
@@ -66,8 +68,8 @@ export function resolvePatientMuseTarget(
   if (!patientId) {
     return { forbidden: '缺少患者标识 patientId' };
   }
-  const isDoctor = user.roles.includes('doctor');
-  const isPatient = user.roles.includes('patient');
+  const isDoctor = hasRole(user.roles, 'doctor');
+  const isPatient = hasRole(user.roles, 'patient');
 
   if (isDoctor) return { allowed: patientId };
   if (isPatient && user.id === patientId) return { allowed: patientId };

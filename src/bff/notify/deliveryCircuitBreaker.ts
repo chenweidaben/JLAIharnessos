@@ -12,6 +12,24 @@
  *  - 只对「真实外发渠道」有意义（dry-run 不会失败）；是否启用由编排层决定（默认阈值 3）；
  *  - 时钟可注入，测试零等待。
  *
+ * 进程重启语义（S18-C3，明确取舍而非隐式行为）：
+ *
+ *  1) **重启即清零**：`failures / trippedAtMs / alertsEmitted / lastFailureAtMs / lastSuccessAtMs`
+ *     全部是实例字段，进程退出即丢弃；新进程从「未熔断、0 次失败、0 次告警」开始，
+ *     `snapshot().cooldownRemainingMs` 也必然为 0（不存在跨重启的冷却窗口）。
+ *  2) **不做持久化**（与 `/metrics/live` 的 delivery 近窗数据同一口径），理由三条：
+ *     a. 熔断保护的是「单进程内的出口带宽与日志噪声」——重启后第一轮 `/alerts/scan`
+ *        会重新真实探测出口，陈旧状态没有参考价值；
+ *     b. 持久化会把「陈旧跳闸」跨重启粘住：出口已修好但库里还写着 tripped，
+ *        运维必须先手工复位才能恢复投递，属于把故障放大；
+ *     c. 本轮硬约束是院内库零写入 + 审计链未授权，任何新的持久化面都不可引入。
+ *  3) **一次性告警的口径**：`alertsEmitted` 按「跳闸事件」计数，同一跳闸事件期间
+ *     后续失败轮只累加 `failures` 而不重复告警（`recordFailure` 返回 false）；
+ *     冷却半开后再失败 → 重新跳闸，属于**新的一次跳闸事件**，计数 +1 并再次告警，
+ *     这不是「重复发同一条」，而是新事件。重启后计数从 0 重算，同理。
+ *  4) 观测侧：重启后 `/metrics/delivery` 返回 503（`reason='no-scans-yet'`）、
+ *     `/metrics/live` 的 delivery 段 `available=false / window=null`，前端不补零、不推算。
+ *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 

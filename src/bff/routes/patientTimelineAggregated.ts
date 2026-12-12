@@ -19,6 +19,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof TimelineError) {
     const s = err.status;
@@ -31,7 +33,7 @@ function mapError(err: unknown): Response {
 const pid = (c: Ctx): string => String(c.params?.patientId ?? '');
 
 function assertPatientScope(roles: string[], actorId: string, patientId: string): void {
-  if (roles.includes('patient') && actorId !== patientId) {
+  if (hasRole(roles, 'patient') && actorId !== patientId) {
     throw new TimelineError(403, `患者 ${actorId} 无权访问 ${patientId} 的时间线`);
   }
 }

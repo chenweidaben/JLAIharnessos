@@ -24,6 +24,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasAnyRole, hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof NqiError) {
     const s = err.status;
@@ -35,8 +37,8 @@ function mapError(err: unknown): Response {
 
 function requireNurse(c: Ctx): void {
   const roles = c.user?.roles ?? [];
-  if (roles.includes('doctor') && !roles.includes('admin')) throw new NqiError(403, 'doctor 不能上报 NQI 事件');
-  if (!roles.some((r) => r === 'nurse' || r === 'admin')) throw new NqiError(403, '需 nurse/admin 上报');
+  if (hasRole(roles, 'doctor') && !hasAdminRole(roles)) throw new NqiError(403, 'doctor 不能上报 NQI 事件');
+  if (!hasAnyRole({ roles }, ['nurse', 'admin'])) throw new NqiError(403, '需 nurse/admin 上报');
 }
 
 const eid = (c: Ctx): string => String(c.params?.eventId ?? '');

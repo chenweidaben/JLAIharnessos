@@ -24,6 +24,8 @@ import {
   type AdminExperienceInput,
 } from '../aggregators/adminMuseAggregator';
 
+import { hasAdminRole } from '../authz.js';
+
 /* ------------------------------------------------------------------ */
 /* 冷启动演示语料（仅当该员工在图谱中尚无任何沉淀时播种一次）            */
 /* ------------------------------------------------------------------ */
@@ -67,7 +69,7 @@ export const adminMuseRoutes: RouteDef[] = [
 
       // 权限：仅 admin 可访问个人管理智能体
       const roles: string[] = c.user?.roles ?? [];
-      if (!roles.includes('admin')) {
+      if (!hasAdminRole(roles)) {
         return json(
           fail(ErrorCode.FORBIDDEN, '权限不足：仅管理员可访问个人管理智能体', c.traceId),
           403,

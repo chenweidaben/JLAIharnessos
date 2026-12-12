@@ -29,6 +29,8 @@ import { toText } from '../../db/rowText.js';
 import { rootLogger } from '../../core/logging/Logger.js';
 
 
+import { hasAdminRole } from '../authz.js';
+
 /** 无 DB 演示模式：返回样例决策经验，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
@@ -54,7 +56,7 @@ export function resolveMuseAdminTarget(
   user: MuseAdminUser,
   queryStaffId: string | null | undefined,
 ): { staffId: string } | { forbidden: string } {
-  if (!user.roles.includes('admin')) {
+  if (!hasAdminRole(user.roles)) {
     return { forbidden: '权限不足：仅管理员可访问 MUSE 决策经验页' };
   }
   const requested = (queryStaffId ?? '').trim();

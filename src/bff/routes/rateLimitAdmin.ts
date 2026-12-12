@@ -16,9 +16,11 @@ import {
   listStatus,
 } from '../aggregators/loginLockoutAggregator.js';
 
+import { hasAdminRole } from '../authz.js';
+
 function requireAdmin(c: Ctx): Response | null {
   const roles = c.user?.roles ?? [];
-  if (!roles.includes('admin')) return json(fail(ErrorCode.FORBIDDEN, '仅 admin 可操作限流状态'), 403);
+  if (!hasAdminRole(roles)) return json(fail(ErrorCode.FORBIDDEN, '仅 admin 可操作限流状态'), 403);
   return null;
 }
 

@@ -1,3 +1,5 @@
+import { hasRole } from '../authz.js';
+
 /**
  * 健澜AI原生医院操作系统OS - P2-1 病历版本管理（电子病历 5 级合规核心）
  *
@@ -65,10 +67,10 @@ function must(noteId: string): EmrNote {
 }
 
 function isClinicalWriter(roles: string[]): boolean {
-  return roles.includes('resident') || roles.includes('doctor') || roles.includes('attending') || roles.includes('chief');
+  return hasRole(roles, 'resident') || hasRole(roles, 'doctor') || hasRole(roles, 'attending') || hasRole(roles, 'chief');
 }
 function isSenior(roles: string[]): boolean {
-  return roles.includes('attending') || roles.includes('chief');
+  return hasRole(roles, 'attending') || hasRole(roles, 'chief');
 }
 
 function diff(a: NoteContent, b: NoteContent): DiffEntry[] {

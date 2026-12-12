@@ -358,6 +358,9 @@ export const useAuthStore = create<AuthState>()((set, get) => {
   },
 
   hasRole: (code) => {
+    // 仅 UI 显隐判定（按钮/菜单可见性），非授权：真正的授权由服务端
+    // authz.decideRoleAccess / requireRole 判定，前端结果不可作为访问依据。
+    // S18-C2 全仓盘点棘轮把本文件列为唯一 web 侧白名单。
     const { roles } = get();
     const list = Array.isArray(code) ? code : [code];
     return list.some((c) => roles.includes(c));

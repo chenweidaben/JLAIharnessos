@@ -1,3 +1,5 @@
+import { hasRole } from '../authz.js';
+
 /**
  * 健澜AI原生医院操作系统OS - P0-2 医嘱 CPOE 交易聚合器
  *
@@ -154,7 +156,7 @@ export function assertCan(actor: CpoeActor, action: 'write' | 'review' | 'execut
   const perms = actor.permissions ?? [];
   const adminWildcard = perms.includes('*');
   if (action === 'write') {
-    if (adminWildcard || roles.includes('doctor') || perms.includes('inpatient_order:write')) {
+    if (adminWildcard || hasRole(roles, 'doctor') || perms.includes('inpatient_order:write')) {
       return;
     }
     throw new OrderCpoeError(403, '权限不足：医嘱开立需医生角色或 inpatient_order:write 权限');
@@ -162,7 +164,7 @@ export function assertCan(actor: CpoeActor, action: 'write' | 'review' | 'execut
   if (action === 'review') {
     if (
       adminWildcard ||
-      roles.includes('pharmacist') ||
+      hasRole(roles, 'pharmacist') ||
       perms.includes('inpatient_order:review') ||
       perms.includes('pharmacy:review')
     ) {
@@ -173,8 +175,8 @@ export function assertCan(actor: CpoeActor, action: 'write' | 'review' | 'execut
   // execute（护士床旁执行 / 药师发药 / admin 通配）
   if (
     adminWildcard ||
-    roles.includes('nurse') ||
-    roles.includes('pharmacist') ||
+    hasRole(roles, 'nurse') ||
+    hasRole(roles, 'pharmacist') ||
     perms.includes('inpatient_order:administer') ||
     perms.includes('mobile_nursing:execute')
   ) {

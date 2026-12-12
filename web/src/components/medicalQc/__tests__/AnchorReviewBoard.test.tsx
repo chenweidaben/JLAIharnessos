@@ -17,6 +17,8 @@ import type {
   AnchorAlertScanResult,
   AnchorAlertSnapshot,
   AnchorDeliveryBreakerSnapshot,
+  AnchorDeliveryHealth,
+  AnchorDeliveryHealthWindow,
   AnchorDeliveryTransport,
   AnchorMetricRow,
   AnchorQueueItem,
@@ -26,6 +28,7 @@ import type {
 vi.mock('@/api/anchorReview', () => ({
   listAnchorQueue: vi.fn(),
   getAnchorMetricsLive: vi.fn(),
+  getAnchorMetricsDelivery: vi.fn(),
   getAnchorDeptMetrics: vi.fn(),
   getAnchorAlerts: vi.fn(),
   getAnchorAlertLedger: vi.fn(),
@@ -222,6 +225,36 @@ function scanResult(delivery: AnchorAlertDeliveryView): AnchorAlertScanResult {
   };
 }
 
+/** S18-C1 近窗聚合默认值（用例按需覆盖） */
+function healthWindow(over: Partial<AnchorDeliveryHealthWindow> = {}): AnchorDeliveryHealthWindow {
+  return {
+    windowSize: 50,
+    scans: 5,
+    attempted: 6,
+    delivered: 2,
+    deduped: 1,
+    failed: 3,
+    skippedByBreaker: 1,
+    fallbackTargetNotReady: 0,
+    fallbackCircuitOpen: 1,
+    breakerAlerted: 1,
+    lastScanAt: '2026-12-13T05:20:00.000Z',
+    lastMode: 'webhook',
+    ...over,
+  };
+}
+
+function healthOf(over: Partial<AnchorDeliveryHealth> = {}): AnchorDeliveryHealth {
+  return {
+    available: true,
+    reason: null,
+    mode: 'webhook',
+    breaker: breakerSnapshot(),
+    window: healthWindow(),
+    ...over,
+  };
+}
+
 function primeHappyPath(items: AnchorQueueItem[] = [P0_OVERDUE], total = items.length): void {
   mocked.listAnchorQueue.mockResolvedValue(queuePage(items, total));
   mocked.getAnchorMetricsLive.mockResolvedValue({ rows: metricRows() });
@@ -251,6 +284,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   // 默认台账为空（可用）：单个用例再按需覆盖为空表/缺表降级/有行
   mocked.getAnchorAlertLedger.mockResolvedValue(ledgerResponse());
+  // 默认健康度不可用（模拟服务端 503：进程启动后尚未扫描）→ 面板走降级文案
+  mocked.getAnchorMetricsDelivery.mockRejectedValue(new ApiError('投递健康度暂不可用：尚未扫描', 50300));
 });
 
 describe('AnchorReviewBoard', () => {
@@ -538,6 +573,50 @@ describe('AnchorReviewBoard', () => {
     expect(text).toContain('off（默认关闭 · 零外发）');
     expect(text).toContain('未触达出口（本轮无 HTTP 请求）');
     expect(text).toContain('本轮 2 条全部未外发');
+  });
+
+  it('S18-C1 值班健康度缺数：503 时走降级文案，不展示任何计数', async () => {
+    primeHappyPath();
+    // beforeEach 已把 getAnchorMetricsDelivery 设为拒绝（50300）
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('投递健康度暂不可用：服务端 /metrics/delivery 返回 503')).toBeInTheDocument();
+    const panel = screen.getByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    const text = panel?.textContent ?? '';
+    // 降级时不得出现任何「近 N 轮：投放 x」这类计数（绝不补零）
+    expect(text).not.toContain('近 5 轮');
+    expect(text).not.toContain('投放 0');
+    expect(text).toContain('本卡片不补零、不推算');
+  });
+
+  it('S18-C1 值班健康度熔断态：展示服务端熔断快照与近窗计数', async () => {
+    primeHappyPath();
+    mocked.getAnchorMetricsDelivery.mockResolvedValue(
+      healthOf({
+        breaker: breakerSnapshot({
+          consecutiveFailures: 3,
+          tripped: true,
+          trippedAt: '2026-12-13T05:16:00.000Z',
+          cooldownRemainingMs: 240_000,
+          alertsEmitted: 1,
+          lastFailureAt: '2026-12-13T05:15:00.000Z',
+        }),
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText(/通道熔断中：连续失败 3\/3，剩余冷却 4 分钟/)).toBeInTheDocument();
+    const panel = screen.getByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    const text = panel?.textContent ?? '';
+    expect(text).toContain('近 5 轮：投放 6 / 成功 2 / 去重 1 / 失败 3 / 因熔断跳过 1');
+    expect(text).toContain('回落 off：出口未就绪 0 次 / 熔断打开 1 次');
+    expect(text).toContain('一次性熔断告警：近窗 1 次');
+    expect(text).toContain('最近失败：2026/12/13 13:15:00');
+    // 剩余冷却直接取自服务端快照（240000ms → 4 分钟）
+    expect(text).toContain('剩余冷却 4 分钟');
   });
 });
 

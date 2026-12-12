@@ -16,6 +16,8 @@
 
 import { toText } from '../../db/rowText.js';
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 export class FhirR4Error extends Error {
   constructor(public status: number, public code: string, message: string) {
     super(message);
@@ -66,8 +68,8 @@ function extractPatientId(res: Record<string, unknown>): string | null {
 
 function assertPatientAccess(rt: string, res: Record<string, unknown>, roles: string[], actorId: string): void {
   if (ADMIN_RESOURCES.has(rt) || rt === 'Patient') return;
-  if (roles.includes('doctor') || roles.includes('nurse') || roles.includes('admin')) return;
-  if (roles.includes('patient')) {
+  if (hasRole(roles, 'doctor') || hasRole(roles, 'nurse') || hasAdminRole(roles)) return;
+  if (hasRole(roles, 'patient')) {
     const pid = extractPatientId(res);
     if (pid && pid !== actorId) {
       throw new FhirR4Error(403, 'forbidden', `患者 ${actorId} 无权访问 Patient/${pid} 的 ${rt} 资源`);
@@ -108,7 +110,7 @@ export function listResources(rt: string, roles: string[], actorId: string): { r
   const s = rtStore(rt);
   let arr = [...s.values()];
   // patient 角色仅能看自己
-  if (roles.includes('patient') && !roles.includes('doctor') && !roles.includes('nurse') && !roles.includes('admin')) {
+  if (hasRole(roles, 'patient') && !hasRole(roles, 'doctor') && !hasRole(roles, 'nurse') && !hasAdminRole(roles)) {
     arr = arr.filter((r) => {
       const pid = extractPatientId(r);
       return pid === null || pid === actorId;

@@ -14,6 +14,8 @@
 
 import { assertVisitPatientBinding } from './orderCpoeAggregator.js';
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 export class OrderSheetPrintError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -46,8 +48,8 @@ const modeCount = new Map<string, number>();
 let printSeq = 0;
 
 function requireRoles(roles: string[]): void {
-  if (roles.includes('admin')) return;
-  if (!roles.includes('doctor') && !roles.includes('nurse')) {
+  if (hasAdminRole(roles)) return;
+  if (!hasRole(roles, 'doctor') && !hasRole(roles, 'nurse')) {
     throw new OrderSheetPrintError(403, '医嘱单打印需医生或护士角色');
   }
 }

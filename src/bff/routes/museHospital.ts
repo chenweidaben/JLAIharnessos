@@ -32,6 +32,8 @@ import { toText } from '../../db/rowText.js';
 import { rootLogger } from '../../core/logging/Logger.js';
 
 
+import { hasAdminRole } from '../authz.js';
+
 /** 无 DB 演示模式：走进程内样例，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
@@ -52,7 +54,7 @@ interface HospitalUser {
 export function requireHospitalDean(user: HospitalUser | null): boolean {
   if (!user) return false;
   const hay = (user.roles ?? []).join(' ').toLowerCase();
-  if (user.roles.includes('admin')) return true;
+  if (hasAdminRole(user.roles)) return true;
   if (hay.includes('dean') || (user.roles ?? []).some((r) => r.includes('院长'))) {
     return true;
   }

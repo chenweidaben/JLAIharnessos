@@ -22,6 +22,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasAnyRole, hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof TriageError) {
     const s = err.status;
@@ -36,7 +38,7 @@ const qid = (c: Ctx): string => String(c.params?.id ?? '');
 function assertPatientScope(c: Ctx, targetPatientId: string): void {
   const roles = c.user?.roles ?? [];
   const actorId = c.user?.id ?? '';
-  if (roles.includes('patient') && actorId !== targetPatientId) {
+  if (hasRole(roles, 'patient') && actorId !== targetPatientId) {
     throw new TriageError(403, `患者 ${actorId} 无权访问 ${targetPatientId} 的数据`);
   }
 }
@@ -49,7 +51,7 @@ export const smartTriageV2Routes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         const roles = c.user?.roles ?? [];
-        if (roles.includes('doctor') && !roles.includes('admin')) throw new TriageError(403, 'doctor 不能创建预问诊问卷');
+        if (hasRole(roles, 'doctor') && !hasAdminRole(roles)) throw new TriageError(403, 'doctor 不能创建预问诊问卷');
         const b = (await c.body()) as Record<string, unknown>;
         const patientId = toText(b.patientId ?? '');
         assertPatientScope(c, patientId);
@@ -100,7 +102,7 @@ export const smartTriageV2Routes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         const roles = c.user?.roles ?? [];
-        if (!roles.some((r) => r === 'doctor' || r === 'admin')) throw new TriageError(403, 'review 需 doctor/admin');
+        if (!hasAnyRole({ roles }, ['doctor', 'admin'])) throw new TriageError(403, 'review 需 doctor/admin');
         return json(ok(reviewQuestionnaire(qid(c))));
       } catch (e) { return mapError(e); }
     },

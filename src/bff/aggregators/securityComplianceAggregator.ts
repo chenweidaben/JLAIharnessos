@@ -22,6 +22,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import { hasAnyRole } from '../authz.js';
+
 /* ============================== 类型定义 ============================== */
 
 /** 合规结论（红 / 黄 / 绿） */
@@ -228,7 +230,7 @@ export function checkTwoFactorAuth(
       detail: `账号 ${userId} 未在 IAM 快照中登记，无法核验双因素状态（疑似游离账号）`,
     };
   }
-  const required = profile.roles.some((r) => MFA_REQUIRED_ROLES.has(r));
+  const required = hasAnyRole({ roles: profile.roles }, [...MFA_REQUIRED_ROLES]);
   const compliant = !required || profile.mfaEnabled;
   let status: ComplianceStatus = 'pass';
   if (required && !profile.mfaEnabled) status = 'fail';

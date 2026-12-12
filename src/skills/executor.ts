@@ -13,6 +13,7 @@
  */
 
 import type { LoadedSkill, SkillManifest, SkillStep } from './types';
+import { hasAnyRole } from '../bff/authz.js';
 import { toText } from '../db/rowText.js';
 
 
@@ -234,7 +235,9 @@ export async function executeSkill(
   };
 
   // 1) 角色校验（RBAC）
-  const roleAllowed = manifest.roles.some((r) => ctx.user.roles.includes(r));
+  // S18-C2：委托 authz.hasAnyRole（唯一角色判定入口），此处不再自写 roles.some/includes；
+  // 角色判定不做 admin 豁免（技能清单声明的角色必须真实命中）。
+  const roleAllowed = hasAnyRole({ roles: ctx.user.roles }, manifest.roles);
   if (!roleAllowed) {
     audit('authorize', 'denied', `角色 ${ctx.user.roles.join(',')} 不在 ${manifest.roles.join(',')}`);
     return {

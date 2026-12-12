@@ -127,6 +127,19 @@ export function isAdminSubject(subject: AuthzSubject | null | undefined): boolea
   return subject?.roles.includes('admin') ?? false;
 }
 
+/**
+ * 角色列表里是否含 admin（S18-C2 全仓收口用：给只拿到 `roles[]` 的历史调用点一个统一出口，
+ * 避免各模块继续自写角色数组成员判定）。null/undefined 一律 false。
+ */
+export function hasAdminRole(roles: readonly string[] | null | undefined): boolean {
+  return roles?.includes('admin') ?? false;
+}
+
+/** 角色列表里是否含指定角色（等价于对角色数组做成员判定，语义不叠加任何豁免） */
+export function hasRole(roles: readonly string[] | null | undefined, code: string): boolean {
+  return roles?.includes(code) ?? false;
+}
+
 /** 是否具备任一角色（仅表达角色归属，不用于权限码判定；实现委托 decideRoleAccess，避免两套判定） */
 export function hasAnyRole(subject: AuthzSubject | null | undefined, roles: readonly string[]): boolean {
   return decideRoleAccess(subject, roles).allowed;

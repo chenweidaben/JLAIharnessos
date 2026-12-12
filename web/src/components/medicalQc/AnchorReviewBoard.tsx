@@ -255,7 +255,7 @@ export default function AnchorReviewBoard() {
   const [reviewForm] = Form.useForm<{ outcome: AnchorOutcome; note: string }>();
   const [closeForm] = Form.useForm<{ closeReason: AnchorCloseReason; note?: string }>();
 
-  const { rows, filters, alerts, metrics, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, lastDelivery, scanAlertReceivedAt, loading, refreshing, error, pendingAction } = board;
+  const { rows, filters, alerts, metrics, deliveryHealth, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, lastDelivery, scanAlertReceivedAt, loading, refreshing, error, pendingAction } = board;
 
   /** SLA 超期 id 集合：标记由服务端告警快照给出，前端不重算 */
   const overdueIds = useMemo(
@@ -755,6 +755,63 @@ export default function AnchorReviewBoard() {
                       : lastDelivery.transport.lastRequest === null
                         ? `尚未发起请求（累计 ${lastDelivery.transport.calls} 次）`
                         : `${lastDelivery.transport.lastRequest.url} · ${lastDelivery.transport.lastRequest.bodyBytes}B · ${formatTime(lastDelivery.transport.lastRequest.at)}（累计 ${lastDelivery.transport.calls} 次）`}
+                  </Text>
+                </Space>
+              )}
+            </Card>
+
+            <Card
+              style={{ marginBottom: 16 }}
+              title="值班健康度（近窗聚合 · 服务端返回 · 前端不重算）"
+              extra={
+                <Text type="secondary">
+                  {deliveryHealth === null
+                    ? '投递健康度不可用'
+                    : deliveryHealth.window === null
+                      ? '暂无数据'
+                      : `最近扫描 ${formatTime(deliveryHealth.window.lastScanAt ?? '')} · 窗口 ${deliveryHealth.window.scans}/${deliveryHealth.window.windowSize} 轮`}
+                </Text>
+              }
+            >
+              {deliveryHealth === null ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="投递健康度暂不可用：服务端 /metrics/delivery 返回 503"
+                  description="进程启动后尚未执行告警扫描（或该端点被降级），本卡片不补零、不推算；请先执行一次「扫描 SLA / P0 告警」。"
+                />
+              ) : deliveryHealth.available === false || deliveryHealth.window === null ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="暂无投递数据：进程启动后尚未扫描"
+                  description="服务端明确标记 available=false（reason=no-scans-yet），因此不展示任何计数；扫描一次后本卡片自动可用。"
+                />
+              ) : (
+                <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                  <Alert
+                    type={deliveryHealth.breaker.tripped ? 'error' : 'success'}
+                    showIcon
+                    message={deliveryHealth.breaker.tripped
+                      ? `通道熔断中：连续失败 ${deliveryHealth.breaker.consecutiveFailures}/${deliveryHealth.breaker.threshold}，剩余冷却 ${formatCooldown(deliveryHealth.breaker.cooldownRemainingMs)}`
+                      : `通道正常：连续失败 ${deliveryHealth.breaker.consecutiveFailures}/${deliveryHealth.breaker.threshold}，未跳闸`}
+                    description={`近 ${deliveryHealth.window.scans} 轮：投放 ${deliveryHealth.window.attempted} / 成功 ${deliveryHealth.window.delivered} / 去重 ${deliveryHealth.window.deduped} / 失败 ${deliveryHealth.window.failed} / 因熔断跳过 ${deliveryHealth.window.skippedByBreaker}`}
+                  />
+                  <Space size={24} wrap>
+                    <Text>
+                      当前模式：<Text strong>{deliveryHealth.mode === null ? '-' : DELIVERY_MODE_LABEL[deliveryHealth.mode]}</Text>
+                    </Text>
+                    <Text>回落 off：出口未就绪 {deliveryHealth.window.fallbackTargetNotReady} 次 / 熔断打开 {deliveryHealth.window.fallbackCircuitOpen} 次</Text>
+                    <Text>一次性熔断告警：近窗 {deliveryHealth.window.breakerAlerted} 次（同一跳闸仅一次）</Text>
+                    <Text>
+                      最近成功：{deliveryHealth.breaker.lastSuccessAt === null ? '尚未成功' : formatTime(deliveryHealth.breaker.lastSuccessAt)}
+                    </Text>
+                    <Text>
+                      最近失败：{deliveryHealth.breaker.lastFailureAt === null ? '无' : formatTime(deliveryHealth.breaker.lastFailureAt)}
+                    </Text>
+                  </Space>
+                  <Text type="secondary">
+                    口径：熔断态与冷却剩余取服务端熔断器快照，近窗计数为服务端按轮求和；进程重启后计数清零（内存态），不做持久化。
                   </Text>
                 </Space>
               )}

@@ -22,6 +22,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof CdsError) {
     const s = err.status;
@@ -42,7 +44,7 @@ export const cdsChecksRoutes: RouteDef[] = [
       try {
         const b = (await c.body()) as Record<string, unknown>;
         const roles = c.user?.roles ?? [];
-        if (!roles.includes('doctor') && !roles.includes('pharmacist') && !roles.includes('admin')) {
+        if (!hasRole(roles, 'doctor') && !hasRole(roles, 'pharmacist') && !hasAdminRole(roles)) {
           throw new CdsError(403, '开方预审需 doctor/pharmacist');
         }
         const result = evaluateMedication({

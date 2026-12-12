@@ -52,6 +52,8 @@ import {
 } from '../services/strategyRolloutService';
 import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types';
 
+import { hasAdminRole } from '../authz.js';
+
 /** 无 DB 演示模式：返回样例对比，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
@@ -463,7 +465,7 @@ export const strategyEvolutionRoutes: RouteDef[] = [
       if (denied) return denied;
       // 分桶主体默认取会话身份；只有管理员可显式观测其他主体，防越权探测
       const requested = c.query.get('subject')?.trim();
-      const subject = requested && c.user?.roles.includes('admin')
+      const subject = requested && hasAdminRole(c.user?.roles)
         ? requested
         : (c.user?.id ?? '');
       if (!subject) {

@@ -18,6 +18,8 @@ import { rootLogger } from '../../core/logging/Logger.js';
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof AuditError) {
     const s = err.status;
@@ -30,8 +32,8 @@ function mapError(err: unknown): Response {
 function enforceScope(c: Ctx, requestedActorId: string): void {
   const roles = c.user?.roles ?? [];
   const actorId = c.user?.id ?? '';
-  if (roles.includes('patient')) throw new AuditError(403, 'patient 角色不能查询审计日志');
-  if (!roles.includes('admin')) {
+  if (hasRole(roles, 'patient')) throw new AuditError(403, 'patient 角色不能查询审计日志');
+  if (!hasAdminRole(roles)) {
     // 非 admin 强制 actorId = JWT sub
     if (requestedActorId && requestedActorId !== actorId) {
       throw new AuditError(403, `只能查自己的审计（请求 actorId=${requestedActorId}，JWT sub=${actorId}）`);
@@ -51,7 +53,7 @@ export const auditEventRoutes: RouteDef[] = [
         const requestedActorId = u.searchParams.get('actorId') ?? '';
         enforceScope(c, requestedActorId);
         // 非 admin 强制 actorId=JWT sub
-        const actorId = roles.includes('admin') ? (requestedActorId || undefined) : (c.user?.id ?? '');
+        const actorId = hasAdminRole(roles) ? (requestedActorId || undefined) : (c.user?.id ?? '');
         const limitRaw = Number(u.searchParams.get('limit') ?? '50');
         if (Number.isFinite(limitRaw) && limitRaw > 500) throw new AuditError(400, 'limit 不能超过 500');
         const r = await queryEvents({
@@ -86,7 +88,7 @@ export const auditEventRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         const roles = c.user?.roles ?? [];
-        if (!roles.includes('admin')) throw new AuditError(403, '仅 admin 可导出审计 CSV');
+        if (!hasAdminRole(roles)) throw new AuditError(403, '仅 admin 可导出审计 CSV');
         const csv = exportCsv();
         return new Response(csv, {
           status: 200,
@@ -108,7 +110,7 @@ export const auditEventRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         const roles = c.user?.roles ?? [];
-        if (!roles.includes('admin')) throw new AuditError(403, '仅 admin 可校验哈希链');
+        if (!hasAdminRole(roles)) throw new AuditError(403, '仅 admin 可校验哈希链');
         return json(ok(await verifyChain()));
       } catch (e) { return mapError(e); }
     },
@@ -121,7 +123,7 @@ export const auditEventRoutes: RouteDef[] = [
       try {
         if (process.env.DEMO_MODE !== '1') throw new AuditError(403, '_seed 仅 DEMO_MODE 可用');
         const roles = c.user?.roles ?? [];
-        if (!roles.includes('admin')) throw new AuditError(403, '_seed 仅 admin');
+        if (!hasAdminRole(roles)) throw new AuditError(403, '_seed 仅 admin');
         const b = (await c.body()) as Record<string, unknown>;
         const items = Array.isArray(b.items) ? (b.items as Record<string, unknown>[]) : [];
         const out: { seeded: boolean; reason?: string }[] = [];

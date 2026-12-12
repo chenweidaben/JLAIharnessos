@@ -18,6 +18,8 @@
 
 import { assertVisitPatientBinding } from './orderCpoeAggregator.js';
 
+import { hasAdminRole, hasAnyRole } from '../authz.js';
+
 export type NoteStatus = 'draft' | 'attending_review' | 'chief_sign' | 'archived';
 export type TrailAction = 'submit' | 'approve' | 'reject' | 'chief-sign' | 'return';
 export type SignerRole = 'resident' | 'attending' | 'chief' | 'admin';
@@ -76,8 +78,9 @@ function pushTrail(noteId: string, rec: Omit<TrailRecord, 'recordId' | 'signedAt
 }
 
 function requireRoles(roles: string[], allowed: SignerRole[]): void {
-  if (roles.includes('admin')) return;
-  if (!roles.some((r) => (allowed as string[]).includes(r))) {
+  if (hasAdminRole(roles)) return;
+  // allowed 为空时不放行（与旧 .some() 语义一致）
+  if (allowed.length === 0 || !hasAnyRole({ roles }, allowed)) {
     throw new WardRoundSignoffError(403, '权限不足：当前角色无权执行该签审动作');
   }
 }

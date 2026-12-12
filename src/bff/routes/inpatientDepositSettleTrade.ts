@@ -32,6 +32,8 @@ import { OrderCpoeError } from '../aggregators/orderCpoeAggregator.js';
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 async function requester(c: Ctx): Promise<AuthView | null> {
   if (!c.user) return null;
   const user = await getUserById(c.user.id);
@@ -61,7 +63,7 @@ function mapError(err: unknown): Response {
 
 /** 中途结算/一日清单：cashier/finance/admin 可执行，doctor/nurse 403。 */
 function assertCashier(roles: string[]): void {
-  if (!roles.includes('cashier') && !roles.includes('finance') && !roles.includes('admin')) {
+  if (!hasRole(roles, 'cashier') && !hasRole(roles, 'finance') && !hasAdminRole(roles)) {
     throw new InpatientDepositSettleError(403, '权限不足：需收费员/财务角色执行结算');
   }
 }

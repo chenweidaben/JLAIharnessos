@@ -1,3 +1,5 @@
+import { hasAdminRole } from '../authz.js';
+
 /**
  * 健澜科技 jlmedaios - 跨院知识联邦聚合器（M133-C，SaaS化+智慧度）
  *
@@ -237,7 +239,7 @@ export function canViewFederation(
   roles: readonly string[],
   permissions?: readonly string[],
 ): boolean {
-  if (roles.includes('admin')) return true;
+  if (hasAdminRole(roles)) return true;
   return !!permissions && permissions.includes(FEDERATED_KNOWLEDGE_PERMISSION);
 }
 

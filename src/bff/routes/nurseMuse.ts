@@ -33,6 +33,8 @@ import {
 } from '../aggregators/nurseMuseAggregator';
 import { rootLogger } from '../../core/logging/Logger.js';
 
+import { hasAdminRole } from '../authz.js';
+
 /* ------------------------------------------------------------------ */
 /* 权限解析                                                            */
 /* ------------------------------------------------------------------ */
@@ -48,7 +50,7 @@ export function resolveNurseMuseTarget(
 ): { staffId: string } | { forbidden: string } {
   const requested = (paramStaffId ?? '').trim();
   if (!requested || requested === 'me') return { staffId: user.id };
-  if (requested !== user.id && !user.roles.includes('admin')) {
+  if (requested !== user.id && !hasAdminRole(user.roles)) {
     return { forbidden: '权限不足：仅 admin 可查看他人护士个人智能体' };
   }
   return { staffId: requested };

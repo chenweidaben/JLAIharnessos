@@ -12,6 +12,7 @@
  */
 
 import type { LoadedSkill, SkillManifest, SkillRole } from './types';
+import { hasAnyRole } from '../bff/authz.js';
 
 /** 技能查询条件 */
 export interface SkillQuery {
@@ -168,9 +169,8 @@ export class SkillRegistry {
       if (query.category && skill.manifest.category !== query.category) continue;
       if (query.tag && !skill.manifest.tags.includes(query.tag)) continue;
       if (query.roles && query.roles.length > 0) {
-        const allowed = skill.manifest.roles.some((r) =>
-          (query.roles!).includes(r),
-        );
+        // S18-C2：角色过滤统一走 authz.hasAnyRole（不做 admin 豁免——技能可见性必须由声明角色决定）
+        const allowed = hasAnyRole({ roles: query.roles }, skill.manifest.roles);
         if (!allowed) continue;
       }
       result.push(skill);

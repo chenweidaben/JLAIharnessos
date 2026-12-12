@@ -22,6 +22,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof SlotError) {
     const s = err.status;
@@ -34,7 +36,7 @@ function mapError(err: unknown): Response {
 function assertPatientScope(c: Ctx, targetPatientId: string): void {
   const roles = c.user?.roles ?? [];
   const actorId = c.user?.id ?? '';
-  if (roles.includes('patient') && actorId !== targetPatientId) {
+  if (hasRole(roles, 'patient') && actorId !== targetPatientId) {
     throw new SlotError(403, `患者 ${actorId} 无权访问 ${targetPatientId} 的数据`);
   }
 }
@@ -90,7 +92,7 @@ export const selfSchedulingRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         const roles = c.user?.roles ?? [];
-        if (roles.includes('doctor') && !roles.includes('admin')) throw new SlotError(403, 'doctor 不能代患者预约');
+        if (hasRole(roles, 'doctor') && !hasAdminRole(roles)) throw new SlotError(403, 'doctor 不能代患者预约');
         const b = (await c.body()) as Record<string, unknown>;
         const patientId = toText(b.patientId ?? '');
         assertPatientScope(c, patientId);

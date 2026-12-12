@@ -34,6 +34,8 @@ import {
 } from '../../../security/types';
 import { adminPermissionService, type PermissionOperator } from '../../../security/auth/AdminPermissionService';
 
+import { hasAdminRole } from '../../authz.js';
+
 /* ------------------------------------------------------------------ */
 /* Zod 入参校验（从既有枚举派生，避免字面量漂移）                        */
 /* ------------------------------------------------------------------ */
@@ -70,7 +72,7 @@ function toOperator(c: Ctx): PermissionOperator {
   return {
     userId: c.user!.id,
     userName: c.user!.name,
-    roles: c.user!.roles.includes('admin') ? [RoleCode.SYSTEM_ADMIN] : [],
+    roles: hasAdminRole(c.user!.roles) ? [RoleCode.SYSTEM_ADMIN] : [],
   };
 }
 

@@ -1,3 +1,5 @@
+import { hasAdminRole, hasRole } from '../authz.js';
+
 /**
  * 健澜AI原生医院操作系统OS - P1-7 医嘱执行机读核对（腕带/PDA 6 级评级）
  *
@@ -70,7 +72,7 @@ function mustOrder(orderNo: string): MedicationOrder {
 }
 
 function assertNurse(roles: string[]): void {
-  if (!roles.includes('nurse') && !roles.includes('admin')) {
+  if (!hasRole(roles, 'nurse') && !hasAdminRole(roles)) {
     throw new MedVerifError(403, '执行核对需护士/admin');
   }
 }
@@ -78,7 +80,7 @@ function assertNurse(roles: string[]): void {
 // ---------- 创建 ----------
 export interface CreateInput { visitId: string; patientId: string; orderNo: string; drugName: string; drugCode: string; dose: string; route: string; scheduledAt: number; safetyLevel: 1|2|3|4|5|6; isHighAlert: boolean; roles: string[]; }
 export function createOrder(input: CreateInput): MedicationOrder {
-  if (!input.roles.includes('doctor') && !input.roles.includes('admin')) {
+  if (!hasRole(input.roles, 'doctor') && !hasAdminRole(input.roles)) {
     throw new MedVerifError(403, '创建待执行医嘱需医生/admin');
   }
   if (!input.orderNo || orders.has(input.orderNo)) throw new MedVerifError(409, `医嘱号冲突：${input.orderNo}`);

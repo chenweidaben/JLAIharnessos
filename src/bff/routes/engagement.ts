@@ -23,6 +23,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasAdminRole, hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof EngagementError) {
     const s = err.status;
@@ -35,7 +37,7 @@ function mapError(err: unknown): Response {
 function assertPatientScope(c: Ctx, targetPatientId: string): void {
   const roles = c.user?.roles ?? [];
   const actorId = c.user?.id ?? '';
-  if (roles.includes('patient') && actorId !== targetPatientId) {
+  if (hasRole(roles, 'patient') && actorId !== targetPatientId) {
     throw new EngagementError(403, `患者 ${actorId} 无权访问 ${targetPatientId} 的数据`);
   }
 }
@@ -121,7 +123,7 @@ export const engagementRoutes: RouteDef[] = [
         const b = (await c.body()) as Record<string, unknown>;
         const roles = c.user?.roles ?? [];
         // 患者只能 comment 自己的工单
-        if (roles.includes('patient')) {
+        if (hasRole(roles, 'patient')) {
           const t = listTickets(c.user?.id ?? '').find((x) => x.ticketId === String(c.params?.ticketId ?? ''));
           if (!t) throw new EngagementError(403, '只能评论自己的工单');
         }
@@ -140,7 +142,7 @@ export const engagementRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         const roles = c.user?.roles ?? [];
-        if (!roles.includes('admin')) throw new EngagementError(403, '更新工单状态需 admin');
+        if (!hasAdminRole(roles)) throw new EngagementError(403, '更新工单状态需 admin');
         const b = (await c.body()) as Record<string, unknown>;
         return json(ok(updateTicketStatus(
           String(c.params?.ticketId ?? ''),

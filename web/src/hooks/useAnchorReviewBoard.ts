@@ -19,6 +19,7 @@ import {
   type AnchorAlertLedgerRow,
   type AnchorAlertSnapshot,
   type AnchorCloseReason,
+  type AnchorDeliveryHealth,
   type AnchorMetricRow,
   type AnchorOutcome,
   type AnchorPriority,
@@ -33,6 +34,7 @@ import {
   getAnchorAlertLedger,
   getAnchorAlerts,
   getAnchorDeptMetrics,
+  getAnchorMetricsDelivery,
   getAnchorMetricsLive,
   listAnchorQueue,
   releaseAnchorItem,
@@ -68,6 +70,8 @@ export interface AnchorActionResult {
 interface BoardData {
   page: AnchorQueuePage | null;
   metrics: AnchorMetricRow[];
+  /** S18-C1 值班健康度（服务端聚合；503/缺数时为 null，面板降级展示，不补零） */
+  deliveryHealth: AnchorDeliveryHealth | null;
   /** S12-C2 科室维度（科室 × 四桶），供看板下钻 */
   deptMetrics: AnchorMetricRow[];
   deptDepartments: string[];
@@ -93,6 +97,8 @@ export interface AnchorBoardState {
   pageSize: number;
   totalPages: number;
   metrics: AnchorMetricRow[];
+  /** S18-C1 值班健康度（服务端聚合；503/缺数时为 null，面板降级展示，不补零） */
+  deliveryHealth: AnchorDeliveryHealth | null;
   /** 科室维度指标（按科室下钻时与全院卡片同时可见） */
   deptMetrics: AnchorMetricRow[];
   /** 科室维度可选科室（服务端返回，前端不猜） */
@@ -136,6 +142,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
   const [data, setData] = useState<BoardData>({
     page: null,
     metrics: [],
+    deliveryHealth: null,
     deptMetrics: [],
     deptDepartments: [],
     alerts: null,
@@ -163,7 +170,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       else setLoading(true);
       setError(null);
       try {
-        const [queuePage, metricsResp, deptResp, alerts, ledgerResp] = await Promise.all([
+        const [queuePage, metricsResp, deptResp, alerts, ledgerResp, deliveryHealth] = await Promise.all([
           listAnchorQueue({
             page,
             pageSize,
@@ -178,11 +185,15 @@ export function useAnchorReviewBoard(): AnchorBoardState {
           getAnchorAlerts(),
           // 台账缺表（未执行 390）时按不可用降级，不拖垮整个看板
           getAnchorAlertLedger({ limit: 20 }).catch(() => null),
+          // S18-C1：值班健康度在「进程启动后尚未扫描」时服务端返回 503 —— 按降级处理，
+          // 不补零、不重算，面板显示「暂无投递数据」。
+          getAnchorMetricsDelivery().catch(() => null),
         ]);
         if (requestSeq.current !== seq) return;
         setData({
           page: queuePage,
           metrics: metricsResp.rows,
+          deliveryHealth,
           deptMetrics: deptResp.rows,
           deptDepartments: deptResp.departments,
           alerts,
@@ -306,6 +317,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       pageSize,
       totalPages: data.page?.totalPages ?? 0,
       metrics: data.metrics,
+      deliveryHealth: data.deliveryHealth,
       deptMetrics: data.deptMetrics,
       deptDepartments: data.deptDepartments,
       alerts: data.alerts,

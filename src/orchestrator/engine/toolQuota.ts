@@ -1,3 +1,5 @@
+import { hasRole } from '../../bff/authz.js';
+
 /**
  * 健澜AI原生医院操作系统OS - orchestrator/engine/toolQuota.ts
  *
@@ -58,7 +60,7 @@ function isNonEmptyString(value: unknown): value is string {
 /** 策略角色匹配：未配置角色集合 = 全部角色适用；否则角色必须在集合内 */
 export function policyAppliesToRole(policy: ToolQuotaPolicy, role: string | undefined): boolean {
   if (!Array.isArray(policy.roles) || policy.roles.length === 0) return true;
-  return typeof role === 'string' && policy.roles.includes(role);
+  return typeof role === 'string' && hasRole(policy.roles, role);
 }
 
 /** 校验策略结构，返回中文错误清单（空数组 = 通过） */

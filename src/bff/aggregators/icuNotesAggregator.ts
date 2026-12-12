@@ -14,6 +14,8 @@
 
 import { assertVisitPatientBinding } from './orderCpoeAggregator.js';
 
+import { hasAdminRole, hasAnyRole } from '../authz.js';
+
 export class IcuNotesError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -63,8 +65,9 @@ const scores = new Map<string, IcuScore>(); // key = visitId|scoreType|recordedA
 let scoreSeq = 0;
 
 function requireRole(roles: string[], allowed: string[], action: string): void {
-  if (roles.includes('admin')) return;
-  const ok = allowed.some((r) => roles.includes(r));
+  if (hasAdminRole(roles)) return;
+  // allowed 为空时不放行（与旧 .some() 语义一致；decideRoleAccess 的空要求才表示「不限制」）
+  const ok = allowed.length > 0 && hasAnyRole({ roles }, allowed);
   if (!ok) throw new IcuNotesError(403, `${action} 需要角色：${allowed.join('/')}`);
 }
 

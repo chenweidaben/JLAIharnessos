@@ -29,6 +29,8 @@ import {
 import { toText } from '../../db/rowText.js';
 
 
+import { hasRole } from '../authz.js';
+
 function mapError(err: unknown): Response {
   if (err instanceof PortalError) {
     const s = err.status;
@@ -42,11 +44,11 @@ function mapError(err: unknown): Response {
 function assertPatientScope(c: Ctx, targetPatientId: string): string {
   const roles = c.user?.roles ?? [];
   const actorId = c.user?.id ?? '';
-  if (roles.includes('patient') && actorId !== targetPatientId) {
+  if (hasRole(roles, 'patient') && actorId !== targetPatientId) {
     throw new PortalError(403, `患者 ${actorId} 无权访问 ${targetPatientId} 的数据`);
   }
   // 没有 patientId 入参时，patient 角色默认以自己身份
-  if (!targetPatientId && roles.includes('patient')) return actorId;
+  if (!targetPatientId && hasRole(roles, 'patient')) return actorId;
   return targetPatientId;
 }
 

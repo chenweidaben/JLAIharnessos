@@ -27,6 +27,8 @@ import {
 } from '../aggregators/nurseMuseAggregator';
 import { rootLogger } from '../../core/logging/Logger.js';
 
+import { hasAdminRole } from '../authz.js';
+
 /** 无 DB 演示模式：返回样例护理经验页，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
@@ -54,7 +56,7 @@ export function resolveNurseTargetId(
 ): { nurseId: string } | { forbidden: string } {
   const requested = (queryNurseId ?? '').trim();
   if (!requested) return { nurseId: user.id };
-  if (!user.roles.includes('admin')) {
+  if (!hasAdminRole(user.roles)) {
     return { forbidden: '权限不足：仅 admin 可查看他人护士 MUSE 主页' };
   }
   return { nurseId: requested };

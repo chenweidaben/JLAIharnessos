@@ -33,6 +33,8 @@ import {
   type UserSecurityProfile,
 } from './securityComplianceAggregator';
 
+import { hasAnyRole } from '../authz.js';
+
 /** 复查轮次（M174-A 为第 2 轮：基线 M163 之后的首次复查） */
 export type RecheckRound = 1 | 2 | 3;
 
@@ -244,7 +246,7 @@ export function recheckSecurityCompliance(recheckAt: string = RECHECK_NOW): Secu
 
   // 1) MFA 覆盖：基线 fail（u-broke-004 未开）→ 复查已补开；但新发现 u-svc-006 共享账号
   const mfaRequired = Object.values(RECHECK_IAM_DIRECTORY).filter((u) =>
-    ['admin', 'security_officer', 'pharmacist', 'doctor'].some((r) => u.roles.includes(r)),
+    hasAnyRole({ roles: u.roles }, ['admin', 'security_officer', 'pharmacist', 'doctor']),
   );
   const mfaMissingRequired = mfaRequired.filter((u) => !u.mfaEnabled);
   const sharedAccts = Object.values(RECHECK_IAM_DIRECTORY).filter((u) => u.userId === 'u-svc-006');

@@ -35,6 +35,8 @@ import {
   type GreenChannelType,
 } from '@/emergency/greenChannelTemplate.js';
 
+import { hasAdminRole } from '../authz.js';
+
 /* ============================ 错误类型 ============================ */
 
 export class EmergencyValidationError extends Error {
@@ -82,7 +84,7 @@ export async function loadActor(user: {
   roles: string[];
   permissions?: string[];
 }): Promise<EmergencyActor> {
-  const isAdmin = user.roles.includes('admin');
+  const isAdmin = hasAdminRole(user.roles);
   const dbUser = await userRepo.getUserById(user.id);
   const links = await userRepo.getUserRoleLinks(user.id);
 

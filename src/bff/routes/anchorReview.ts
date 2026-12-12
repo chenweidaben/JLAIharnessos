@@ -61,7 +61,8 @@ import { buildAlertLedgerEntries, normalizeAlertWindowHours } from '../agents/an
 import { buildAnchorAlertMessage, buildAnchorAlertSnapshot, parseAnchorQueueQuery, toAnchorQueuePage } from '../agents/anchorQueueQuery.js';
 import { publishEvent } from '../events/outbox.js';
 import { requirePermissionCode } from '../middleware/auth.js';
-import { deliverAnchorAlerts } from '../notify/anchorAlertDelivery.js';
+import { deliverAnchorAlerts,getAnchorDeliveryBreaker } from '../notify/anchorAlertDelivery.js';
+import { getDeliveryHealthReport } from '../notify/deliveryHealth.js';
 import { ANCHOR_REVIEW_PERMISSIONS } from '../permissions.js';
 import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types.js';
 
@@ -372,16 +373,45 @@ export const anchorReviewRoutes: RouteDef[] = [
         const department = (c.query.get('department') ?? '').trim();
         const limitRaw = Number(c.query.get('limit') ?? 200);
         const limit = Number.isFinite(limitRaw) ? limitRaw : 200;
+        // S18-C1：值班健康度随 /metrics/live 一起下发（熔断快照 + 近窗计数，全部服务端聚合）
+        const delivery = getDeliveryHealthReport(getAnchorDeliveryBreaker());
         if (scope === 'dept') {
           const rows = await readAnchorDeptMetricsLive({
             department: department === '' ? null : department,
             limit,
           });
           const departments = Array.from(new Set(rows.map((r) => r.department)));
-          return json(ok({ scope, departments, rows }, 'ok', c.traceId));
+          return json(ok({ scope, departments, rows, delivery }, 'ok', c.traceId));
         }
         const rows = await readAnchorGapMetricsLive();
-        return json(ok({ scope, rows, priorities: rows.map((r) => r.priority) }, 'ok', c.traceId));
+        return json(ok({ scope, rows, priorities: rows.map((r) => r.priority), delivery }, 'ok', c.traceId));
+      } catch (e) {
+        return mapAnchorError(e, c);
+      }
+    },
+  },
+  {
+    // S18-C1：投递健康度专用只读端点。缺数（进程启动后尚未扫描）走 503 降级，
+    // 不返回一整排假零；需要看板自行决定展示「暂无数据」还是沿用上一次快照。
+    method: 'GET',
+    path: '/api/v1/anchor-review/metrics/delivery',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
+      if (denied) return denied;
+      try {
+        const report = getDeliveryHealthReport(getAnchorDeliveryBreaker());
+        if (!report.available) {
+          return json(
+            fail(
+              ErrorCode.SERVICE_UNAVAILABLE,
+              '投递健康度暂不可用：进程启动后尚未执行 /alerts/scan，暂无可信近窗数据',
+              c.traceId,
+            ),
+            503,
+          );
+        }
+        return json(ok(report, 'ok', c.traceId));
       } catch (e) {
         return mapAnchorError(e, c);
       }

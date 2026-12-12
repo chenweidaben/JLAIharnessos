@@ -30,6 +30,8 @@ import { toText } from '../../db/rowText.js';
 import { rootLogger } from '../../core/logging/Logger.js';
 
 
+import { hasAdminRole } from '../authz.js';
+
 /** 无 DB 演示模式：返回样例主页，不连 PostgreSQL */
 const isDemo = process.env.DEMO_MODE === '1' || process.env.DEMO_MODE === 'true';
 
@@ -57,7 +59,7 @@ export function resolveMuseTargetStaffId(
 ): { staffId: string } | { forbidden: string } {
   const requested = (queryStaffId ?? '').trim();
   if (!requested) return { staffId: user.id };
-  if (!user.roles.includes('admin')) {
+  if (!hasAdminRole(user.roles)) {
     return { forbidden: '权限不足：仅 admin 可查看他人 MUSE 主页' };
   }
   return { staffId: requested };
