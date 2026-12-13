@@ -1,0 +1,230 @@
+/**
+ * S25-C1 画像只读视图组件测试
+ *
+ * 四类必测场景：正常 / 部分缺失 / 冲突态 / 未接真实数据源；
+ * 附加口径：前端零重算（年龄直接取服务端 ageYears，不用 birthDate 推算）、
+ * 未接数据源横幅由 realDataSourceConnected 驱动（不是写死文案）。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import { render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { HealthProfileSnapshot, PatientProfileResponse, ProfileContractEnvelope } from '@/api/healthProfile';
+
+vi.mock('@/api/healthProfile', () => ({
+  getPatientProfile: vi.fn(),
+  getProfileContract: vi.fn(),
+}));
+
+import * as api from '@/api/healthProfile';
+import HealthProfilePanel from '../HealthProfilePanel';
+
+const mocked = vi.mocked(api, true);
+
+const CONTRACT: ProfileContractEnvelope = {
+  contractVersion: 'v1',
+  snapshotKeys: [
+    'version', 'patientRef', 'asOf', 'demographics', 'diagnoses', 'medications',
+    'labs', 'followups', 'risk', 'missing', 'completeness', 'redaction',
+  ],
+  dimensionFields: {
+    demographics: ['birthDate', 'gender', 'ageYears'],
+    diagnoses: ['code', 'system', 'display', 'onsetDate', 'clinicalStatus'],
+    medications: ['code', 'system', 'display', 'status', 'authoredOn'],
+    labs: ['code', 'display', 'value', 'unit', 'effectiveAt', 'conflict'],
+    followups: ['plannedAt', 'status', 'kind'],
+    risk: ['level', 'score', 'basis'],
+  },
+  missingFields: ['dimension', 'code', 'detail'],
+  missingCodes: ['NO_ENTRIES', 'UNSUPPORTED_RESOURCE', 'CONFLICTING_VALUES', 'INVALID_FIELD'],
+  redactionFields: ['strippedFields'],
+  completenessValues: ['present', 'partial', 'absent'],
+};
+
+/** 复用既有 mock factory 模式：一个基础快照 + 局部覆写 */
+function makeSnapshot(over: Partial<HealthProfileSnapshot> = {}): HealthProfileSnapshot {
+  return {
+    version: 'v1',
+    patientRef: 'Patient/p-s25',
+    asOf: '2026-12-13T07:00:00.000Z',
+    demographics: { birthDate: '1980-02-29', gender: 'male', ageYears: 46 },
+    diagnoses: [
+      { code: 'E11.9', system: 'ICD10', display: '2型糖尿病', onsetDate: '2020-05-01', clinicalStatus: 'active' },
+    ],
+    medications: [
+      { code: '860975', system: 'RXNORM', display: '二甲双胍', status: 'active', authoredOn: '2026-11-01' },
+    ],
+    labs: [
+      { code: '2339-0', display: '空腹血糖', value: 5.4, unit: 'mmol/L', effectiveAt: '2026-12-01T02:00:00.000Z', conflict: false },
+    ],
+    followups: [
+      { plannedAt: '2027-01-10T01:00:00.000Z', status: 'booked', kind: 'appointment' },
+    ],
+    risk: { level: 'high', score: 0.82, basis: ['RiskAssessment:high_risk'] },
+    missing: [],
+    completeness: {
+      demographics: 'present',
+      diagnoses: 'present',
+      medications: 'present',
+      labs: 'present',
+      followups: 'present',
+      risk: 'present',
+    },
+    redaction: { strippedFields: ['identifier', 'name'] },
+    ...over,
+  };
+}
+
+function makePayload(over: { snapshot?: Partial<HealthProfileSnapshot>; realDataSourceConnected?: boolean; source?: 'memory' | 'test-db-readonly' } = {}): PatientProfileResponse {
+  return {
+    source: over.source ?? 'test-db-readonly',
+    realDataSourceConnected: over.realDataSourceConnected ?? false,
+    contract: CONTRACT,
+    snapshot: makeSnapshot(over.snapshot),
+  };
+}
+
+beforeEach(() => {
+  mocked.getPatientProfile.mockReset();
+  mocked.getProfileContract.mockReset();
+});
+
+describe('S25-C1 画像视图 · 正常态', () => {
+  it('六维齐全时逐维渲染，完整性标签来自服务端，未接数据源横幅常驻', async () => {
+    mocked.getPatientProfile.mockResolvedValue(makePayload());
+
+    render(<HealthProfilePanel patientRef="p-s25" />);
+
+    expect(await screen.findByText('患者维度画像快照')).toBeInTheDocument();
+    expect(mocked.getPatientProfile).toHaveBeenCalledWith('p-s25');
+
+    // 六维标题
+    for (const title of ['人口学', '诊断', '用药', '检验', '随访', '风险分层']) {
+      expect(screen.getByText(title)).toBeInTheDocument();
+    }
+    // 完整性标签 all present
+    for (const dim of ['demographics', 'diagnoses', 'medications', 'labs', 'followups', 'risk']) {
+      expect(screen.getByTestId(`profile-completeness-${dim}`)).toHaveTextContent('完整');
+    }
+    expect(screen.getByText('2型糖尿病')).toBeInTheDocument();
+    expect(screen.getByText('二甲双胍')).toBeInTheDocument();
+    expect(screen.getByText('空腹血糖')).toBeInTheDocument();
+    expect(screen.getByText(/分级：高危（high）/)).toBeInTheDocument();
+    expect(screen.getByText(/已剥离的直接标识字段：identifier、name/)).toBeInTheDocument();
+    expect(screen.getByTestId('profile-source-banner')).toHaveTextContent('未接真实数据源');
+    expect(screen.queryByText('冲突值')).toBeNull();
+  }, 30000);
+});
+
+describe('S25-C1 画像视图 · 部分缺失', () => {
+  it('缺数维度不留白：空态文案 + 缺失原因码 + partial/absent 标签', async () => {
+    mocked.getPatientProfile.mockResolvedValue(
+      makePayload({
+        snapshot: {
+          diagnoses: [
+            { code: 'LOCAL-9001', system: null, display: null, onsetDate: null, clinicalStatus: null },
+          ],
+          labs: [],
+          medications: [],
+          followups: [],
+          risk: { level: null, score: null, basis: [] },
+          missing: [
+            { dimension: 'medications', code: 'NO_ENTRIES', detail: 'no-medication-resources' },
+            { dimension: 'labs', code: 'NO_ENTRIES', detail: 'no-observation-resources' },
+            { dimension: 'diagnoses', code: 'UNSUPPORTED_RESOURCE', detail: 'code-system-not-in-whitelist' },
+            { dimension: 'followups', code: 'NO_ENTRIES', detail: 'no-followup-resources' },
+            { dimension: 'risk', code: 'NO_ENTRIES', detail: 'no-risk-assessment' },
+          ],
+          completeness: {
+            demographics: 'present',
+            diagnoses: 'partial',
+            medications: 'absent',
+            labs: 'absent',
+            followups: 'absent',
+            risk: 'absent',
+          },
+        },
+      }),
+    );
+
+    render(<HealthProfilePanel patientRef="p-partial" />);
+
+    expect(await screen.findByText('无检验记录')).toBeInTheDocument();
+    expect(screen.getByText('无用药记录')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-completeness-labs')).toHaveTextContent('缺失');
+    expect(screen.getByTestId('profile-completeness-diagnoses')).toHaveTextContent('部分缺失');
+    // 用药 / 检验 / 随访 / 风险四维均为 NO_ENTRIES，逐卡显示同一条原因文案
+    expect(screen.getAllByText(/缺失原因：无相关记录（NO_ENTRIES）/).length).toBe(4);
+    expect(screen.getByText(/缺失原因：资源类型或编码体系未支持（UNSUPPORTED_RESOURCE）/)).toBeInTheDocument();
+    // 缺失原因码明细卡片逐条展示（含服务端 detail）
+    expect(screen.getByText(/检验：无相关记录（NO_ENTRIES） · 明细 no-observation-resources/)).toBeInTheDocument();
+  }, 30000);
+});
+
+describe('S25-C1 画像视图 · 冲突态', () => {
+  it('人口学置空 / 检验 conflict / 风险 level=null 均有明确文案，不静默取一', async () => {
+    mocked.getPatientProfile.mockResolvedValue(
+      makePayload({
+        snapshot: {
+          demographics: null,
+          labs: [
+            { code: '2339-0', display: '空腹血糖', value: 5.4, unit: 'mmol/L', effectiveAt: '2026-12-01T02:00:00.000Z', conflict: true },
+            { code: '2339-0', display: '空腹血糖', value: 7.1, unit: 'mmol/L', effectiveAt: '2026-12-01T02:00:00.000Z', conflict: true },
+          ],
+          risk: { level: null, score: 0.82, basis: ['RiskAssessment:high_risk'] },
+          missing: [
+            { dimension: 'demographics', code: 'CONFLICTING_VALUES', detail: 'multiple-patient-birthdate' },
+            { dimension: 'labs', code: 'CONFLICTING_VALUES', detail: 'same-code-same-time-different-value' },
+            { dimension: 'risk', code: 'CONFLICTING_VALUES', detail: 'multiple-risk-levels' },
+          ],
+          completeness: {
+            demographics: 'absent',
+            diagnoses: 'present',
+            medications: 'present',
+            labs: 'partial',
+            followups: 'present',
+            risk: 'partial',
+          },
+        },
+      }),
+    );
+
+    render(<HealthProfilePanel patientRef="p-conflict" />);
+
+    expect(await screen.findByText(/人口学信息冲突或缺失/)).toBeInTheDocument();
+    expect(screen.getAllByText('冲突值').length).toBe(2);
+    expect(screen.getAllByText(/同一编码同一时点存在多个不同取值/).length).toBe(2);
+    expect(screen.getByText(/风险分层未识别（level=null）/)).toBeInTheDocument();
+    expect(screen.getByText(/不按分值反推分级/)).toBeInTheDocument();
+    // 冲突两值都展示（5.4 与 7.1 并存，未被覆盖成最后一个）
+    expect(screen.getByText(/值 5\.4 mmol\/L/)).toBeInTheDocument();
+    expect(screen.getByText(/值 7\.1 mmol\/L/)).toBeInTheDocument();
+    expect(screen.getByTestId('profile-completeness-demographics')).toHaveTextContent('缺失');
+  }, 30000);
+});
+
+describe('S25-C1 画像视图 · 未接真实数据源', () => {
+  it('横幅由 realDataSourceConnected 驱动；false 显式告知未接院内真实数据源', async () => {
+    mocked.getPatientProfile.mockResolvedValue(makePayload({ source: 'memory', realDataSourceConnected: false }));
+
+    render(<HealthProfilePanel patientRef="p-memory" />);
+
+    const banner = await screen.findByTestId('profile-source-banner');
+    expect(banner).toHaveTextContent('未接真实数据源');
+    expect(banner).toHaveTextContent('realDataSourceConnected=false');
+    expect(banner).toHaveTextContent('数据源为 memory');
+    expect(banner).toHaveTextContent('不代表院内真实临床数据');
+    expect(screen.getByText(/数据源：memory/)).toBeInTheDocument();
+  }, 30000);
+
+  it('未接数据源横幅不写死：realDataSourceConnected=true 时不出现（防止假绿）', async () => {
+    mocked.getPatientProfile.mockResolvedValue(makePayload({ source: 'test-db-readonly', realDataSourceConnected: true }));
+
+    render(<HealthProfilePanel patientRef="p-connected" />);
+
+    await screen.findByText('患者维度画像快照');
+    await waitFor(() => expect(screen.queryByTestId('profile-source-banner')).toBeNull());
+  }, 30000);
+});
