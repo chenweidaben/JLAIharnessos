@@ -60,6 +60,7 @@ import {
   reviewAnchorItem,
 } from '../../db/repositories/anchorReviewRepo.js';
 import { SLA_HOURS } from '../agents/anchorGapMetrics.js';
+import { buildOpsEnvelope } from '../agents/anchorOpsEnvelope.js';
 import { buildAlertLedgerEntries, normalizeAlertWindowHours } from '../agents/anchorAlertLedger.js';
 import { buildAnchorAlertMessage, buildAnchorAlertSnapshot, parseAnchorQueueQuery, toAnchorQueuePage } from '../agents/anchorQueueQuery.js';
 import { publishEvent } from '../events/outbox.js';
@@ -506,7 +507,8 @@ export const anchorReviewRoutes: RouteDef[] = [
         sla = { available: false, reason: 'sla-unavailable', snapshot: null, thresholds: SLA_THRESHOLDS_HOURS };
       }
 
-      return json(ok({ generatedAt: new Date().toISOString(), live, delivery, sla }, 'ok', c.traceId));
+      // S23-C3：信封顶层键统一由 buildOpsEnvelope 产出（新增子域必须同时补契约用例）
+      return json(ok(buildOpsEnvelope({ generatedAt: new Date().toISOString(), live, delivery, sla }), 'ok', c.traceId));
     },
   },
   {
