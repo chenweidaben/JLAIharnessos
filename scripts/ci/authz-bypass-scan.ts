@@ -18,12 +18,18 @@ import {
   HELPER_CALL_BASELINE,
   scanAuthzBypass,
 } from './authzBypassPolicy.js';
+import { checkCiGateSteps } from './ciWorkflowPolicy.js';
 
 const repoRoot = resolve(import.meta.dir, '..', '..');
 const result = scanAuthzBypass(repoRoot);
 const invariants = checkRolePolicyInvariants(repoRoot);
+const ciStructure = checkCiGateSteps(repoRoot);
 
 console.info(`[authz-bypass-scan] ${result.summary}`);
+console.info(`[authz-bypass-scan] CI 结构棘轮：${ciStructure.ok ? 'PASS' : 'FAIL'}（前置门禁 step ${ciStructure.positions.length} 条）`);
+if (!ciStructure.ok) {
+  for (const p of ciStructure.problems) console.error(`  ✗ CI 结构 ${p}`);
+}
 if (result.hits.length > 0) {
   for (const hit of result.hits) console.error(`  ✗ 内联旁路 ${hit.file}:${hit.line}  ${hit.text}`);
 }
@@ -42,8 +48,13 @@ if (result.callSites.length !== HELPER_CALL_BASELINE.callSites) {
 if (result.callFiles !== HELPER_CALL_BASELINE.callFiles) {
   console.error(`  ✗ helper 覆盖文件 ${result.callFiles}，基线 ${HELPER_CALL_BASELINE.callFiles}`);
 }
+for (const lang of result.languages) {
+  if (lang.ok) continue;
+  for (const hit of lang.offenders) console.error(`  ✗ [${lang.language}] 内联角色判定 ${hit.file}:${hit.line}  ${hit.text}`);
+  console.error(`  ✗ [${lang.language}] ${lang.summary}`);
+}
 
-if (!result.ok || !invariants.ok) {
+if (!result.ok || !invariants.ok || !ciStructure.ok) {
   console.error('[authz-bypass-scan] FAIL');
   process.exit(1);
 }

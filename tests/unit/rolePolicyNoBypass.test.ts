@@ -33,8 +33,11 @@ import {
   checkRolePolicyInvariants,
   HELPER_CALL_BASELINE,
   HELPER_NAMES,
+  JAVA_ROLE_SCAN,
+  PYTHON_ROLE_SCAN,
   ROLE_POLICY_INVARIANTS,
   scanAuthzBypass,
+  scanLanguageTarget,
   WEB_UI_WHITELIST,
 } from '../../scripts/ci/authzBypassPolicy';
 
@@ -165,5 +168,55 @@ describe('回归不变量：角色判定不做 admin 豁免（r35 越权事故�
     expect(guard).toContain('403');
     expect(guard).toMatch(/admin/);
     expect(guard).toMatch(/superadmin/);
+  });
+});
+describe('多语言外扩基线（S20-C1：Java / Python 与 TS 共用同一份白名单语义）', () => {
+  it('Java 侧：内联角色判定 0 处，RoleGate 门禁调用 4 处 / 1 文件（SecurityConfig 唯一消费点）', () => {
+    const java = SCAN.languages.find((lang) => lang.language === 'java');
+    expect(java).toBeDefined();
+    expect(java?.ok).toBe(true);
+    expect(java?.offenders).toEqual([]);
+    expect(java?.selfBypass).toBe(JAVA_ROLE_SCAN.selfCount);
+    expect(java?.gateCalls.length).toBe(JAVA_ROLE_SCAN.gateBaseline.callSites);
+    expect(java?.gateFiles).toBe(JAVA_ROLE_SCAN.gateBaseline.callFiles);
+
+    const config = source('services-java/jlmedaios-monolith/src/main/java/com/jlmedaios/monolith/common/SecurityConfig.java');
+    expect(config).toContain('new RoleGate(');
+    expect(config).not.toMatch(/hasAnyRole\s*\(\s*"/);
+  });
+
+  it('Python 侧：内联角色判定 0 处，业务文件不得私接门禁调用（出口只有 role_policy.py）', () => {
+    const py = SCAN.languages.find((lang) => lang.language === 'python');
+    expect(py).toBeDefined();
+    expect(py?.ok).toBe(true);
+    expect(py?.offenders).toEqual([]);
+    expect(py?.gateCalls).toEqual([]);
+    expect(PYTHON_ROLE_SCAN.gateExitFiles).toContain('services-python/app/core/role_policy.py');
+
+    const policy = source('services-python/app/core/role_policy.py');
+    expect(policy).toContain('def decide_role_access');
+    expect(policy).toContain('def decide_permission');
+  });
+
+  it('两侧都遵守同一不变量：admin 访问 superadmin 等价入口被拒绝，admin 豁免只在权限码判定', () => {
+    const javaPolicy = source('services-java/jlmedaios-monolith/src/main/java/com/jlmedaios/monolith/common/RolePolicy.java');
+    expect(javaPolicy).toContain('SUPERADMIN');
+    expect(javaPolicy).toMatch(/decidePermission[\s\S]*basis='admin'|basis='admin'/);
+
+    const javaTest = source('services-java/jlmedaios-monolith/src/test/java/com/jlmedaios/monolith/common/RolePolicyTest.java');
+    expect(javaTest).toContain('admin 访问 superadmin 等价入口必须被拒绝');
+    expect(javaTest).toContain('assertFalse');
+
+    const pyPolicy = source('services-python/app/core/role_policy.py');
+    expect(pyPolicy).toContain('SUPERADMIN');
+    const pyTest = source('services-python/tests/test_role_policy.py');
+    expect(pyTest).toContain('403');
+    expect(pyTest).toContain('superadmin');
+  });
+
+  it('扫描函数与 CI 脚本同源：直接调用 scanLanguageTarget 复算两侧结果一致', () => {
+    expect(scanLanguageTarget(REPO_ROOT, JAVA_ROLE_SCAN).ok).toBe(true);
+    expect(scanLanguageTarget(REPO_ROOT, PYTHON_ROLE_SCAN).ok).toBe(true);
+    expect(SCAN.languages.length).toBe(2);
   });
 });

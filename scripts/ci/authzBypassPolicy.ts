@@ -56,6 +56,73 @@ export const ROLE_POLICY_INVARIANTS = {
   superAdminGuardTest: 'tests/unit/superAdmin.test.ts',
 } as const;
 
+/**
+ * 多语言外扩（S20-C1）：Java / Python 侧与 TS 共用**同一份白名单语义**——
+ *  - 只允许「单一出口文件」出现内联角色判定，且处数必须等于 selfCount（不允许 0 之外的漂移）；
+ *  - 业务文件出现内联判定即违规；
+ *  - 角色门禁调用面有基线（只允许经出口 helper / RoleGate），出现即说明有人绕开出口。
+ */
+export interface LanguageScanTarget {
+  language: 'java' | 'python';
+  /** 扫描根（相对 repoRoot） */
+  root: string;
+  ext: string;
+  /** 内联角色判定正则 */
+  bypassRe: RegExp;
+  /** 唯一允许出现内联判定的文件（相对 repoRoot）；空数组 = 一处都不允许 */
+  whitelist: readonly string[];
+  /** 唯一出口文件内允许的内联判定处数 */
+  selfCount: number;
+  /** 角色门禁 helper 名称（业务侧调用面基线用） */
+  gateNames: readonly string[];
+  /** 出口文件自身（不计入业务门禁调用面基线） */
+  gateExitFiles: readonly string[];
+  /** 业务文件（出口文件之外）的门禁调用面基线 */
+  gateBaseline: { callSites: number; callFiles: number };
+}
+
+/** Java：Spring Security 的 hasRole/hasAnyRole/hasAuthority 与内联 roles.contains(...) */
+export const JAVA_ROLE_SCAN: LanguageScanTarget = {
+  language: 'java',
+  root: 'services-java/jlmedaios-monolith/src/main/java',
+  ext: '.java',
+  bypassRe: /(?:hasAnyRole|hasRole|hasAuthority)\s*\(\s*"|\.contains\s*\(\s*(?:"(?:ROLE_[A-Z_]+|ADMIN|admin)"|RolePolicy\.ADMIN|RolePolicy\.SUPERADMIN)\s*\)/,
+  whitelist: [],
+  selfCount: 0,
+  gateNames: ['new RoleGate('],
+  gateExitFiles: [],
+  gateBaseline: { callSites: 4, callFiles: 1 },
+};
+
+/** Python：`"admin" in roles` / `role == "admin"` / `roles.__contains__("admin")` */
+export const PYTHON_ROLE_SCAN: LanguageScanTarget = {
+  language: 'python',
+  root: 'services-python/app',
+  ext: '.py',
+  bypassRe: /(?:["']admin["']\s+(?:not\s+)?in\s+roles|roles\s*\.\s*__contains__\s*\(\s*["']admin["']|role\s*(?:==|!=)\s*["']admin["'])/,
+  whitelist: [],
+  selfCount: 0,
+  gateNames: ['enforce_role(', 'decide_role_access(', 'decide_permission('],
+  gateExitFiles: ['services-python/app/core/role_policy.py'],
+  gateBaseline: { callSites: 0, callFiles: 0 },
+};
+
+export const LANGUAGE_ROLE_SCANS: readonly LanguageScanTarget[] = [JAVA_ROLE_SCAN, PYTHON_ROLE_SCAN];
+
+/** 各语言扫描结果 */
+export interface LanguageScanResult {
+  language: 'java' | 'python';
+  /** 白名单之外的内联角色判定（违规） */
+  offenders: BypassHit[];
+  /** 出口文件内的内联判定处数（必须等于 selfCount） */
+  selfBypass: number;
+  /** 业务文件里的门禁调用点 */
+  gateCalls: HelperCallSite[];
+  gateFiles: number;
+  ok: boolean;
+  summary: string;
+}
+
 export interface BypassHit {
   file: string;
   line: number;
@@ -81,6 +148,8 @@ export interface AuthzBypassScanResult {
   callFiles: number;
   /** 在 authz.ts 之外定义/导出 helper 的位置（导出面违规） */
   exportViolations: BypassHit[];
+  /** Java / Python 侧扫描结果（S20-C1） */
+  languages: LanguageScanResult[];
   ok: boolean;
   summary: string;
 }
@@ -114,11 +183,57 @@ function helperOf(line: string): string | null {
 }
 
 /**
- * 扫描一次仓库（纯函数，不写盘、不发网络）。
- *
- * 覆盖 `src/**\/*.ts` 与 `web/src/**\/*.ts(x)`；
- * helper 调用面只统计 `src/**`（web 侧只用 authStore 的 UI 判定，不调服务端 helper）。
+ * 多语言扫描（Java / Python）：共用 whitelist + selfCount + gate 基线语义。
+ * 业务文件出现内联角色判定即违规；出口文件只允许 selfCount 处。
  */
+export function scanLanguageTarget(repoRoot: string, target: LanguageScanTarget): LanguageScanResult {
+  const files = collectSources(repoRoot, target.root, [target.ext]);
+  const offenders: BypassHit[] = [];
+  let selfBypass = 0;
+  const gateCalls: HelperCallSite[] = [];
+  const gateFileSet = new Set<string>();
+
+  for (const rel of files) {
+    const lines = readFileSync(join(repoRoot, rel), 'utf8').split('\n');
+    const isWhitelisted = (target.whitelist as readonly string[]).includes(rel);
+    const isGateExit = (target.gateExitFiles as readonly string[]).includes(rel);
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (target.bypassRe.test(line)) {
+        if (isWhitelisted) selfBypass += 1;
+        else offenders.push({ file: rel, line: i + 1, text: line.trim() });
+      }
+      if (isWhitelisted || isGateExit) continue;
+      for (const gate of target.gateNames) {
+        if (line.includes(gate)) {
+          gateCalls.push({ file: rel, line: i + 1, helper: gate.trim() });
+          gateFileSet.add(rel);
+          break;
+        }
+      }
+    }
+  }
+
+  const ok = offenders.length === 0
+    && selfBypass === target.selfCount
+    && gateCalls.length === target.gateBaseline.callSites
+    && gateFileSet.size === target.gateBaseline.callFiles;
+
+  const summary = `${target.language}: 内联违规=${offenders.length}，出口自身=${selfBypass}/${target.selfCount}，`
+    + `门禁调用点=${gateCalls.length}/${target.gateBaseline.callSites}（文件 ${gateFileSet.size}/${target.gateBaseline.callFiles}）`;
+
+  return {
+    language: target.language,
+    offenders,
+    selfBypass,
+    gateCalls,
+    gateFiles: gateFileSet.size,
+    ok,
+    summary,
+  };
+}
+
+
 export function scanAuthzBypass(repoRoot: string): AuthzBypassScanResult {
   const srcFiles = collectSources(repoRoot, 'src', ['.ts']);
   const webFiles = collectSources(repoRoot, 'web/src', ['.ts', '.tsx']);
@@ -168,17 +283,21 @@ export function scanAuthzBypass(repoRoot: string): AuthzBypassScanResult {
     }
   }
 
+  const languages = LANGUAGE_ROLE_SCANS.map((target) => scanLanguageTarget(repoRoot, target));
+
   const ok = offenders.size === 0
     && authzSelfBypass === AUTHZ_SELF_BYPASS_COUNT
     && exportViolations.length === 0
     && callSites.length === HELPER_CALL_BASELINE.callSites
-    && callFileSet.size === HELPER_CALL_BASELINE.callFiles;
+    && callFileSet.size === HELPER_CALL_BASELINE.callFiles
+    && languages.every((lang) => lang.ok);
 
   const summary = [
     `内联旁路违规=${hits.length}（文件 ${offenders.size}）`,
     `authz 自身=${authzSelfBypass}/${AUTHZ_SELF_BYPASS_COUNT}`,
     `helper 调用点=${callSites.length}/${HELPER_CALL_BASELINE.callSites}（文件 ${callFileSet.size}/${HELPER_CALL_BASELINE.callFiles}）`,
     `导出面违规=${exportViolations.length}`,
+    ...languages.map((lang) => lang.summary),
   ].join('，');
 
   return {
@@ -188,6 +307,7 @@ export function scanAuthzBypass(repoRoot: string): AuthzBypassScanResult {
     callSites,
     callFiles: callFileSet.size,
     exportViolations,
+    languages,
     ok,
     summary,
   };

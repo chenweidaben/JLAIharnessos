@@ -1,0 +1,167 @@
+/**
+ * CI 结构棘轮：单一真相（S20-C3）
+ *
+ * 为什么抽出来：
+ *  - r38/S19 的「authz 旁路扫描 step」与 S17 的「测试库预检 step」原本各写一套断言；
+ *  - S20-C3 要求所有**前置门禁 step**（prepended gate）共用同一份结构规则：
+ *    唯一性、位置、禁止跳过（`continue-on-error` / `if:` / `|| true`）、依赖链；
+ *  - 因此这里定义 GATE_STEPS + checkCiGateSteps，单测与 CLI 都只消费这一份。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { parse } from 'yaml';
+
+export const CI_YML = '.github/workflows/ci.yml';
+
+interface CiStep {
+  name?: string;
+  run?: string;
+  uses?: string;
+  if?: string;
+  'continue-on-error'?: boolean | string;
+  env?: Record<string, string>;
+}
+
+interface CiJob {
+  needs?: string | string[];
+  steps?: CiStep[];
+}
+
+interface CiDoc {
+  jobs?: Record<string, CiJob>;
+}
+
+/** 一条前置门禁 step 的结构契约 */
+export interface GateStepRule {
+  /** 作业名（ci.yml 顶层 jobs 的 key） */
+  job: string;
+  /** step 名（必须包含该子串） */
+  name: string;
+  /** `run:` 的精确命令（整行 trim 后相等；用于唯一性与位置判定） */
+  run: string;
+  /** 必须排在这些 run 之前（否则拦不住） */
+  mustPrecede: string[];
+}
+
+/** 所有前置门禁 step（新增前置 step 必须登记到这里，单测断言 GATE_STEPS.length） */
+export const GATE_STEPS: readonly GateStepRule[] = [
+  {
+    job: 'unit-test',
+    name: '权限旁路扫描（authz 单一出口棘轮）',
+    run: 'bun run scripts/ci/authz-bypass-scan.ts',
+    mustPrecede: ['bun run test:unit'],
+  },
+  {
+    job: 'integration-test',
+    name: '测试库预检（对象存在性 + 迁移文件一致性，只读）',
+    run: 'bun run scripts/ci/check-test-db.ts',
+    mustPrecede: ['bun run test:integration'],
+  },
+];
+
+/** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */
+export const GATE_PREREQUISITES = {
+  usesPrefixes: ['actions/checkout@', 'oven-sh/setup-bun@'],
+  runPrefixes: ['bun install'],
+} as const;
+
+export interface CiGateCheckResult {
+  ok: boolean;
+  problems: string[];
+  /** 每个规则在作业内的步骤下标（便于断言「位置」） */
+  positions: { rule: GateStepRule; index: number; precedeIndexes: number[] }[];
+}
+
+function indexOfRun(steps: CiStep[], run: string): number {
+  return steps.findIndex((step) => typeof step.run === 'string' && step.run.trim() === run);
+}
+
+function countOccurrences(haystack: string, needle: string): number {
+  let count = 0;
+  let from = 0;
+  for (;;) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) return count;
+    count += 1;
+    from = at + needle.length;
+  }
+}
+
+/**
+ * 检查 ci.yml 的结构约束（只读，不写盘）。
+ * 规则：
+ *  1) 每个前置门禁 step 必须存在且**唯一**（raw 文本里 run 命令恰好出现 1 次）；
+ *  2) step 名必须包含登记的名称；
+ *  3) step 必须在 mustPrecede 之前；
+ *  4) step 不得带 `if:` / `continue-on-error` / `|| true`（失败必须中止）；
+ *  5) 同一作业内 checkout / setup-bun / bun install 必须排在该 step 之前（依赖链）；
+ *  6) 作业必须以 typecheck 作为前置。
+ */
+export function checkCiGateSteps(repoRoot: string): CiGateCheckResult {
+  return checkCiGateText(readFileSync(join(repoRoot, CI_YML), 'utf8'));
+}
+
+/** 同 checkCiGateSteps，但直接接收 YAML 文本（便于反证用例） */
+export function checkCiGateText(text: string): CiGateCheckResult {
+  const doc = parse(text) as CiDoc;
+  const problems: string[] = [];
+  const positions: CiGateCheckResult['positions'] = [];
+
+  for (const rule of GATE_STEPS) {
+    const rawCount = countOccurrences(text, rule.run);
+    if (rawCount !== 1) problems.push(`${rule.job}/${rule.name}: run 命令出现 ${rawCount} 次，必须恰好 1 次`);
+
+    const job = doc.jobs?.[rule.job];
+    if (!job) {
+      problems.push(`缺少作业 ${rule.job}`);
+      continue;
+    }
+    const steps = job.steps ?? [];
+    const index = indexOfRun(steps, rule.run);
+    if (index < 0) {
+      problems.push(`${rule.job}: 未找到 step「${rule.name}」(${rule.run})`);
+      continue;
+    }
+
+    const step = steps[index];
+    if (!(step.name ?? '').includes(rule.name)) {
+      problems.push(`${rule.job}: step 名「${step.name ?? ''}」不含「${rule.name}」`);
+    }
+    if (step['continue-on-error'] !== undefined) problems.push(`${rule.job}/${rule.name}: 不得使用 continue-on-error`);
+    if (step.if !== undefined) problems.push(`${rule.job}/${rule.name}: 不得使用 if: 跳过`);
+    if (/\|\|\s*(true|echo)/.test(step.run ?? '')) problems.push(`${rule.job}/${rule.name}: 不得用 || true 吞掉失败`);
+
+    const precedeIndexes = rule.mustPrecede.map((target) => indexOfRun(steps, target));
+    for (let i = 0; i < precedeIndexes.length; i += 1) {
+      const target = rule.mustPrecede[i];
+      const targetIndex = precedeIndexes[i];
+      if (targetIndex < 0) problems.push(`${rule.job}: 未找到必须排在其后的步骤 ${target}`);
+      else if (!(index < targetIndex)) problems.push(`${rule.job}/${rule.name}: 位置必须在 ${target} 之前`);
+    }
+
+    const missingPrereq: string[] = [];
+    for (const prefix of GATE_PREREQUISITES.usesPrefixes) {
+      const prereq = steps.findIndex((s) => typeof s.uses === 'string' && s.uses.startsWith(prefix));
+      if (prereq < 0) missingPrereq.push(prefix);
+      else if (prereq > index) missingPrereq.push(`${prefix} 位于 gate step 之后`);
+    }
+    for (const prefix of GATE_PREREQUISITES.runPrefixes) {
+      const prereq = steps.findIndex((s) => typeof s.run === 'string' && s.run.trim().startsWith(prefix));
+      if (prereq < 0) missingPrereq.push(prefix);
+      else if (prereq > index) missingPrereq.push(`${prefix} 位于 gate step 之后`);
+    }
+    if (missingPrereq.length > 0) problems.push(`${rule.job}: 依赖链缺失/顺序错误：${missingPrereq.join('、')}`);
+
+    const needs = job.needs;
+    const needsList = Array.isArray(needs) ? needs : needs === undefined ? [] : [needs];
+    if (!needsList.includes('typecheck')) problems.push(`${rule.job}: needs 必须包含 typecheck`);
+
+    positions.push({ rule, index, precedeIndexes });
+  }
+
+  return { ok: problems.length === 0, problems, positions };
+}

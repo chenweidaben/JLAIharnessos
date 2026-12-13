@@ -46,11 +46,12 @@ public class SecurityConfig {
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/api/health", "/api/ping").permitAll()
 
-                // PHI 端点按 URL 规则区分角色
-                .requestMatchers("/api/patient/**").hasAnyRole("PATIENT", "DOCTOR", "NURSE", "PHARMACIST", "ADMIN")
-                .requestMatchers("/api/order/**").hasAnyRole("DOCTOR", "NURSE", "PHARMACIST", "ADMIN")
-                .requestMatchers("/api/result/**").hasAnyRole("DOCTOR", "TECHNICIAN", "ADMIN")
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // PHI 端点按 URL 规则区分角色：统一委托 RolePolicy（角色门禁零 admin 豁免，
+                // admin 不再被塞进临床角色清单；admin 进管理入口靠"持有 admin 角色"而非豁免）
+                .requestMatchers("/api/patient/**").access(new RoleGate(RolePolicy.PATIENT_PHI_ROLES))
+                .requestMatchers("/api/order/**").access(new RoleGate(RolePolicy.ORDER_ROLES))
+                .requestMatchers("/api/result/**").access(new RoleGate(RolePolicy.RESULT_ROLES))
+                .requestMatchers("/api/admin/**").access(new RoleGate(RolePolicy.ADMIN_ROLES))
 
                 // 其余 /api/** 已认证即可
                 .requestMatchers("/api/**").authenticated()

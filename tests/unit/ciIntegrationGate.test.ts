@@ -16,6 +16,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'bun:test';
 import { parse } from 'yaml';
 
+import { checkCiGateSteps, GATE_STEPS } from '../../scripts/ci/ciWorkflowPolicy.js';
+
 interface CiStep {
   name?: string;
   run?: string;
@@ -119,5 +121,32 @@ describe('CI 集成作业硬化（S17-C3）', () => {
     const notifyNeeds = doc.jobs?.notify?.needs;
     const notifyList = Array.isArray(notifyNeeds) ? notifyNeeds : notifyNeeds === undefined ? [] : [notifyNeeds];
     expect(notifyList).toContain('integration-test');
+  });
+
+  it('预检失败即中止：结构规则与旁路扫描共用同一份 ciWorkflowPolicy（S20-C3）', () => {
+    const result = checkCiGateSteps(REPO_ROOT);
+    expect(result.problems).toEqual([]);
+    expect(result.ok).toBe(true);
+
+    const preflight = result.positions.find((p) => p.rule.run.includes('scripts/ci/check-test-db.ts'));
+    expect(preflight).toBeDefined();
+    expect(preflight?.rule.job).toBe('integration-test');
+    // 预检必须排在 bun run test:integration 之前，且依赖链在它前面
+    expect(preflight?.precedeIndexes.length).toBe(1);
+    expect(preflight?.precedeIndexes[0]).toBeGreaterThan(preflight?.index ?? -1);
+
+    // 所有登记的前置门禁 step 都不得缺少位置约束
+    for (const rule of GATE_STEPS) {
+      expect(rule.mustPrecede.length, `gate step ${rule.name} 缺少 mustPrecede`).toBeGreaterThan(0);
+    }
+
+    // 反向断言：预检 step 的 run 不得夹带 `|| true` / `continue-on-error`（失败必须中止）
+    const { doc } = loadCi();
+    const step = (doc.jobs?.['integration-test']?.steps ?? []).find((s) =>
+      /scripts\/ci\/check-test-db\.ts/.test(s.run ?? ''),
+    );
+    expect(step?.run ?? '').not.toContain('|| true');
+    expect((step as { 'continue-on-error'?: unknown } | undefined)?.['continue-on-error']).toBeUndefined();
+    expect((step as { if?: unknown } | undefined)?.if).toBeUndefined();
   });
 });

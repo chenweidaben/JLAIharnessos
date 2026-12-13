@@ -12,6 +12,8 @@
  *  - POST /queue/:id/reopen           重开（REVIEWED → OPEN，必填说明）
  *  - POST /queue/claim-next           批量取件（科室作用域 + limit ≤ 50）
  *  - GET  /metrics/live               实时四桶指标
+ *  - GET  /metrics/delivery           投递健康度（缺数 503）
+ *  - GET  /metrics/ops                值班单页聚合（live + delivery + SLA，同源口径）
  *  - GET  /metrics/daily              日快照区间
  *  - POST /metrics/snapshot           生成日快照（幂等 upsert）
  *  - GET  /alerts                     当前 SLA 超期 / P0 积压快照（只读）
@@ -106,6 +108,53 @@ const alertActionSchema = z.object({
 });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * S20-C2：值班单页（/metrics/ops）的三段口径全部复用这里——
+ * `/metrics/live`、`/metrics/delivery`、`/alerts` 与本聚合端点**同源同一份计算**，
+ * 禁止在聚合端点里再写一遍求和/求比（契约测试逐字段比对）。
+ */
+/** 两个仓库函数返回同一行契约（AnchorGapMetricsRow[]），故只声明一份行类型 */
+type OpsLiveRows = Awaited<ReturnType<typeof readAnchorGapMetricsLive>>;
+type OpsSlaSnapshot = ReturnType<typeof buildAnchorAlertSnapshot>;
+
+interface OpsLiveView {
+  scope: 'hospital' | 'dept';
+  rows: OpsLiveRows;
+  priorities?: string[];
+  departments?: string[];
+  delivery: ReturnType<typeof getDeliveryHealthReport>;
+}
+
+/** `/metrics/live` 的构造器（三端共用；scope 校验在调用方） */
+async function buildLiveView(scope: 'hospital' | 'dept', department: string, limit: number): Promise<OpsLiveView> {
+  const delivery = getDeliveryHealthReport(getAnchorDeliveryBreaker());
+  if (scope === 'dept') {
+    const rows = await readAnchorDeptMetricsLive({ department: department === '' ? null : department, limit });
+    const departments = Array.from(new Set(rows.map((r) => r.department)));
+    return { scope, departments, rows, delivery };
+  }
+  const rows = await readAnchorGapMetricsLive();
+  return { scope, rows, priorities: rows.map((r) => r.priority), delivery };
+}
+
+/** `/metrics/delivery` 与聚合端点 delivery 段的唯一计算入口（缺数时 available=false / window=null） */
+function buildDeliveryHealth(): ReturnType<typeof getDeliveryHealthReport> {
+  return getDeliveryHealthReport(getAnchorDeliveryBreaker());
+}
+
+interface OpsSlaSection {
+  available: boolean;
+  reason: string | null;
+  snapshot: (OpsSlaSnapshot & { truncated: boolean }) | null;
+}
+
+/** `/alerts` 与聚合端点 sla 段的唯一计算入口 */
+async function buildSlaSnapshot(): Promise<{ snapshot: OpsSlaSnapshot; truncated: boolean }> {
+  const scan = await listAnchorQueueForAlerts();
+  return { snapshot: buildAnchorAlertSnapshot(scan.items, new Date()), truncated: scan.truncated };
+}
+
 
 /** 领域错误 → HTTP 状态与提示（不回显数据库原文） */
 function mapAnchorError(error: unknown, c: Ctx): Response {
@@ -374,17 +423,9 @@ export const anchorReviewRoutes: RouteDef[] = [
         const limitRaw = Number(c.query.get('limit') ?? 200);
         const limit = Number.isFinite(limitRaw) ? limitRaw : 200;
         // S18-C1：值班健康度随 /metrics/live 一起下发（熔断快照 + 近窗计数，全部服务端聚合）
-        const delivery = getDeliveryHealthReport(getAnchorDeliveryBreaker());
-        if (scope === 'dept') {
-          const rows = await readAnchorDeptMetricsLive({
-            department: department === '' ? null : department,
-            limit,
-          });
-          const departments = Array.from(new Set(rows.map((r) => r.department)));
-          return json(ok({ scope, departments, rows, delivery }, 'ok', c.traceId));
-        }
-        const rows = await readAnchorGapMetricsLive();
-        return json(ok({ scope, rows, priorities: rows.map((r) => r.priority), delivery }, 'ok', c.traceId));
+        // S20-C2：改由 buildLiveView 产出，供 /metrics/ops 复用同一份计算
+        const view = await buildLiveView(scope, department, limit);
+        return json(ok(view, 'ok', c.traceId));
       } catch (e) {
         return mapAnchorError(e, c);
       }
@@ -400,7 +441,7 @@ export const anchorReviewRoutes: RouteDef[] = [
       const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
       if (denied) return denied;
       try {
-        const report = getDeliveryHealthReport(getAnchorDeliveryBreaker());
+        const report = buildDeliveryHealth();
         if (!report.available) {
           return json(
             fail(
@@ -415,6 +456,38 @@ export const anchorReviewRoutes: RouteDef[] = [
       } catch (e) {
         return mapAnchorError(e, c);
       }
+    },
+  },
+  {
+    // S20-C2：值班单页聚合（只读）。三段口径与 /metrics/live、/metrics/delivery、/alerts 同源，
+    // 任一段缺数据按既有三态语义就地降级（available=false + payload=null），不补零、不推算；
+    // 聚合端点自身恒 200 —— 单域不可用不应把整张值班单页打成 5xx，也绝不用 501 表达缺数。
+    method: 'GET',
+    path: '/api/v1/anchor-review/metrics/ops',
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
+      if (denied) return denied;
+
+      let live: { available: boolean; reason: string | null; view: OpsLiveView | null };
+      try {
+        live = { available: true, reason: null, view: await buildLiveView('hospital', '', 200) };
+      } catch {
+        live = { available: false, reason: 'metrics-unavailable', view: null };
+      }
+
+      // delivery 段直接返回与 /metrics/delivery 相同形状的 report（缺数 → available=false / window=null）
+      const delivery = buildDeliveryHealth();
+
+      let sla: OpsSlaSection;
+      try {
+        const { snapshot, truncated } = await buildSlaSnapshot();
+        sla = { available: true, reason: null, snapshot: { ...snapshot, truncated } };
+      } catch {
+        sla = { available: false, reason: 'sla-unavailable', snapshot: null };
+      }
+
+      return json(ok({ generatedAt: new Date().toISOString(), live, delivery, sla }, 'ok', c.traceId));
     },
   },
   {
@@ -487,9 +560,8 @@ export const anchorReviewRoutes: RouteDef[] = [
       const denied = requirePermissionCode(c, ANCHOR_REVIEW_PERMISSIONS.METRICS);
       if (denied) return denied;
       try {
-        const scan = await listAnchorQueueForAlerts();
-        const snapshot = buildAnchorAlertSnapshot(scan.items, new Date());
-        return json(ok({ ...snapshot, truncated: scan.truncated }, 'ok', c.traceId));
+        const { snapshot, truncated } = await buildSlaSnapshot();
+        return json(ok({ ...snapshot, truncated }, 'ok', c.traceId));
       } catch (e) {
         return mapAnchorError(e, c);
       }
