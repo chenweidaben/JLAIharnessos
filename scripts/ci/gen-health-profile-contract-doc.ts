@@ -35,6 +35,13 @@ import {
   PROFILE_READ_FAILURE_REASONS,
   type ProfileReadFailureReason,
 } from '../../src/bff/agents/healthProfileSource.js';
+import {
+  PROFILE_READ_METRICS_OUTCOMES,
+  PROFILE_READ_METRICS_REPORT_KEYS,
+  PROFILE_READ_METRICS_WINDOW_KEYS,
+  PROFILE_READ_METRICS_WINDOW_SIZE,
+  type ProfileReadOutcome,
+} from '../../src/bff/agents/profileReadMetrics.js';
 
 export const GENERATED_DOC_PATH = 'docs/api/health-profile-contract.generated.md';
 
@@ -92,6 +99,36 @@ const MIGRATION_CODE_NOTES: Readonly<Record<'UNKNOWN_LABEL' | 'NEWER_VERSION' | 
   UNKNOWN_LABEL: '未登记标签：整批失败，拒绝而非静默丢弃',
   NEWER_VERSION: 'v2+ 标签：不得用旧口径解释新标签',
   MALFORMED_LABEL: '结构不合法（空串 / 非 dimension:slug[:version] / slug 字符非法）',
+};
+
+/** 读可观测 report 顶层键注释（穷举声明；新增键缺注释即 tsc 失败） */
+const METRICS_REPORT_KEY_NOTES: Readonly<Record<(typeof PROFILE_READ_METRICS_REPORT_KEYS)[number], string>> = {
+  available: '是否有可信样本；false 时 window=null，调用方必须降级展示',
+  reason: '不可用原因（当前仅 no-reads-yet）',
+  window: '近窗聚合；available=false 时为 null（不返回假零）',
+};
+
+/** 读可观测 window 键注释（穷举声明） */
+const METRICS_WINDOW_KEY_NOTES: Readonly<Record<(typeof PROFILE_READ_METRICS_WINDOW_KEYS)[number], string>> = {
+  windowSize: '近窗容量（按读次数滚动）',
+  reads: '窗口内读次数（≤ windowSize）',
+  successes: '成功读次数',
+  failures: '失败读次数（reads - successes）',
+  byReason: '六类失败原因码逐一计数（键恒含 6 项，真实 0 不等于缺数）',
+  successRate: 'successes / reads；reads=0 时为 null，不编造百分比',
+  lastReadAt: '最近一次读取值时刻',
+  lastOutcome: '最近一次读的结局（OK 或六类原因码之一）',
+};
+
+/** 读结局注释（穷举声明） */
+const READ_OUTCOME_NOTES: Readonly<Record<ProfileReadOutcome, string>> = {
+  OK: '读取成功（返回快照）',
+  TIMEOUT: '超时失败',
+  CONNECTION: '连接失败',
+  QUERY: '查询失败',
+  TRUNCATED: '超限失败（拒绝返回截断结果）',
+  CLOSE: '关闭异常失败',
+  SOURCE_CLOSED: '数据源已关闭后快速失败',
 };
 
 function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
@@ -185,6 +222,29 @@ export function renderHealthProfileContractDoc(): string {
   lines.push('registry canonical 一律用 `_`（如 `chronic_condition` / `active_medication` / `abnormal_lab` / `high_risk`）；');
   lines.push('命中判定按登记键逐字比对，因此当前**未登记 `-` 变体**，`diagnoses:chronic-condition` 通过语法校验后仍判 `UNKNOWN_LABEL`。');
   lines.push('统一口径（是否收敛为单一分隔符）**待拍板**，本版不减低接受面、不改写已登记键。');
+  lines.push('');
+
+  lines.push('## 7. 读路径可观测契约（`GET /api/v1/patient-profile/metrics`）');
+  lines.push('');
+  lines.push(`report 顶层键（${PROFILE_READ_METRICS_REPORT_KEYS.length} 个，顺序即契约）：`);
+  lines.push('');
+  lines.push(table(
+    ['#', '键', '说明'],
+    PROFILE_READ_METRICS_REPORT_KEYS.map((key, i) => [String(i + 1), `\`${key}\``, METRICS_REPORT_KEY_NOTES[key]]),
+  ));
+  lines.push('');
+  lines.push(`window 键（${PROFILE_READ_METRICS_WINDOW_KEYS.length} 个，顺序即契约；近窗容量 ${PROFILE_READ_METRICS_WINDOW_SIZE} 次读）：`);
+  lines.push('');
+  lines.push(table(
+    ['#', '键', '说明'],
+    PROFILE_READ_METRICS_WINDOW_KEYS.map((key, i) => [String(i + 1), `\`${key}\``, METRICS_WINDOW_KEY_NOTES[key]]),
+  ));
+  lines.push('');
+  lines.push(`读结局字典（${PROFILE_READ_METRICS_OUTCOMES.length} 个：OK + 六类失败原因码）：`);
+  lines.push('');
+  lines.push(table(['结局', '含义'], PROFILE_READ_METRICS_OUTCOMES.map((outcome) => [`\`${outcome}\``, READ_OUTCOME_NOTES[outcome]])));
+  lines.push('');
+  lines.push('无样本时 `available=false` + `reason=\'no-reads-yet\'` + `window=null`，端点仍 200 但不返回假零；`successRate` 在 reads=0 时为 null。');
   lines.push('');
 
   return `${lines.join('\n')}\n`;

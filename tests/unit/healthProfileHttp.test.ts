@@ -24,6 +24,7 @@ import {
   allHealthProfileRoutes,
 } from '../../src/bff/routes/healthProfile';
 import { HealthProfileSourceError, MemoryHealthProfileSource, type HealthProfileSource } from '../../src/bff/agents/healthProfileSource';
+import { resetProfileReadMetrics } from '../../src/bff/agents/profileReadMetrics';
 import { ErrorCode, fail, json } from '../../src/bff/types';
 import { RICH_BUNDLE } from '../fixtures/healthProfileRichBundle';
 
@@ -74,6 +75,7 @@ interface Envelope<T> {
 }
 
 beforeEach(() => {
+  resetProfileReadMetrics();
   _setHealthProfileSourceForTest(
     new MemoryHealthProfileSource(new Map([['p-rich', RICH_BUNDLE as unknown as Record<string, unknown>]])),
   );
@@ -269,15 +271,17 @@ describe('业务层：200 载荷口径', () => {
   });
 });
 
+/** 抛错源（S28-C1 起共用；S29-C1 指标用例也需要） */
+function throwingSource(error: unknown): HealthProfileSource {
+  return {
+    kind: 'test-db-readonly',
+    read: async () => {
+      throw error;
+    },
+  };
+}
+
 describe('S28-C1 读取异常在 HTTP 层的失败语义（不崩进程、不 200 半截）', () => {
-  function throwingSource(error: unknown): HealthProfileSource {
-    return {
-      kind: 'test-db-readonly',
-      read: async () => {
-        throw error;
-      },
-    };
-  }
 
   it('读取超时 → 503 + 50300（SERVICE_NOT_READY），message 带 [TIMEOUT]', async () => {
     _setHealthProfileSourceForTest(throwingSource(new HealthProfileSourceError('PROFILE_READ_TIMEOUT', '读取超过 3000ms 未返回')));
@@ -320,5 +324,107 @@ describe('S28-C1 读取异常在 HTTP 层的失败语义（不崩进程、不 20
     );
     const ok = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
     expect(ok.status).toBe(200);
+  });
+});
+
+/** S29-C1：读路径可观测端点（进程内完整 HTTP 栈，含鉴权与路由优先级） */
+describe('S29-C1 读路径可观测端点 /api/v1/patient-profile/metrics', () => {
+  interface MetricsWindow {
+    windowSize: number;
+    reads: number;
+    successes: number;
+    failures: number;
+    byReason: Record<string, number>;
+    successRate: number | null;
+    lastReadAt: string | null;
+    lastOutcome: string | null;
+  }
+  interface MetricsReport {
+    available: boolean;
+    reason: string | null;
+    window: MetricsWindow | null;
+  }
+
+  it('零样本 → 200 + available=false + window=null，响应体不含假零计数', async () => {
+    const res = await get('/api/v1/patient-profile/metrics', token(['doctor'], ['patient_profile:read']));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Envelope<MetricsReport>;
+    expect(body.code).toBe(0);
+    expect(body.data.available).toBe(false);
+    expect(body.data.reason).toBe('no-reads-yet');
+    expect(body.data.window).toBeNull();
+    expect(JSON.stringify(body.data).includes('byReason')).toBe(false);
+  });
+
+  it('缺 patient_profile:read → 403（指标端点不绕过权限码）', async () => {
+    const res = await get('/api/v1/patient-profile/metrics', token(['doctor'], []));
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as Envelope<unknown>;
+    expect(body.code).toBe(ErrorCode.FORBIDDEN);
+  });
+
+  it('无令牌 → 401', async () => {
+    const res = await get('/api/v1/patient-profile/metrics');
+    expect(res.status).toBe(401);
+  });
+
+  it('静态路径优先于 :patientRef：/metrics 不会被当成患者引用', async () => {
+    const res = await get('/api/v1/patient-profile/metrics', token(['doctor'], ['patient_profile:read']));
+    const body = (await res.json()) as Envelope<unknown>;
+    // 若被 :patientRef 捕获，data 会是快照视图（含 snapshot 键）而不是指标视图
+    expect(Object.keys(body.data as Record<string, unknown>)).not.toContain('snapshot');
+    expect(Object.keys(body.data as Record<string, unknown>)).toContain('available');
+  });
+
+  it('成功 + 失败各一次后：reads=2 / successes=1 / failures=1 / byReason.QUERY=1', async () => {
+    const okRes = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(okRes.status).toBe(200);
+
+    _setHealthProfileSourceForTest(throwingSource(new HealthProfileSourceError('PROFILE_READ_QUERY', 'boom')));
+    const badRes = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(badRes.status).toBe(500);
+
+    const res = await get('/api/v1/patient-profile/metrics', token(['doctor'], ['patient_profile:read']));
+    const body = (await res.json()) as Envelope<MetricsReport>;
+    const w = body.data.window;
+    if (w === null) throw new Error('window 不应为 null');
+    expect(body.data.available).toBe(true);
+    expect(body.data.reason).toBeNull();
+    expect(w.reads).toBe(2);
+    expect(w.successes).toBe(1);
+    expect(w.failures).toBe(1);
+    expect(w.byReason.QUERY).toBe(1);
+    expect(w.byReason.TIMEOUT).toBe(0);
+    expect(w.successRate).toBeCloseTo(0.5, 10);
+    expect(w.lastOutcome).toBe('QUERY');
+  });
+
+  it('超时与截断分别可辨识：503 后 byReason.TIMEOUT=1，500 后 byReason.TRUNCATED=1', async () => {
+    _setHealthProfileSourceForTest(throwingSource(new HealthProfileSourceError('PROFILE_READ_TIMEOUT', '读取超过 3000ms 未返回')));
+    expect((await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']))).status).toBe(503);
+
+    _setHealthProfileSourceForTest(
+      throwingSource(new HealthProfileSourceError('PROFILE_READ_LIMIT_EXCEEDED', '单条查询返回 6 行，超过上限 5')),
+    );
+    expect((await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']))).status).toBe(500);
+
+    const res = await get('/api/v1/patient-profile/metrics', token(['doctor'], ['patient_profile:read']));
+    const body = (await res.json()) as Envelope<MetricsReport>;
+    const w = body.data.window;
+    if (w === null) throw new Error('window 不应为 null');
+    expect(w.byReason.TIMEOUT).toBe(1);
+    expect(w.byReason.TRUNCATED).toBe(1);
+    expect(w.byReason.SOURCE_CLOSED).toBe(0);
+    expect(w.failures).toBe(2);
+  });
+
+  it('400（非法引用）不计入读失败：只统计真正走到数据源的读', async () => {
+    const res = await get('/api/v1/patient-profile/bad%20ref%2F', token(['doctor'], ['patient_profile:read']));
+    expect(res.status).toBe(400);
+
+    const metrics = await get('/api/v1/patient-profile/metrics', token(['doctor'], ['patient_profile:read']));
+    const body = (await metrics.json()) as Envelope<MetricsReport>;
+    expect(body.data.available).toBe(false);
+    expect(body.data.window).toBeNull();
   });
 });

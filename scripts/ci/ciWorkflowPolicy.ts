@@ -56,6 +56,12 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     mustPrecede: ['bun run test:unit'],
   },
   {
+    job: 'unit-test',
+    name: '画像契约文档同源门禁（生成器 --check，漂移即失败）',
+    run: 'bun run scripts/ci/gen-health-profile-contract-doc.ts --check',
+    mustPrecede: ['bun run test:unit'],
+  },
+  {
     job: 'integration-test',
     name: '测试库预检（对象存在性 + 迁移文件一致性，只读）',
     run: 'bun run scripts/ci/check-test-db.ts',

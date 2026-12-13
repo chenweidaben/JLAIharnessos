@@ -34,12 +34,18 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     expect(result.positions.length).toBe(GATE_STEPS.length);
   });
 
-  it('前置门禁清单包含旁路扫描 / 测试库预检 / Python 侧扫描（新增前置 step 必须登记）', () => {
+  it('前置门禁清单包含旁路扫描 / 测试库预检 / Python 侧扫描 / 画像契约文档同源（新增前置 step 必须登记）', () => {
     expect(CI_YML).toBe('.github/workflows/ci.yml');
     const runs = GATE_STEPS.map((r) => r.run);
     expect(runs).toContain('bun run scripts/ci/authz-bypass-scan.ts');
     expect(runs).toContain('bun run scripts/ci/check-test-db.ts');
     expect(runs).toContain('bun run scripts/ci/authz-bypass-scan.ts --only=python');
+    // S29-C3：契约文档漂移门禁必须在 `bun run test:unit` 之前（文档漂移不得先跑完单测才算失败）
+    expect(runs).toContain('bun run scripts/ci/gen-health-profile-contract-doc.ts --check');
+
+    const docGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/gen-health-profile-contract-doc.ts --check');
+    expect(docGate?.job).toBe('unit-test');
+    expect(docGate?.mustPrecede).toEqual(['bun run test:unit']);
 
     const scan = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/authz-bypass-scan.ts');
     expect(scan?.job).toBe('unit-test');
@@ -59,8 +65,8 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 三条门禁全部定位成功（unit-test / integration-test / python-test 各一条）
-    expect(result.positions.map((p) => p.rule.job)).toEqual(['unit-test', 'integration-test', 'python-test']);
+    // 四条门禁全部定位成功（unit-test 两条 + integration-test 一条 + python-test 一条）
+    expect(result.positions.map((p) => p.rule.job)).toEqual(['unit-test', 'unit-test', 'integration-test', 'python-test']);
   });
 
   it('位置断言：每一对（gate step, 其后步骤）在作业内的下标严格递增', () => {
@@ -114,5 +120,29 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const pyToleratedResult = checkCiGateText(pyTolerated);
     expect(pyToleratedResult.ok).toBe(false);
     expect(pyToleratedResult.problems.join('\n')).toContain('continue-on-error');
+
+    // 反证 6（S29-C3）：删掉画像契约文档 --check step —— 存在性必须报错
+    const docRemoved = REAL_CI.replace(
+      /\n *- name: 画像契约文档同源门禁（生成器 --check，漂移即失败）\n *run: bun run scripts\/ci\/gen-health-profile-contract-doc\.ts --check\n/,
+      '\n',
+    );
+    const docRemovedResult = checkCiGateText(docRemoved);
+    expect(docRemovedResult.ok).toBe(false);
+    expect(docRemovedResult.problems.join('\n')).toContain('gen-health-profile-contract-doc.ts');
+
+    // 反证 7（S29-C3）：文档门禁加 continue-on-error / 或重复出现（唯一性）都必须失败
+    const docTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/gen-health-profile-contract-doc.ts --check',
+      'continue-on-error: true\n        run: bun run scripts/ci/gen-health-profile-contract-doc.ts --check',
+    );
+    expect(checkCiGateText(docTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const docDuplicated = REAL_CI.replace(
+      '      - name: 运行后端单元测试',
+      '      - name: 画像契约文档同源门禁（重复登记反证）\n        run: bun run scripts/ci/gen-health-profile-contract-doc.ts --check\n      - name: 运行后端单元测试',
+    );
+    const docDuplicatedResult = checkCiGateText(docDuplicated);
+    expect(docDuplicatedResult.ok).toBe(false);
+    expect(docDuplicatedResult.problems.join('\n')).toContain('必须恰好 1 次');
   });
 });

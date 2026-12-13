@@ -107,3 +107,40 @@ registry canonical 一律用 `_`（如 `chronic_condition` / `active_medication`
 命中判定按登记键逐字比对，因此当前**未登记 `-` 变体**，`diagnoses:chronic-condition` 通过语法校验后仍判 `UNKNOWN_LABEL`。
 统一口径（是否收敛为单一分隔符）**待拍板**，本版不减低接受面、不改写已登记键。
 
+## 7. 读路径可观测契约（`GET /api/v1/patient-profile/metrics`）
+
+report 顶层键（3 个，顺序即契约）：
+
+| # | 键 | 说明 |
+| --- | --- | --- |
+| 1 | `available` | 是否有可信样本；false 时 window=null，调用方必须降级展示 |
+| 2 | `reason` | 不可用原因（当前仅 no-reads-yet） |
+| 3 | `window` | 近窗聚合；available=false 时为 null（不返回假零） |
+
+window 键（8 个，顺序即契约；近窗容量 50 次读）：
+
+| # | 键 | 说明 |
+| --- | --- | --- |
+| 1 | `windowSize` | 近窗容量（按读次数滚动） |
+| 2 | `reads` | 窗口内读次数（≤ windowSize） |
+| 3 | `successes` | 成功读次数 |
+| 4 | `failures` | 失败读次数（reads - successes） |
+| 5 | `byReason` | 六类失败原因码逐一计数（键恒含 6 项，真实 0 不等于缺数） |
+| 6 | `successRate` | successes / reads；reads=0 时为 null，不编造百分比 |
+| 7 | `lastReadAt` | 最近一次读取值时刻 |
+| 8 | `lastOutcome` | 最近一次读的结局（OK 或六类原因码之一） |
+
+读结局字典（7 个：OK + 六类失败原因码）：
+
+| 结局 | 含义 |
+| --- | --- |
+| `OK` | 读取成功（返回快照） |
+| `TIMEOUT` | 超时失败 |
+| `CONNECTION` | 连接失败 |
+| `QUERY` | 查询失败 |
+| `TRUNCATED` | 超限失败（拒绝返回截断结果） |
+| `CLOSE` | 关闭异常失败 |
+| `SOURCE_CLOSED` | 数据源已关闭后快速失败 |
+
+无样本时 `available=false` + `reason='no-reads-yet'` + `window=null`，端点仍 200 但不返回假零；`successRate` 在 reads=0 时为 null。
+

@@ -84,11 +84,12 @@ function makeSnapshot(over: Partial<HealthProfileSnapshot> = {}): HealthProfileS
   };
 }
 
-function makePayload(over: { snapshot?: Partial<HealthProfileSnapshot>; realDataSourceConnected?: boolean; source?: 'memory' | 'test-db-readonly' } = {}): PatientProfileResponse {
+function makePayload(over: { snapshot?: Partial<HealthProfileSnapshot>; realDataSourceConnected?: boolean; source?: 'memory' | 'test-db-readonly'; read?: PatientProfileResponse['read'] } = {}): PatientProfileResponse {
   return {
     source: over.source ?? 'test-db-readonly',
     realDataSourceConnected: over.realDataSourceConnected ?? false,
     contract: CONTRACT,
+    read: over.read ?? null,
     snapshot: makeSnapshot(over.snapshot),
   };
 }
@@ -125,7 +126,9 @@ describe('S25-C1 画像视图 · 正常态', () => {
     expect(screen.getByText('二甲双胍')).toBeInTheDocument();
     expect(screen.getByText('空腹血糖')).toBeInTheDocument();
     expect(screen.getByText(/分级：高危（high）/)).toBeInTheDocument();
-    expect(screen.getByText(/已剥离的直接标识字段：identifier、name/)).toBeInTheDocument();
+    // S29-C2：只展示类别（identifier→身份标识、name→姓名），不回显被剥离字段的任何原值
+    expect(screen.getByTestId('profile-redaction')).toHaveTextContent('已剥离的直接标识字段类别：身份标识、姓名');
+    expect(screen.getByTestId('profile-redaction')).toHaveTextContent('仅展示类别，不回显任何原值');
     expect(screen.getByTestId('profile-source-banner')).toHaveTextContent('未接真实数据源');
     expect(screen.queryByText('冲突值')).toBeNull();
   }, 30000);
@@ -301,5 +304,81 @@ describe('S26-C1 画像视图 · 失败语义分支', () => {
     expect(alert).toHaveAttribute('data-reason', 'NETWORK');
     expect(alert).toHaveTextContent(/网络异常或请求超时/);
     expect(screen.queryByText('患者维度画像快照')).toBeNull();
+  }, 30000);
+});
+
+describe('S29-C2 截断/接近上限联动与脱敏类别化', () => {
+  it('TRUNCATED：显式提示「结果被截断、需缩小范围」，且不渲染任何快照内容', async () => {
+    mocked.loadPatientProfile.mockResolvedValue({
+      ok: false,
+      reason: 'TRUNCATED',
+      status: 500,
+      message: '画像快照生成失败[TRUNCATED]：单条查询返回 6 行，超过上限 5',
+    });
+
+    render(<HealthProfilePanel patientRef="p-trunc" />);
+
+    const alert = await screen.findByTestId('profile-load-error');
+    expect(alert).toHaveAttribute('data-reason', 'TRUNCATED');
+    expect(alert).toHaveTextContent('结果被截断');
+    expect(alert).toHaveTextContent('缩小');
+    expect(alert).toHaveTextContent('当前不展示任何数据');
+    // 不完整数据不得展示成完整：六维与横幅均不出现
+    expect(screen.queryByText('患者维度画像快照')).toBeNull();
+    expect(screen.queryByTestId('profile-source-banner')).toBeNull();
+    expect(screen.queryByTestId('profile-near-limit-banner')).toBeNull();
+  }, 30000);
+
+  it('nearLimit=true：常驻「接近单次读取上限」横幅，含服务端行数/上限', async () => {
+    mocked.loadPatientProfile.mockResolvedValue(okResult({ read: { rows: 420, maxRows: 500, nearLimit: true } }));
+
+    render(<HealthProfilePanel patientRef="p-near" />);
+
+    const banner = await screen.findByTestId('profile-near-limit-banner');
+    expect(banner).toHaveTextContent('接近单次读取上限');
+    expect(banner).toHaveTextContent('420 / 上限 500');
+    expect(banner).toHaveTextContent('缩小');
+    // 接近上限但数据仍完整：六维照常渲染（提示不阻断展示）
+    expect(screen.getByText('患者维度画像快照')).toBeInTheDocument();
+  }, 30000);
+
+  it('nearLimit=false 或 read=null：不出现接近上限横幅（不误报）', async () => {
+    mocked.loadPatientProfile.mockResolvedValue(okResult({ read: { rows: 120, maxRows: 500, nearLimit: false } }));
+    const { unmount } = render(<HealthProfilePanel patientRef="p-far" />);
+    await screen.findByText('患者维度画像快照');
+    expect(screen.queryByTestId('profile-near-limit-banner')).toBeNull();
+    unmount();
+
+    mocked.loadPatientProfile.mockResolvedValue(okResult({ read: null }));
+    render(<HealthProfilePanel patientRef="p-memory" />);
+    await screen.findByText('患者维度画像快照');
+    expect(screen.queryByTestId('profile-near-limit-banner')).toBeNull();
+  }, 30000);
+
+  it('反证：strippedFields 混入原始姓名/电话/证件号样例值时，面板输出里逐字不得出现', async () => {
+    const rawName = '张三丰';
+    const rawPhone = '13800138000';
+    const rawId = '330102199001011234';
+    mocked.loadPatientProfile.mockResolvedValue(
+      okResult({
+        snapshot: {
+          // 模拟上游泄漏：把原值混进 strippedFields，前端必须仍只输出类别
+          redaction: { strippedFields: ['name', rawName, 'telecom', rawPhone, 'idCard', rawId] },
+        },
+      }),
+    );
+
+    const { container } = render(<HealthProfilePanel patientRef="p-redact" />);
+    await screen.findByText('患者维度画像快照');
+
+    const redaction = screen.getByTestId('profile-redaction');
+    // 未登记原值统一归一为「其他类别（未登记）」，且同类只出现一次
+    expect(redaction).toHaveTextContent('已剥离的直接标识字段类别：姓名、其他类别（未登记）、联系方式、证件号');
+    expect(redaction).toHaveTextContent('不回显任何原值');
+    // 反向断言：整个面板文本不得出现任何原值（含子串）
+    const text = container.textContent ?? '';
+    for (const raw of [rawName, rawPhone, rawId]) {
+      expect(text.includes(raw)).toBe(false);
+    }
   }, 30000);
 });

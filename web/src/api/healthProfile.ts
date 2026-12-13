@@ -102,6 +102,8 @@ export interface PatientProfileResponse {
   realDataSourceConnected: boolean;
   contract: ProfileContractEnvelope;
   snapshot: HealthProfileSnapshot;
+  /** S29-C2：服务端行数统计（内存源为 null）；nearLimit 由服务端判定，前端不做阈值计算 */
+  read?: { rows: number; maxRows: number; nearLimit: boolean } | null;
 }
 
 /** 读取患者维度只读画像快照（服务端已做权限码与契约自检） */
@@ -126,6 +128,7 @@ export type ProfileFailureReason =
   | 'PERMISSION_DENIED' // 401/403、40100/40101/40300：权限不足或会话失效
   | 'NO_ENTRIES' // 404 / 40400：服务端明确「无该患者条目」
   | 'SERVICE_NOT_READY' // 503 / 50300：服务未就绪，不降级展示
+  | 'TRUNCATED' // 500 + message 带 [TRUNCATED]：服务端拒绝返回不完整结果（超出单次读取上限）
   | 'NETWORK' // 无 HTTP 状态（网络异常 / 超时 / 中断）
   | 'UNKNOWN';
 
@@ -144,6 +147,7 @@ export const PROFILE_FAILURE_TEXT: Record<ProfileFailureReason, string> = {
   PERMISSION_DENIED: '权限不足或会话已失效（patient_profile:read 未授予）：无权查看该患者画像，请确认权限后重试。',
   NO_ENTRIES: '该患者暂无可用画像条目（NO_ENTRIES）：服务端未返回任何条目，前端不以空对象兜底渲染。',
   SERVICE_NOT_READY: '画像服务暂未就绪（503/50300）：请稍后重试，不降级展示缓存或历史数据。',
+  TRUNCATED: '结果被截断（超出单次读取上限）：服务端拒绝返回不完整数据，请缩小患者或时间范围后重试；当前不展示任何数据，请勿当作完整画像使用。',
   NETWORK: '网络异常或请求超时：未能取得画像数据，请检查连接后重试。',
   UNKNOWN: '画像加载失败（未归类错误）：不做推测性展示，请携 traceId 反馈运维定位。',
 };
@@ -167,6 +171,10 @@ export function profileFailureFromError(err: unknown): ProfileFailure {
     }
     if (status === 503 || code === 50300) {
       return { ok: false, reason: 'SERVICE_NOT_READY', message: messageOf('SERVICE_NOT_READY'), status, traceId };
+    }
+    // S29-C2：服务端明确「超限拒绝返回截断结果」时，单独成类，避免混进 UNKNOWN 被当成普通 500
+    if (/\[TRUNCATED\]/.test(err.message)) {
+      return { ok: false, reason: 'TRUNCATED', message: messageOf('TRUNCATED'), status, traceId };
     }
     // 无 HTTP 状态 ⇒ 请求未抵达服务端（网络异常 / 超时 / 中断）
     if (status === undefined) {

@@ -57,12 +57,29 @@ describe('profileFailureFromError 分支', () => {
     ).toBe('UNKNOWN');
   });
 
+  it('S29-C2：500 且 message 带 [TRUNCATED] → TRUNCATED（与普通 500 区分）', () => {
+    const failure = profileFailureFromError(
+      new ApiError('画像快照生成失败[TRUNCATED]：单条查询返回 6 行，超过上限 5', ApiErrorCode.INTERNAL_ERROR, { status: 500 }),
+    );
+    expect(failure.reason).toBe('TRUNCATED');
+    expect(failure.status).toBe(500);
+    // message 保留服务端原始信息（面板另有固定文案）；固定文案的「缩小范围」承诺见下一条用例
+    expect(failure.message).toContain('[TRUNCATED]');
+
+    // 无 [TRUNCATED] 标记的 500 仍归 UNKNOWN，不得被误升级成截断语义
+    expect(
+      profileFailureFromError(new ApiError('画像快照生成失败[QUERY]：boom', ApiErrorCode.INTERNAL_ERROR, { status: 500 })).reason,
+    ).toBe('UNKNOWN');
+  });
+
   it('每种原因都有固定文案，且文案明确「不兜底/不降级/不推测」', () => {
     expect(Object.keys(PROFILE_FAILURE_TEXT).sort()).toEqual(
-      ['NETWORK', 'NO_ENTRIES', 'PERMISSION_DENIED', 'SERVICE_NOT_READY', 'UNKNOWN'].sort(),
+      ['NETWORK', 'NO_ENTRIES', 'PERMISSION_DENIED', 'SERVICE_NOT_READY', 'TRUNCATED', 'UNKNOWN'].sort(),
     );
     expect(PROFILE_FAILURE_TEXT.NO_ENTRIES).toContain('不以空对象兜底渲染');
     expect(PROFILE_FAILURE_TEXT.SERVICE_NOT_READY).toContain('不降级展示缓存');
+    expect(PROFILE_FAILURE_TEXT.TRUNCATED).toContain('结果被截断');
+    expect(PROFILE_FAILURE_TEXT.TRUNCATED).toContain('当前不展示任何数据');
     expect(PROFILE_FAILURE_TEXT.UNKNOWN).toContain('不做推测性展示');
   });
 });

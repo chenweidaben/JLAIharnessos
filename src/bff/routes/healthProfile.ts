@@ -25,6 +25,7 @@ import {
   resolveProfileAccessLogMode,
 } from '../agents/profileAccessLog.js';
 import { PROFILE_LABEL_REGISTRY_VERSION } from '../agents/healthProfileLabels.js';
+import { getProfileReadMetricsReport, recordProfileReadOutcome } from '../agents/profileReadMetrics.js';
 import {
   classifyProfileReadFailure,
   type HealthProfileSource,
@@ -142,6 +143,7 @@ export const healthProfileRoutes: RouteDef[] = [
         const source = defaultHealthProfileSource();
         const read = await source.read(patientRef);
         const asOf = new Date().toISOString();
+        recordProfileReadOutcome('OK', asOf);
         const snapshot = buildHealthProfile(read.bundle, {
           asOf,
           mapping: mappingMode,
@@ -161,6 +163,8 @@ export const healthProfileRoutes: RouteDef[] = [
               source: read.kind,
               realDataSourceConnected: read.realDataSourceConnected,
               contract: buildProfileContractEnvelope(mappingMode),
+              // S29-C2：行数统计（服务端算 nearLimit），内存源为 null；快照 12 键与信封 9 键不变
+              read: read.stats ?? null,
               snapshot,
             },
             'ok',
@@ -171,6 +175,8 @@ export const healthProfileRoutes: RouteDef[] = [
         // S28-C1：读取异常统一映射到既有失败语义（超时/连接/关闭 → 503；查询/超限 → 500），
         // 路由永不抛、进程永不因数据源异常崩溃。
         const failure = classifyProfileReadFailure(e);
+        // S29-C1：失败结局按六类原因码入近窗（超时/截断/已关闭等分别可辨识）
+        recordProfileReadOutcome(failure.reason, new Date().toISOString());
         recordProfileAccess(c, {
           patientRef,
           outcome: 'INTERNAL_ERROR',
@@ -189,6 +195,20 @@ export const healthProfileRoutes: RouteDef[] = [
 
 /** 契约探针端点：不需要患者数据即可校验契约信封（同一权限码） */
 export const healthProfileContractRoutes: RouteDef[] = [
+  /**
+   * S29-C1：画像读路径可观测端点（独立端点，理由见 agents/profileReadMetrics.ts 头注释）。
+   * 无样本时仍 200，但 `available=false` + `window=null`，绝不返回假零。
+   */
+  {
+    method: 'GET',
+    path: '/api/v1/patient-profile/metrics',
+    auth: true,
+    handle: (c: Ctx): Response => {
+      const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
+      if (denied) return denied;
+      return json(ok(getProfileReadMetricsReport(), 'ok', c.traceId));
+    },
+  },
   {
     method: 'GET',
     path: '/api/v1/patient-profile/contract',

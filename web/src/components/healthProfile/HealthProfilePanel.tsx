@@ -71,6 +71,38 @@ const RISK_LEVEL_LABEL: Record<string, string> = {
   high: '高危',
 };
 
+/**
+ * S29-C2：已剥离字段 → **类别名**（白名单）。
+ * 只展示类别，绝不回显被剥离字段的原始取值（姓名/电话/证件号等）；
+ * 未登记字段一律归一为「其他类别（未登记）」，也不回显原值。
+ */
+const STRIPPED_CATEGORY_LABEL: Record<string, string> = {
+  identifier: '身份标识',
+  name: '姓名',
+  telecom: '联系方式',
+  phone: '电话',
+  email: '电子邮箱',
+  address: '住址',
+  idCard: '证件号',
+  idcard: '证件号',
+  birthDate: '出生日期',
+  ssn: '社会保障号',
+};
+
+const STRIPPED_UNKNOWN_CATEGORY = '其他类别（未登记）';
+
+/** 单字段 → 类别名（纯映射，不做任何截断/回显） */
+export function strippedCategoryOf(field: string): string {
+  return STRIPPED_CATEGORY_LABEL[field.trim()] ?? STRIPPED_UNKNOWN_CATEGORY;
+}
+
+/** 类别去重（同类别多个字段只出现一次，避免拼出过多信息） */
+function strippedCategoriesOf(fields: readonly string[]): string[] {
+  const seen = new Set<string>();
+  for (const field of fields) seen.add(strippedCategoryOf(field));
+  return [...seen];
+}
+
 /** 某维度缺失原因码 → 中文文案（只做码到文案映射，不推断原因） */
 function missingTextOf(snapshot: HealthProfileSnapshot, dimension: ProfileDimension): string | null {
   const codes = snapshot.missing.filter((item) => item.dimension === dimension).map((item) => item.code);
@@ -129,6 +161,16 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
             data-testid="profile-source-banner"
             message="未接真实数据源"
             description={`realDataSourceConnected=false：当前数据源为 ${source}，仅承载结构与契约演示，不代表院内真实临床数据；真实数据源接入方式待拍板。`}
+          />
+        )}
+
+        {payload.read?.nearLimit === true && (
+          <Alert
+            type="warning"
+            showIcon
+            data-testid="profile-near-limit-banner"
+            message="接近单次读取上限：结果可能不完整，请缩小范围"
+            description={`本次读取最大行数 ${payload.read.rows} / 上限 ${payload.read.maxRows}（达到 80% 即提示，阈值由服务端判定）：再增长将被拒绝返回截断结果；请缩小患者或时间范围后再查询，勿把当前结果当作完整画像。`}
           />
         )}
 
@@ -337,8 +379,8 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
           </Space>
         </Card>
 
-        <Text type="secondary">
-          已剥离的直接标识字段：{snapshot.redaction.strippedFields.length === 0 ? '无' : snapshot.redaction.strippedFields.join('、')}
+        <Text type="secondary" data-testid="profile-redaction">
+          已剥离的直接标识字段类别：{snapshot.redaction.strippedFields.length === 0 ? '无' : strippedCategoriesOf(snapshot.redaction.strippedFields).join('、')}（仅展示类别，不回显任何原值）
         </Text>
       </Space>
     </div>

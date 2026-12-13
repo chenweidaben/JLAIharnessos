@@ -199,8 +199,8 @@ export const PROFILE_PERMISSION_GATES: readonly RequiredGate[] = [
     name: 'profile-gate-ts-route',
     file: 'src/bff/routes/healthProfile.ts',
     mustMatch: /requirePermissionCode\(\s*c\s*,\s*HEALTH_PROFILE_PERMISSIONS\.READ\s*\)/g,
-    minHits: 2,
-    description: 'TS：画像快照与契约探针两条路由都必须挂 requirePermissionCode(HEALTH_PROFILE_PERMISSIONS.READ)',
+    minHits: 3,
+    description: 'TS：画像快照 / 契约探针 / 读路径指标三条路由都必须挂 requirePermissionCode(HEALTH_PROFILE_PERMISSIONS.READ)（S29-C1 调用点由 2 增至 3，属调用点增加而非放宽）',
   },
   {
     name: 'profile-gate-java-security',

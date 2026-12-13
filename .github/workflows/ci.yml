@@ -107,6 +107,10 @@ jobs:
       # 规则、白名单与调用面基线与单测棘轮同源（scripts/ci/authzBypassPolicy.ts）。
       - name: 权限旁路扫描（authz 单一出口棘轮）
         run: bun run scripts/ci/authz-bypass-scan.ts
+      # S29-C3：画像契约文档同源门禁 —— 生成片段与 docs/api 落盘文档不一致即非零退出，
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）；规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护。
+      - name: 画像契约文档同源门禁（生成器 --check，漂移即失败）
+        run: bun run scripts/ci/gen-health-profile-contract-doc.ts --check
       - name: 运行后端单元测试
         run: bun run test:unit
 

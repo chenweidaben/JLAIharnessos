@@ -54,6 +54,16 @@ export class HealthProfileSourceError extends Error {
   }
 }
 
+/** 单次读取的行数统计（S29-C2：供前端「接近上限」提示；由服务端计算 nearLimit，前端零重算） */
+export interface HealthProfileReadStats {
+  /** 本次读取中单条查询返回的最大行数 */
+  readonly rows: number;
+  /** 生效的行数上限（maxRows） */
+  readonly maxRows: number;
+  /** rows ≥ maxRows × 0.8 且未触发截断时为 true（阈值由服务端固定，前端不再自行判断） */
+  readonly nearLimit: boolean;
+}
+
 /** 数据库里的画像 Bundle（本阶段只约定「取整包」这一种最小读取能力） */
 export interface HealthProfileBundleRead {
   readonly kind: ProfileSourceKind;
@@ -63,6 +73,8 @@ export interface HealthProfileBundleRead {
   readonly statements: readonly string[];
   /** 数据源是否已接真实临床数据（本轮恒 false） */
   readonly realDataSourceConnected: false;
+  /** 行数统计（内存源没有「行」的概念，为 null；前端据此决定是否提示接近上限） */
+  readonly stats?: HealthProfileReadStats | null;
 }
 
 export interface HealthProfileSource {
@@ -115,6 +127,18 @@ export const PROFILE_READ_FAILURE_REASONS = [
 ] as const;
 
 export type ProfileReadFailureReason = (typeof PROFILE_READ_FAILURE_REASONS)[number];
+
+/** 接近上限阈值（S29-C2）：rows 达到 maxRows 的 80% 即提示，未触发截断也要提示 */
+export const PROFILE_NEAR_LIMIT_RATIO = 0.8;
+
+/**
+ * 由「本次读取最大行数 + 生效上限」构造统计（纯函数）。
+ * `nearLimit` 用整数比较（rows×10 ≥ maxRows×8）避免浮点误差；`maxRows<=0` 时恒 false。
+ */
+export function buildProfileReadStats(rows: number, maxRows: number): HealthProfileReadStats {
+  const nearLimit = maxRows > 0 && rows * 10 >= maxRows * 8;
+  return { rows, maxRows, nearLimit };
+}
 
 export interface ProfileReadFailure {
   readonly reason: ProfileReadFailureReason;
@@ -331,7 +355,7 @@ export class MemoryHealthProfileSource implements HealthProfileSource {
 
   async read(patientRef: string): Promise<HealthProfileBundleRead> {
     const bundle = this.bundles.get(patientRef) ?? emptyBundle();
-    return { kind: this.kind, bundle, statements: [], realDataSourceConnected: false };
+    return { kind: this.kind, bundle, statements: [], realDataSourceConnected: false, stats: null };
   }
 }
 
@@ -397,8 +421,9 @@ export class TestDbReadOnlyHealthProfileSource implements HealthProfileSource {
       throw new HealthProfileSourceError('PROFILE_READ_SOURCE_CLOSED', '数据源已关闭，拒绝继续读取');
     }
     const statements: string[] = [];
+    let maxRowsSeen = 0;
     try {
-      const bundle = await withProfileReadTimeout(
+      const read = await withProfileReadTimeout(
         this.executor.beginReadOnly(async (q) => {
           const qLimited = async (text: string, params?: readonly unknown[]): Promise<unknown[]> => {
             const rows = await q(text, params);
@@ -408,6 +433,7 @@ export class TestDbReadOnlyHealthProfileSource implements HealthProfileSource {
                 `单条查询返回 ${rows.length} 行，超过上限 ${this.limits.maxRows}（拒绝返回截断结果）`,
               );
             }
+            if (rows.length > maxRowsSeen) maxRowsSeen = rows.length;
             return rows;
           };
           // 1) 表是否存在（只读系统目录查询）
@@ -434,7 +460,13 @@ export class TestDbReadOnlyHealthProfileSource implements HealthProfileSource {
       );
 
       assertNoWriteStatements(statements);
-      return { kind: this.kind, bundle, statements, realDataSourceConnected: false };
+      return {
+        kind: this.kind,
+        bundle: read,
+        statements,
+        realDataSourceConnected: false,
+        stats: buildProfileReadStats(maxRowsSeen, this.limits.maxRows),
+      };
     } catch (error) {
       // 超时后底层查询可能仍占着连接：主动关掉执行器，避免连接泄漏；后续读取快速失败
       if (isHealthProfileSourceError(error) && error.code === 'PROFILE_READ_TIMEOUT') {

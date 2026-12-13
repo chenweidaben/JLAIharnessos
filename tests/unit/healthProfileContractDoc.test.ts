@@ -26,6 +26,10 @@ import {
 } from '../../src/bff/agents/healthProfileContract';
 import { listProfileLabels, migrateLabelsToV1, PROFILE_LABELS_V1 } from '../../src/bff/agents/healthProfileLabels';
 import { PROFILE_READ_FAILURE_REASONS } from '../../src/bff/agents/healthProfileSource';
+import {
+  PROFILE_READ_METRICS_REPORT_KEYS,
+  PROFILE_READ_METRICS_WINDOW_KEYS,
+} from '../../src/bff/agents/profileReadMetrics';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 
@@ -53,7 +57,19 @@ describe('S28-C3 契约文档 · 与代码同源', () => {
     expect(PROFILE_SNAPSHOT_KEYS.length).toBe(12);
     expect(PROFILE_CONTRACT_ENVELOPE_KEYS.length).toBe(9);
     const numberedRows = doc.match(/^\| \d+ \| `/gm) ?? [];
-    expect(numberedRows.length).toBe(PROFILE_SNAPSHOT_KEYS.length + PROFILE_CONTRACT_ENVELOPE_KEYS.length);
+    // 带序号的表格：快照 12 + 信封 9 + 读可观测 report 3 + window 8
+    expect(numberedRows.length).toBe(
+      PROFILE_SNAPSHOT_KEYS.length + PROFILE_CONTRACT_ENVELOPE_KEYS.length +
+        PROFILE_READ_METRICS_REPORT_KEYS.length + PROFILE_READ_METRICS_WINDOW_KEYS.length,
+    );
+  });
+
+  it('S29-C1 读可观测契约（report 3 键 / window 8 键）逐键入文档', () => {
+    const doc = readDoc();
+    for (const key of PROFILE_READ_METRICS_REPORT_KEYS) expect(doc).toContain(`\`${key}\``);
+    for (const key of PROFILE_READ_METRICS_WINDOW_KEYS) expect(doc).toContain(`\`${key}\``);
+    expect(doc).toContain('no-reads-yet');
+    expect(doc).toContain('不返回假零');
   });
 
   it('4 缺失码 + 6 读隔离原因码 + 9 标签键全部入文档（键集合来自代码）', () => {
@@ -83,8 +99,8 @@ describe('S28-C3 契约文档 · 漂移反证', () => {
     try {
       assertDocMatchesContent(drifted);
     } catch (err) {
-      // 追加行落在原文末尾换行之后的第 111 行（110 行正文 + 1 行追加）
-      expect(String(err)).toContain('第 111 行');
+      // 追加行落在原文末尾换行之后的下一行（正文行数 + 1）；行号随文档增长自动跟随
+      expect(String(err)).toContain(`第 ${readDoc().split('\n').length + 1} 行`);
     }
   });
 
