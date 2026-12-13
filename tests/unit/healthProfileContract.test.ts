@@ -27,6 +27,13 @@ import {
   assertSnapshotMatchesContract,
   buildProfileContractEnvelope,
 } from '../../src/bff/agents/healthProfileContract';
+import {
+  listProfileLabels,
+  listSensitiveProfileLabels,
+  PROFILE_LABELS_V1,
+  PROFILE_LABEL_REGISTRY_VERSION,
+} from '../../src/bff/agents/healthProfileLabels';
+import { HEALTH_PROFILE_PERMISSIONS, PROFILE_READ_DEFAULT_ROLES } from '../../src/bff/permissions';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 const AS_OF = '2026-12-13T06:00:00.000Z';
@@ -126,7 +133,44 @@ describe('S24-C3 契约信封', () => {
   });
 });
 
+describe('S26-C3 标签 registry 契约（三处一致性：registry / 本契约测试 / 前端渲染映射）', () => {
+  /**
+   * 显式登记 9 条 v1 标签键。新增 / 改名必须同步本清单，
+   * 否则 `tests/unit/profileLabelContract.test.ts` 的三处一致性棘轮直接失败。
+   */
+  const EXPECTED_LABEL_KEYS = [
+    'demographics:sex:v1',
+    'diagnoses:chronic_condition:v1',
+    'medications:active_medication:v1',
+    'labs:abnormal_lab:v1',
+    'followups:upcoming:v1',
+    'risk:high_risk:v1',
+    'diagnoses:acute_condition:v1',
+    'labs:trend_worsening:v1',
+    'followups:overdue:v1',
+  ];
+
+  it('registry 键集合与本契约测试登记的清单逐字全等', () => {
+    expect(PROFILE_LABEL_REGISTRY_VERSION).toBe(PROFILE_CONTRACT_VERSION);
+    const keys = PROFILE_LABELS_V1.map((label) => label.key);
+    expect(keys).toEqual(EXPECTED_LABEL_KEYS);
+    expect(listProfileLabels().map((label) => label.key)).toEqual(EXPECTED_LABEL_KEYS);
+  });
+
+  it('registry 只读且双重冻结（运行期不可改写标签口径）', () => {
+    expect(Object.isFrozen(PROFILE_LABELS_V1)).toBe(true);
+    for (const label of PROFILE_LABELS_V1) expect(Object.isFrozen(label)).toBe(true);
+  });
+
+  it('敏感标签仅 risk:high_risk 一条，且只作元数据（权限码与默认角色零变化）', () => {
+    expect(listSensitiveProfileLabels().map((label) => label.key)).toEqual(['risk:high_risk:v1']);
+    expect(PROFILE_READ_DEFAULT_ROLES).toEqual([]);
+    expect(HEALTH_PROFILE_PERMISSIONS.READ).toBe('patient_profile:read');
+  });
+});
+
 describe('S24-C3 运行期自检：漂移必须抛错', () => {
+
   it('正常快照通过自检（含六维字段抽样）', () => {
     const snapshot = buildHealthProfile(RICH_BUNDLE, { asOf: AS_OF });
     expect(() => assertSnapshotMatchesContract(snapshot)).not.toThrow();

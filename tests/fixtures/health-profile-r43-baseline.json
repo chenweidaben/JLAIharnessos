@@ -1,0 +1,90 @@
+{
+  "version": "v1",
+  "patientRef": "Patient/p-rich",
+  "asOf": "2026-12-13T10:00:00.000Z",
+  "demographics": {
+    "birthDate": "1977-01-02",
+    "gender": "male",
+    "ageYears": 49
+  },
+  "diagnoses": [
+    {
+      "code": "E11.9",
+      "system": "http://hl7.org/fhir/sid/icd-10",
+      "display": "2型糖尿病",
+      "onsetDate": "2020-05-01",
+      "clinicalStatus": "active"
+    }
+  ],
+  "medications": [
+    {
+      "code": "860975",
+      "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+      "display": "二甲双胍",
+      "status": "active",
+      "authoredOn": "2026-11-01T01:00:00.000Z"
+    }
+  ],
+  "labs": [
+    {
+      "code": "2339-0",
+      "display": "空腹血糖",
+      "value": 5.4,
+      "unit": "mmol/L",
+      "effectiveAt": "2026-12-01T02:00:00.000Z",
+      "conflict": true
+    },
+    {
+      "code": "2339-0",
+      "display": "空腹血糖",
+      "value": 7.1,
+      "unit": "mmol/L",
+      "effectiveAt": "2026-12-01T02:00:00.000Z",
+      "conflict": true
+    },
+    {
+      "code": "718-7",
+      "display": "血红蛋白",
+      "value": 14.2,
+      "unit": "g/dL",
+      "effectiveAt": "2026-11-30T03:00:00.000Z",
+      "conflict": false
+    }
+  ],
+  "followups": [
+    {
+      "plannedAt": "2027-01-10T01:00:00.000Z",
+      "status": "booked",
+      "kind": "appointment"
+    }
+  ],
+  "risk": {
+    "level": "high",
+    "score": 0.82,
+    "basis": [
+      "RiskAssessment:high"
+    ]
+  },
+  "missing": [
+    {
+      "dimension": "labs",
+      "code": "CONFLICTING_VALUES",
+      "detail": "same-code-same-time-different-value=1"
+    }
+  ],
+  "completeness": {
+    "demographics": "present",
+    "diagnoses": "present",
+    "medications": "present",
+    "labs": "partial",
+    "followups": "present",
+    "risk": "present"
+  },
+  "redaction": {
+    "strippedFields": [
+      "identifier",
+      "name",
+      "telecom"
+    ]
+  }
+}

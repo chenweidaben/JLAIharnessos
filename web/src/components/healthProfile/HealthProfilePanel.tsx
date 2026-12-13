@@ -21,9 +21,11 @@ import type {
   HealthProfileSnapshot,
   PatientProfileResponse,
   ProfileDimension,
+  ProfileFailure,
   ProfileMissingCode,
 } from '@/api/healthProfile';
-import { getPatientProfile } from '@/api/healthProfile';
+import { loadPatientProfile, PROFILE_FAILURE_TEXT } from '@/api/healthProfile';
+import { PROFILE_LABEL_RENDER_MAP } from './profileLabelKeys';
 
 const { Text, Title } = Typography;
 const VI = { deep: '#0A2540', mid: '#1E5F8C', accent: '#4A90D9', bg: '#f5f7fa' };
@@ -314,6 +316,27 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
           )}
         </Card>
 
+        <Card size="small" title={`标签目录（registry v1，结构登记 ${PROFILE_LABEL_RENDER_MAP.length} 条）`}>
+          <Space direction="vertical" size={6} style={{ width: '100%' }}>
+            <Text type="secondary">
+              本版仅展示标签结构登记，不做患者级命中计算：reserved 表示判定口径未定义，sensitive 仅作提示、不改变权限。
+            </Text>
+            <Space size={6} wrap data-testid="profile-label-registry">
+              {PROFILE_LABEL_RENDER_MAP.map((label) => (
+                <Tag
+                  key={label.key}
+                  color={label.sensitive ? 'red' : label.status === 'defined' ? 'blue' : 'default'}
+                  data-testid={`profile-label-${label.key}`}
+                >
+                  {label.displayName}（{label.key}）
+                  {label.status === 'reserved' ? ' · 结构预留' : ''}
+                  {label.sensitive ? ' · 敏感待授权' : ''}
+                </Tag>
+              ))}
+            </Space>
+          </Space>
+        </Card>
+
         <Text type="secondary">
           已剥离的直接标识字段：{snapshot.redaction.strippedFields.length === 0 ? '无' : snapshot.redaction.strippedFields.join('、')}
         </Text>
@@ -322,23 +345,23 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
   );
 }
 
-/** 容器：拉取 + 三态（加载 / 错误可重试 / 正常） */
+/** 容器：拉取 + 三态（加载 / 失败语义可重试 / 正常） */
 export default function HealthProfilePanel({ patientRef }: { patientRef: string }): ReactElement {
   const [payload, setPayload] = useState<PatientProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ProfileFailure | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
-    try {
-      setPayload(await getPatientProfile(patientRef));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '画像加载失败');
+    setFailure(null);
+    const result = await loadPatientProfile(patientRef);
+    if (result.ok) {
+      setPayload(result.payload);
+    } else {
       setPayload(null);
-    } finally {
-      setLoading(false);
+      setFailure(result);
     }
+    setLoading(false);
   }, [patientRef]);
 
   useEffect(() => {
@@ -353,14 +376,25 @@ export default function HealthProfilePanel({ patientRef }: { patientRef: string 
     );
   }
 
-  if (error !== null || payload === null) {
+  if (failure !== null || payload === null) {
+    const reason = failure?.reason ?? 'UNKNOWN';
     return (
       <div style={{ padding: 16 }}>
         <Alert
           type="error"
           showIcon
+          data-testid="profile-load-error"
+          data-reason={reason}
           message="画像加载失败"
-          description={error ?? '未返回画像数据'}
+          description={
+            <Space direction="vertical" size={2}>
+              <Text>{PROFILE_FAILURE_TEXT[reason]}</Text>
+              {failure?.message !== undefined && (
+                <Text type="secondary">服务端/网关原始信息：{failure.message}</Text>
+              )}
+              {failure?.traceId !== undefined && <Text type="secondary">traceId：{failure.traceId}</Text>}
+            </Space>
+          }
           action={
             <Button size="small" onClick={() => void load()}>
               重试

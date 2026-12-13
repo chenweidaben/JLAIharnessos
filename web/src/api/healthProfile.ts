@@ -10,7 +10,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { get } from './client';
+import { ApiError, ApiErrorCode, get } from './client';
 
 export type ProfileDimension = 'demographics' | 'diagnoses' | 'medications' | 'labs' | 'followups' | 'risk';
 
@@ -108,4 +108,82 @@ export function getPatientProfile(patientRef: string, signal?: AbortSignal): Pro
 /** 契约探针（不需要患者数据；用于前端自检契约字段集是否与后端一致） */
 export function getProfileContract(signal?: AbortSignal): Promise<ProfileContractEnvelope> {
   return get<ProfileContractEnvelope>('/api/v1/patient-profile/contract', undefined, signal);
+}
+
+// ---------------------------------------------------------------------------
+// S26-C1：错误语义映射（禁空对象兜底）
+// ---------------------------------------------------------------------------
+
+/**
+ * 失败语义。**任何失败都必须显式落到下列原因之一**，
+ * 不允许把错误吞成 `{}`、空快照或 `realDataSourceConnected=true` 的假正常态。
+ */
+export type ProfileFailureReason =
+  | 'PERMISSION_DENIED' // 401/403、40100/40101/40300：权限不足或会话失效
+  | 'NO_ENTRIES' // 404 / 40400：服务端明确「无该患者条目」
+  | 'SERVICE_NOT_READY' // 503 / 50300：服务未就绪，不降级展示
+  | 'NETWORK' // 无 HTTP 状态（网络异常 / 超时 / 中断）
+  | 'UNKNOWN';
+
+export interface ProfileFailure {
+  ok: false;
+  reason: ProfileFailureReason;
+  message: string;
+  status?: number;
+  traceId?: string;
+}
+
+export type ProfileLoadResult = { ok: true; payload: PatientProfileResponse } | ProfileFailure;
+
+/** 原因 → 面向用户的固定文案（医疗安全口径：说明「不做什么」，不只写「失败」） */
+export const PROFILE_FAILURE_TEXT: Record<ProfileFailureReason, string> = {
+  PERMISSION_DENIED: '权限不足或会话已失效（patient_profile:read 未授予）：无权查看该患者画像，请确认权限后重试。',
+  NO_ENTRIES: '该患者暂无可用画像条目（NO_ENTRIES）：服务端未返回任何条目，前端不以空对象兜底渲染。',
+  SERVICE_NOT_READY: '画像服务暂未就绪（503/50300）：请稍后重试，不降级展示缓存或历史数据。',
+  NETWORK: '网络异常或请求超时：未能取得画像数据，请检查连接后重试。',
+  UNKNOWN: '画像加载失败（未归类错误）：不做推测性展示，请携 traceId 反馈运维定位。',
+};
+
+/**
+ * 异常 → 失败语义。判定顺序固定：HTTP 状态优先，其次业务码，最后无状态归网络类。
+ * 401 归入 PERMISSION_DENIED 族（`client` 已自动清理令牌并跳登录，这里只做展示归因）。
+ */
+export function profileFailureFromError(err: unknown): ProfileFailure {
+  const messageOf = (fallback: ProfileFailureReason): string =>
+    err instanceof Error && err.message.trim() !== '' ? err.message : PROFILE_FAILURE_TEXT[fallback];
+
+  if (err instanceof ApiError) {
+    const { status, code, traceId } = err;
+    if (status === 401 || status === 403 || code === ApiErrorCode.UNAUTHORIZED
+      || code === ApiErrorCode.TOKEN_EXPIRED || code === ApiErrorCode.FORBIDDEN) {
+      return { ok: false, reason: 'PERMISSION_DENIED', message: messageOf('PERMISSION_DENIED'), status, traceId };
+    }
+    if (status === 404 || code === ApiErrorCode.NOT_FOUND) {
+      return { ok: false, reason: 'NO_ENTRIES', message: messageOf('NO_ENTRIES'), status, traceId };
+    }
+    if (status === 503 || code === 50300) {
+      return { ok: false, reason: 'SERVICE_NOT_READY', message: messageOf('SERVICE_NOT_READY'), status, traceId };
+    }
+    // 无 HTTP 状态 ⇒ 请求未抵达服务端（网络异常 / 超时 / 中断）
+    if (status === undefined) {
+      return { ok: false, reason: 'NETWORK', message: messageOf('NETWORK'), traceId };
+    }
+    return { ok: false, reason: 'UNKNOWN', message: messageOf('UNKNOWN'), status, traceId };
+  }
+  return { ok: false, reason: 'NETWORK', message: messageOf('NETWORK') };
+}
+
+/**
+ * 画像读取的**唯一**调用入口：成功返回服务端 payload，失败返回结构化原因。
+ * 调用方不得从失败结果里读 `snapshot`（类型层面已隔离）。
+ */
+export async function loadPatientProfile(
+  patientRef: string,
+  signal?: AbortSignal,
+): Promise<ProfileLoadResult> {
+  try {
+    return { ok: true, payload: await getPatientProfile(patientRef, signal) };
+  } catch (err) {
+    return profileFailureFromError(err);
+  }
 }

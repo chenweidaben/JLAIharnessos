@@ -13,10 +13,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HealthProfileSnapshot, PatientProfileResponse, ProfileContractEnvelope } from '@/api/healthProfile';
 
-vi.mock('@/api/healthProfile', () => ({
-  getPatientProfile: vi.fn(),
-  getProfileContract: vi.fn(),
-}));
+vi.mock('@/api/healthProfile', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/healthProfile')>();
+  return {
+    ...actual,
+    getPatientProfile: vi.fn(),
+    getProfileContract: vi.fn(),
+    loadPatientProfile: vi.fn(),
+  };
+});
 
 import * as api from '@/api/healthProfile';
 import HealthProfilePanel from '../HealthProfilePanel';
@@ -89,16 +94,22 @@ function makePayload(over: { snapshot?: Partial<HealthProfileSnapshot>; realData
 beforeEach(() => {
   mocked.getPatientProfile.mockReset();
   mocked.getProfileContract.mockReset();
+  mocked.loadPatientProfile.mockReset();
 });
+
+/** 成功结果包装（S26-C1 后面板统一走 loadPatientProfile） */
+function okResult(over: Parameters<typeof makePayload>[0] = {}) {
+  return { ok: true as const, payload: makePayload(over) };
+}
 
 describe('S25-C1 画像视图 · 正常态', () => {
   it('六维齐全时逐维渲染，完整性标签来自服务端，未接数据源横幅常驻', async () => {
-    mocked.getPatientProfile.mockResolvedValue(makePayload());
+    mocked.loadPatientProfile.mockResolvedValue(okResult());
 
     render(<HealthProfilePanel patientRef="p-s25" />);
 
     expect(await screen.findByText('患者维度画像快照')).toBeInTheDocument();
-    expect(mocked.getPatientProfile).toHaveBeenCalledWith('p-s25');
+    expect(mocked.loadPatientProfile).toHaveBeenCalledWith('p-s25');
 
     // 六维标题
     for (const title of ['人口学', '诊断', '用药', '检验', '随访', '风险分层']) {
@@ -120,8 +131,8 @@ describe('S25-C1 画像视图 · 正常态', () => {
 
 describe('S25-C1 画像视图 · 部分缺失', () => {
   it('缺数维度不留白：空态文案 + 缺失原因码 + partial/absent 标签', async () => {
-    mocked.getPatientProfile.mockResolvedValue(
-      makePayload({
+    mocked.loadPatientProfile.mockResolvedValue(
+      okResult({
         snapshot: {
           diagnoses: [
             { code: 'LOCAL-9001', system: null, display: null, onsetDate: null, clinicalStatus: null },
@@ -165,8 +176,8 @@ describe('S25-C1 画像视图 · 部分缺失', () => {
 
 describe('S25-C1 画像视图 · 冲突态', () => {
   it('人口学置空 / 检验 conflict / 风险 level=null 均有明确文案，不静默取一', async () => {
-    mocked.getPatientProfile.mockResolvedValue(
-      makePayload({
+    mocked.loadPatientProfile.mockResolvedValue(
+      okResult({
         snapshot: {
           demographics: null,
           labs: [
@@ -207,7 +218,7 @@ describe('S25-C1 画像视图 · 冲突态', () => {
 
 describe('S25-C1 画像视图 · 未接真实数据源', () => {
   it('横幅由 realDataSourceConnected 驱动；false 显式告知未接院内真实数据源', async () => {
-    mocked.getPatientProfile.mockResolvedValue(makePayload({ source: 'memory', realDataSourceConnected: false }));
+    mocked.loadPatientProfile.mockResolvedValue(okResult({ source: 'memory', realDataSourceConnected: false }));
 
     render(<HealthProfilePanel patientRef="p-memory" />);
 
@@ -220,11 +231,73 @@ describe('S25-C1 画像视图 · 未接真实数据源', () => {
   }, 30000);
 
   it('未接数据源横幅不写死：realDataSourceConnected=true 时不出现（防止假绿）', async () => {
-    mocked.getPatientProfile.mockResolvedValue(makePayload({ source: 'test-db-readonly', realDataSourceConnected: true }));
+    mocked.loadPatientProfile.mockResolvedValue(okResult({ source: 'test-db-readonly', realDataSourceConnected: true }));
 
     render(<HealthProfilePanel patientRef="p-connected" />);
 
     await screen.findByText('患者维度画像快照');
     await waitFor(() => expect(screen.queryByTestId('profile-source-banner')).toBeNull());
+  }, 30000);
+});
+
+describe('S26-C3 标签目录渲染（取 registry 映射，不硬编码）', () => {
+  it('9 条标签全部渲染；高危分层标注「敏感待授权」，reserved 标注结构预留', async () => {
+    mocked.loadPatientProfile.mockResolvedValue(okResult());
+
+    render(<HealthProfilePanel patientRef="p-label" />);
+
+    const catalog = await screen.findByTestId('profile-label-registry');
+    expect(catalog.querySelectorAll('[data-testid^="profile-label-"]')).toHaveLength(9);
+
+    expect(screen.getByTestId('profile-label-risk:high_risk:v1')).toHaveTextContent('高危分层');
+    expect(screen.getByTestId('profile-label-risk:high_risk:v1')).toHaveTextContent('敏感待授权');
+    expect(screen.getByTestId('profile-label-demographics:sex:v1')).toHaveTextContent('性别');
+    expect(screen.getByTestId('profile-label-demographics:sex:v1')).not.toHaveTextContent('结构预留');
+    expect(screen.getByTestId('profile-label-labs:trend_worsening:v1')).toHaveTextContent('结构预留');
+    expect(screen.getByText(/不做患者级命中计算/)).toBeInTheDocument();
+  }, 30000);
+});
+
+describe('S26-C1 画像视图 · 失败语义分支', () => {
+  const cases = [
+    { reason: 'PERMISSION_DENIED' as const, status: 403, expectText: /权限不足或会话已失效/ },
+    { reason: 'NO_ENTRIES' as const, status: 404, expectText: /暂无可用画像条目（NO_ENTRIES）/ },
+    { reason: 'SERVICE_NOT_READY' as const, status: 503, expectText: /画像服务暂未就绪（503\/50300）/ },
+  ];
+
+  it.each(cases)('$reason：显式失败文案 + 原因标记，且不渲染任何快照内容', async ({ reason, status, expectText }) => {
+    mocked.loadPatientProfile.mockResolvedValue({
+      ok: false,
+      reason,
+      status,
+      message: `stub-${reason}`,
+    });
+
+    render(<HealthProfilePanel patientRef="p-fail" />);
+
+    const alert = await screen.findByTestId('profile-load-error');
+    expect(alert).toHaveAttribute('data-reason', reason);
+    expect(alert).toHaveTextContent('画像加载失败');
+    expect(alert).toHaveTextContent(expectText);
+    expect(alert).toHaveTextContent(`stub-${reason}`);
+    // 失败态不得漏出六维或「未接数据源」横幅（防止把空对象兜底当正常态）
+    expect(screen.queryByText('患者维度画像快照')).toBeNull();
+    expect(screen.queryByTestId('profile-source-banner')).toBeNull();
+    expect(screen.getByRole('button', { name: /重\s*试/ })).toBeInTheDocument();
+  }, 30000);
+
+  it('网络失败（无 HTTP 状态）：归入网络异常文案，不吞成空画像', async () => {
+    mocked.loadPatientProfile.mockResolvedValue({
+      ok: false,
+      reason: 'NETWORK',
+      message: '网络异常，请检查连接后重试',
+    });
+
+    render(<HealthProfilePanel patientRef="p-net" />);
+
+    const alert = await screen.findByTestId('profile-load-error');
+    expect(alert).toHaveAttribute('data-reason', 'NETWORK');
+    expect(alert).toHaveTextContent(/网络异常或请求超时/);
+    expect(screen.queryByText('患者维度画像快照')).toBeNull();
   }, 30000);
 });

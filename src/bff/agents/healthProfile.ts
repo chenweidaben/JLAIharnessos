@@ -19,6 +19,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import { applyFhirMappingEnforcement, collectBundleCodeDrafts } from './healthProfileEnforce.js';
+
 export const PROFILE_VERSION = 'v1' as const;
 
 export type ProfileDimension = 'demographics' | 'diagnoses' | 'medications' | 'labs' | 'followups' | 'risk';
@@ -113,6 +115,13 @@ export interface HealthProfileSnapshot {
 export interface BuildHealthProfileOptions {
   /** ISO 时间戳；年龄与「当前」口径都按它算，禁止用系统时钟 */
   asOf: string;
+  /**
+   * S26-C2：FHIR 映射模式（默认 `off`）。
+   * - `off`：完全沿用 r43 输出，不做任何归一校验；
+   * - `enforce`：只追加「映射校验原因码」到 `missing`（并据此把对应维度降为 `partial`），
+   *   不改六维结构、不回写展示值、不碰权限、不写库。
+   */
+  mapping?: 'off' | 'enforce';
 }
 
 /** 允许出现在 Patient 上但**不得输出**的直接标识符字段 */
@@ -471,7 +480,7 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
     return null;
   })();
 
-  return {
+  const built: HealthProfileSnapshot = {
     version: PROFILE_VERSION,
     patientRef,
     asOf: options.asOf,
@@ -485,6 +494,10 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
     completeness,
     redaction: { strippedFields: strippedIdentifiers },
   };
+  if (options.mapping === 'enforce') {
+    return applyFhirMappingEnforcement(built, collectBundleCodeDrafts(bundle));
+  }
+  return built;
 }
 
 /** 便捷查询：某维缺失原因码集合（前端按码渲染，不补零） */

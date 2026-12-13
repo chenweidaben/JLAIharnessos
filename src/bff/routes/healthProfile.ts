@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildHealthProfile } from '../agents/healthProfile.js';
+import { resolveFhirMappingMode } from '../agents/healthProfileEnforce.js';
 import { assertSnapshotMatchesContract, buildProfileContractEnvelope } from '../agents/healthProfileContract.js';
 import {
   type HealthProfileSource,
@@ -72,7 +73,10 @@ export const healthProfileRoutes: RouteDef[] = [
       try {
         const source = defaultHealthProfileSource();
         const read = await source.read(patientRef);
-        const snapshot = buildHealthProfile(read.bundle, { asOf: new Date().toISOString() });
+        const snapshot = buildHealthProfile(read.bundle, {
+          asOf: new Date().toISOString(),
+          mapping: resolveFhirMappingMode(),
+        });
         assertSnapshotMatchesContract(snapshot);
         return json(
           ok(
