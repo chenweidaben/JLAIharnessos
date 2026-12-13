@@ -18,6 +18,14 @@ import { buildHealthProfile } from '../agents/healthProfile.js';
 import { resolveFhirMappingMode } from '../agents/healthProfileEnforce.js';
 import { assertSnapshotMatchesContract, buildProfileContractEnvelope } from '../agents/healthProfileContract.js';
 import {
+  buildProfileAccessEvent,
+  emitProfileAccessEvent,
+  type ProfileAccessOutcome,
+  type ProfileAccessSink,
+  resolveProfileAccessLogMode,
+} from '../agents/profileAccessLog.js';
+import { PROFILE_LABEL_REGISTRY_VERSION } from '../agents/healthProfileLabels.js';
+import {
   type HealthProfileSource,
   resolveHealthProfileSource,
 } from '../agents/healthProfileSource.js';
@@ -56,6 +64,45 @@ export function _setHealthProfileSourceForTest(source: HealthProfileSource | nul
   cachedSource = source;
 }
 
+/**
+ * 访问审计默认 sink（S27-C3）：只往进程日志写一行 JSON，**不写库、不写 `audit.*`**。
+ * 等 seq1647 备份授权到位后，替换 sink 即可接入审计链，口径与调用点不动。
+ */
+const DEFAULT_PROFILE_ACCESS_SINK: ProfileAccessSink = {
+  write: (line: string): void => {
+    console.info(line);
+  },
+};
+
+/** 开关默认 off：off 时整条链路直接返回，不构造事件、不写日志 */
+function recordProfileAccess(
+  c: Ctx,
+  input: {
+    patientRef: string;
+    outcome: ProfileAccessOutcome;
+    occurredAt: string;
+    asOf: string;
+    source: string;
+    mappingMode: string;
+  },
+): void {
+  const mode = resolveProfileAccessLogMode();
+  if (mode !== 'on') return;
+  if (input.patientRef.trim() === '') return;
+  const event = buildProfileAccessEvent({
+    patientRef: input.patientRef,
+    actorId: c.user?.id ?? null,
+    permissionCode: HEALTH_PROFILE_PERMISSIONS.READ,
+    outcome: input.outcome,
+    occurredAt: input.occurredAt,
+    asOf: input.asOf,
+    source: input.source,
+    mappingMode: input.mappingMode,
+    labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+  });
+  emitProfileAccessEvent(mode, event, DEFAULT_PROFILE_ACCESS_SINK);
+}
+
 export const healthProfileRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -63,27 +110,56 @@ export const healthProfileRoutes: RouteDef[] = [
     auth: true,
     handle: async (c: Ctx): Promise<Response> => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
-      if (denied) return denied;
+      if (denied) {
+        // 拒绝也要留痕（谁被挡、凭哪个码）——开关 off 时零输出
+        recordProfileAccess(c, {
+          patientRef: c.params.patientRef ?? '',
+          outcome: 'PERMISSION_DENIED',
+          occurredAt: new Date().toISOString(),
+          asOf: '',
+          source: 'unknown',
+          mappingMode: 'off',
+        });
+        return denied;
+      }
 
       const patientRef = c.params.patientRef?.trim() ?? '';
       if (!PATIENT_REF_RE.test(patientRef)) {
+        recordProfileAccess(c, {
+          patientRef,
+          outcome: 'BAD_REQUEST',
+          occurredAt: new Date().toISOString(),
+          asOf: '',
+          source: 'unknown',
+          mappingMode: 'off',
+        });
         return json(fail(ErrorCode.BAD_REQUEST, 'patientRef 只允许字母数字与 . _ : -，长度 1-64', c.traceId), 400);
       }
 
+      const mappingMode = resolveFhirMappingMode();
       try {
         const source = defaultHealthProfileSource();
         const read = await source.read(patientRef);
+        const asOf = new Date().toISOString();
         const snapshot = buildHealthProfile(read.bundle, {
-          asOf: new Date().toISOString(),
-          mapping: resolveFhirMappingMode(),
+          asOf,
+          mapping: mappingMode,
         });
         assertSnapshotMatchesContract(snapshot);
+        recordProfileAccess(c, {
+          patientRef,
+          outcome: 'OK',
+          occurredAt: asOf,
+          asOf,
+          source: read.kind,
+          mappingMode,
+        });
         return json(
           ok(
             {
               source: read.kind,
               realDataSourceConnected: read.realDataSourceConnected,
-              contract: buildProfileContractEnvelope(),
+              contract: buildProfileContractEnvelope(mappingMode),
               snapshot,
             },
             'ok',
@@ -91,6 +167,14 @@ export const healthProfileRoutes: RouteDef[] = [
           ),
         );
       } catch (e) {
+        recordProfileAccess(c, {
+          patientRef,
+          outcome: 'INTERNAL_ERROR',
+          occurredAt: new Date().toISOString(),
+          asOf: '',
+          source: 'unknown',
+          mappingMode,
+        });
         return json(fail(ErrorCode.INTERNAL_ERROR, `画像快照生成失败：${String(e)}`, c.traceId), 500);
       }
     },

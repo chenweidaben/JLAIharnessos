@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { buildHealthProfile, PROFILE_DIMENSIONS } from '../../src/bff/agents/healthProfile';
 import {
   PROFILE_COMPLETENESS_VALUES,
+  PROFILE_CONTRACT_ENVELOPE_KEYS,
   PROFILE_CONTRACT_VERSION,
   PROFILE_DIMENSION_FIELDS,
   PROFILE_MISSING_CODES,
@@ -27,6 +28,7 @@ import {
   assertSnapshotMatchesContract,
   buildProfileContractEnvelope,
 } from '../../src/bff/agents/healthProfileContract';
+import { resolveFhirMappingMode } from '../../src/bff/agents/healthProfileEnforce';
 import {
   listProfileLabels,
   listSensitiveProfileLabels,
@@ -34,6 +36,7 @@ import {
   PROFILE_LABEL_REGISTRY_VERSION,
 } from '../../src/bff/agents/healthProfileLabels';
 import { HEALTH_PROFILE_PERMISSIONS, PROFILE_READ_DEFAULT_ROLES } from '../../src/bff/permissions';
+import { RICH_AS_OF, RICH_BUNDLE as RICH_BUNDLE_FIXTURE } from '../fixtures/healthProfileRichBundle';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 const AS_OF = '2026-12-13T06:00:00.000Z';
@@ -170,7 +173,6 @@ describe('S26-C3 标签 registry 契约（三处一致性：registry / 本契约
 });
 
 describe('S24-C3 运行期自检：漂移必须抛错', () => {
-
   it('正常快照通过自检（含六维字段抽样）', () => {
     const snapshot = buildHealthProfile(RICH_BUNDLE, { asOf: AS_OF });
     expect(() => assertSnapshotMatchesContract(snapshot)).not.toThrow();
@@ -198,5 +200,74 @@ describe('S24-C3 运行期自检：漂移必须抛错', () => {
     const snapshot = buildHealthProfile(RICH_BUNDLE, { asOf: AS_OF });
     (snapshot as unknown as Record<string, unknown>).version = 'v2';
     expect(() => assertSnapshotMatchesContract(snapshot)).toThrow(ProfileContractError);
+  });
+});
+
+describe('S27-C2 契约信封追加 mappingMode / labelRegistryVersion（只增不改）', () => {
+  const BASELINE_TEXT = readFileSync(join(REPO_ROOT, 'tests', 'fixtures', 'health-profile-r43-baseline.json'), 'utf-8');
+  const BASELINE = JSON.parse(BASELINE_TEXT) as ReturnType<typeof buildHealthProfile>;
+
+  it('信封键集合与 PROFILE_CONTRACT_ENVELOPE_KEYS 全等（顺序即契约，新增键必须补用例）', () => {
+    const envelope = buildProfileContractEnvelope();
+    expect(Object.keys(envelope)).toEqual([...PROFILE_CONTRACT_ENVELOPE_KEYS]);
+    // 只增不改：r43/r44/r45 已下发的键一个都不能少
+    for (const legacy of [
+      'contractVersion',
+      'snapshotKeys',
+      'dimensions',
+      'dimensionFields',
+      'missingFields',
+      'missingCodes',
+      'redactionFields',
+    ]) {
+      expect(PROFILE_CONTRACT_ENVELOPE_KEYS as readonly string[]).toContain(legacy);
+    }
+  });
+
+  it('mappingMode 缺省 off、未知取值 off、显式 enforce 原样透传', () => {
+    expect(buildProfileContractEnvelope('off').mappingMode).toBe('off');
+    expect(buildProfileContractEnvelope('enforce').mappingMode).toBe('enforce');
+    // 缺省走环境解析：未设置 → off（默认关闭，不因新增字段而偷偷切档）
+    const saved = process.env.MEDMUSE_FHIR_MAPPING;
+    try {
+      delete process.env.MEDMUSE_FHIR_MAPPING;
+      expect(buildProfileContractEnvelope().mappingMode).toBe('off');
+      process.env.MEDMUSE_FHIR_MAPPING = 'ENFORCE';
+      expect(buildProfileContractEnvelope().mappingMode).toBe('enforce');
+      process.env.MEDMUSE_FHIR_MAPPING = 'typo';
+      expect(buildProfileContractEnvelope().mappingMode).toBe('off');
+    } finally {
+      if (saved === undefined) delete process.env.MEDMUSE_FHIR_MAPPING;
+      else process.env.MEDMUSE_FHIR_MAPPING = saved;
+    }
+    // 与开关解析函数同源（真值表不复制第二份）
+    expect(resolveFhirMappingMode({})).toBe('off');
+    expect(resolveFhirMappingMode({ MEDMUSE_FHIR_MAPPING: 'enforce' })).toBe('enforce');
+  });
+
+  it('labelRegistryVersion 与标签 registry 同源，且等于契约版本', () => {
+    expect(buildProfileContractEnvelope().labelRegistryVersion).toBe(PROFILE_LABEL_REGISTRY_VERSION);
+    expect(PROFILE_LABEL_REGISTRY_VERSION).toBe(PROFILE_CONTRACT_VERSION);
+  });
+
+  it('off 路径快照与 r43 冻结基线逐字相等，旧 12 键一个不少', () => {
+    const snapshot = buildHealthProfile(RICH_BUNDLE_FIXTURE, { asOf: RICH_AS_OF, mapping: 'off' });
+    expect(JSON.stringify(snapshot)).toBe(JSON.stringify(BASELINE));
+    expect(Object.keys(snapshot)).toEqual([...PROFILE_SNAPSHOT_KEYS]);
+    expect(PROFILE_SNAPSHOT_KEYS).toHaveLength(12);
+    for (const key of PROFILE_SNAPSHOT_KEYS) {
+      expect(Object.keys(BASELINE)).toContain(key);
+    }
+  });
+
+  it('信封新键不进快照（快照顶层键集合零变化，不因信封扩键而漂移）', () => {
+    const envelope = buildProfileContractEnvelope('enforce');
+    const snapshotKeys = new Set(PROFILE_SNAPSHOT_KEYS as readonly string[]);
+    for (const key of ['mappingMode', 'labelRegistryVersion']) {
+      expect(Object.keys(envelope)).toContain(key);
+      expect(snapshotKeys.has(key)).toBe(false);
+    }
+    const snapshot = buildHealthProfile(RICH_BUNDLE_FIXTURE, { asOf: RICH_AS_OF });
+    expect(() => assertSnapshotMatchesContract(snapshot)).not.toThrow();
   });
 });

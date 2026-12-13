@@ -200,12 +200,23 @@ describe('业务层：200 载荷口径', () => {
       contractVersion: string;
       snapshotKeys: string[];
       dimensionFields: Record<string, string[]>;
+      mappingMode: string;
+      labelRegistryVersion: string;
     }>;
 
     const snapshotRes = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
-    const snapshot = ((await snapshotRes.json()) as Envelope<{ snapshot: Record<string, unknown> }>).data.snapshot;
+    const snapshotBody = (await snapshotRes.json()) as Envelope<{
+      snapshot: Record<string, unknown>;
+      contract: { mappingMode: string; labelRegistryVersion: string };
+    }>;
+    const snapshot = snapshotBody.data.snapshot;
 
     expect(JSON.stringify(contract.data.snapshotKeys)).toBe(JSON.stringify(Object.keys(snapshot)));
+    // S27-C2：信封新增键在 HTTP 出口可见，且快照响应里的 contract 与探针端点口径一致
+    expect(contract.data.mappingMode).toBe('off');
+    expect(contract.data.labelRegistryVersion).toBe('v1');
+    expect(snapshotBody.data.contract.mappingMode).toBe(contract.data.mappingMode);
+    expect(snapshotBody.data.contract.labelRegistryVersion).toBe(contract.data.labelRegistryVersion);
     const demo = snapshot.demographics as Record<string, unknown>;
     expect(JSON.stringify(contract.data.dimensionFields.demographics)).toBe(JSON.stringify(Object.keys(demo)));
     const lab = (snapshot.labs as Record<string, unknown>[])[0];

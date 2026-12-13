@@ -15,6 +15,8 @@
 
 import type { HealthProfileSnapshot, ProfileDimension, ProfileMissingCode } from './healthProfile.js';
 import { PROFILE_DIMENSIONS, PROFILE_VERSION } from './healthProfile.js';
+import { resolveFhirMappingMode, type FhirMappingMode } from './healthProfileEnforce.js';
+import { PROFILE_LABEL_REGISTRY_VERSION } from './healthProfileLabels.js';
 
 export const PROFILE_CONTRACT_VERSION = PROFILE_VERSION;
 
@@ -63,6 +65,23 @@ export const PROFILE_REDACTION_FIELDS = ['strippedFields'] as const;
 /** 完整性取值 */
 export const PROFILE_COMPLETENESS_VALUES = ['present', 'partial', 'absent'] as const;
 
+/**
+ * 契约信封键集合（S27-C2，顺序即契约）。
+ * 追加 `mappingMode` / `labelRegistryVersion` 是**只增不改**：
+ * 快照的 12 个顶层键不动，因此 r43 冻结基线仍逐字成立。
+ */
+export const PROFILE_CONTRACT_ENVELOPE_KEYS = [
+  'contractVersion',
+  'snapshotKeys',
+  'dimensions',
+  'dimensionFields',
+  'missingFields',
+  'missingCodes',
+  'redactionFields',
+  'mappingMode',
+  'labelRegistryVersion',
+] as const;
+
 export interface ProfileContractEnvelope {
   contractVersion: string;
   snapshotKeys: readonly string[];
@@ -71,10 +90,19 @@ export interface ProfileContractEnvelope {
   missingFields: readonly string[];
   missingCodes: readonly string[];
   redactionFields: readonly string[];
+  /** 当前 FHIR 映射开关的生效模式（默认 off；enforce 需显式 `MEDMUSE_FHIR_MAPPING=enforce`） */
+  mappingMode: FhirMappingMode;
+  /** 标签 registry 版本（与 `PROFILE_LABEL_REGISTRY_VERSION` 同源，前端按此判定口径） */
+  labelRegistryVersion: string;
 }
 
-/** 契约信封（可下发、可断言） */
-export function buildProfileContractEnvelope(): ProfileContractEnvelope {
+/**
+ * 契约信封（可下发、可断言）。
+ * @param mappingMode 生效映射模式；缺省按环境变量解析（未知取值一律 off）
+ */
+export function buildProfileContractEnvelope(
+  mappingMode: FhirMappingMode = resolveFhirMappingMode(),
+): ProfileContractEnvelope {
   return {
     contractVersion: PROFILE_CONTRACT_VERSION,
     snapshotKeys: [...PROFILE_SNAPSHOT_KEYS],
@@ -83,6 +111,8 @@ export function buildProfileContractEnvelope(): ProfileContractEnvelope {
     missingFields: [...PROFILE_MISSING_FIELDS],
     missingCodes: [...PROFILE_MISSING_CODES],
     redactionFields: [...PROFILE_REDACTION_FIELDS],
+    mappingMode,
+    labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
   };
 }
 

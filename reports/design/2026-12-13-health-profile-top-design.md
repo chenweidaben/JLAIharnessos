@@ -856,6 +856,34 @@ declare function buildHealthProfile(
 | D-4 | FHIR 网关选型 | 5.1、11.4 | 用户 / 架构 | 第 1 步 |
 | D-5 | `birthDate` 直出策略 | 6.2、11.5 R-4 | 安全合规 | 第 2 步 |
 
+### 11.7 画像访问审计口径预留（S27-C3，默认关闭）
+
+**为什么现在做口径、不现在接库**：画像属 PHI 派生视图，`patient_profile:read` 的每次读取都应可回答「谁、何时、凭哪个码、看了谁的画像、结果如何」；但审计链写入需等 seq1647 备份授权，因此本轮只冻结**口径**与**调用点**，不写 `audit.*`、不建表。
+
+**口径（`src/bff/agents/profileAccessLog.ts`，纯函数，零 IO）**：
+
+| 项 | 口径 |
+| --- | --- |
+| 事件名 | `profile_access` |
+| 字段集（顺序即输出键序） | `event / patientRefHash / hashAlgorithm / actorId / permissionCode / outcome / occurredAt / asOf / source / mappingMode / labelRegistryVersion` |
+| 患者引用 | 仅 `sha256:<64 hex>` 哈希（同人可关联、不可反查）；**不落原文**，也不落姓名 / 证件号 / 电话 / 生日 |
+| 操作者 | `actorId` = 认证主体 id；未登录为 `null` |
+| 结果码字典 | `OK / PERMISSION_DENIED / BAD_REQUEST / INTERNAL_ERROR`（新增码必须同步数组与本节） |
+| 输出 | 单行结构化 JSON（无换行），sink 只做 append |
+| 开关 | `MEDMUSE_PROFILE_ACCESS_LOG`，**默认 off**；只认 `on`（大小写/空白不敏感），未知取值一律 off（fail-safe） |
+
+**接入点（已落地，但 off 时整链路短路）**：`GET /api/v1/patient-profile/:patientRef` 的四个出口——权限拒绝、`patientRef` 非法、读取成功、内部错误——均调用同一 `recordProfileAccess()`；信封同源字段（`mappingMode` / `labelRegistryVersion`）一并入事件，保证日志与响应口径可对齐。
+
+**seq1647 备份授权到位后的上线步骤**：
+
+1. 先备份 `audit.*` 并留存校验和（授权前置条件，不跳过）；
+2. 把 `DEFAULT_PROFILE_ACCESS_SINK` 从 `console.info` 换成审计链 sink（只改 sink，不改字段集与调用点）；
+3. 灰度：先在 `jl_s10_it` 以 `MEDMUSE_PROFILE_ACCESS_LOG=on` 跑 profile-a 批次，比对「事件条数 = 200 次数 + 403 次数 + 400 次数 + 500 次数」；
+4. 院内开通前复核三项：无直接标识符、哈希不加盐的再识别风险评估、日志保留期与访问权限（谁能读这份日志）；
+5. 保留期与检索口径入运维手册后，才允许默认 on。
+
+**本轮明确未做**：未写 `audit.*`、未建表、未改既有审计中间件、未向院内发通知；`MEDMUSE_PROFILE_ACCESS_LOG` 保持默认 off。
+
 ## 12. 附：合规留痕与参考
 
 ### 12.1 本次未做事项（合规留痕）

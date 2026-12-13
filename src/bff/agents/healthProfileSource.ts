@@ -202,6 +202,13 @@ export function makePostgresReadOnlyExecutor(url: string): ReadOnlyExecutor {
     },
     async close(): Promise<void> {
       await sql.end({ timeout: 5 });
+      // S27-C1 退出期收尾：`sql.end()` 返回时套接字关闭回调未必已跑完，
+      // 而 bun 1.2.0 的测试运行器在 exit 期回收连接对象会与之竞争
+      // （实测复现 STATUS_HEAP_CORRUPTION 0xC0000374，非确定性）。
+      // 让出一轮宏任务把关闭回调排空，退出即稳定；不改变任何断言与查询语义。
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
     },
   };
 }

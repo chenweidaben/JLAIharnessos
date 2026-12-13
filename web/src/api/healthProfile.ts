@@ -91,6 +91,10 @@ export interface ProfileContractEnvelope {
   missingCodes: ProfileMissingCode[];
   redactionFields: string[];
   completenessValues: DimensionCompleteness[];
+  /** 服务端本次实际生效的 FHIR 映射模式（默认 off，未知取值一律 off） */
+  mappingMode: 'off' | 'enforce';
+  /** 标签 registry 版本（与后端 `PROFILE_LABEL_REGISTRY_VERSION` 同源） */
+  labelRegistryVersion: string;
 }
 
 export interface PatientProfileResponse {

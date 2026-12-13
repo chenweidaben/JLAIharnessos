@@ -46,6 +46,8 @@ const CONTRACT: ProfileContractEnvelope = {
   missingCodes: ['NO_ENTRIES', 'UNSUPPORTED_RESOURCE', 'CONFLICTING_VALUES', 'INVALID_FIELD'],
   redactionFields: ['strippedFields'],
   completenessValues: ['present', 'partial', 'absent'],
+  mappingMode: 'off',
+  labelRegistryVersion: 'v1',
 };
 
 /** 复用既有 mock factory 模式：一个基础快照 + 局部覆写 */
