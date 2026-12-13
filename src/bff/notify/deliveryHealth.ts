@@ -11,6 +11,17 @@
  * 【不编造 0】窗口内没有任何扫描记录时，返回 `available=false` + `reason='no-scans-yet'`，
  * `window=null`，由调用方降级（`/metrics/delivery` 直接 503），绝不返回一整排假零。
  *
+ * 【三态语义（S19-C3，不得混用）】
+ *  - A：`200 + available=true`，`window` 有值 —— 仅 `/metrics/live` 与 `/metrics/delivery` 在有样本时；
+ *  - B：`200 + available=false + reason='no-scans-yet' + window=null` —— 仅 `/metrics/live` 的 `delivery` 段
+ *    （看板要照常可用，缺的只是这块数据）；
+ *  - C：`503 + code=50300`，**响应体不带 window** —— 仅 `/metrics/delivery`（该端点整体就是投递健康度，
+ *    没有可信数据就不该 200）。
+ *  永不使用 `501`：501 表示「端点未实现」，与「暂时缺数」是两件事。
+ *
+ * 【趋势维度（S19-C3）】近窗除计数外还给出 `successRate`（attempted=0 时为 null，不编造百分比）、
+ * `tripEvents`（跳闸事件数，与一次性告警 1:1）、`degradedScans`（回落 off 的轮数）。
+ *
  * 语义边界：
  *  - 纯内存环形缓冲，进程重启即清空（与熔断器同一取舍，见 deliveryCircuitBreaker.ts 头注释）；
  *  - 只做聚合，不发网络、不碰数据库、不读环境变量；
@@ -62,6 +73,26 @@ export interface DeliveryHealthWindowStats {
   fallbackCircuitOpen: number;
   /** 窗口内「一次性熔断告警」触发次数（正常应为 0 或极少数） */
   breakerAlerted: number;
+  /**
+   * 窗口内跳闸事件次数（S19-C3 趋势维度）。
+   *
+   * 与 `breakerAlerted` 恒等：熔断器的口径是「一次跳闸只发一次告警」，
+   * 因此 `trips === breakerAlerted`，这里单独命名是为了让值班视图读起来是「跳闸次数」。
+   */
+  tripEvents: number;
+  /**
+   * 窗口内降级轮数（S19-C3）：`fallback !== null` 的轮数，
+   * 即 `fallbackTargetNotReady + fallbackCircuitOpen`（出口未就绪 + 熔断跳过），
+   * 直接求和得出、不做二次推算。
+   */
+  degradedScans: number;
+  /**
+   * 窗口内成功率（S19-C3）：`delivered / attempted`。
+   *
+   * `attempted === 0`（该窗口没有任何真实投递尝试，例如全为 off 模式）时返回 `null`，
+   * **不编造 0% 或 100%**；前端遇到 null 显示「近窗无投递尝试」，不显示百分比。
+   */
+  successRate: number | null;
   lastScanAt: string | null;
   lastMode: DeliveryHealthMode | null;
 }
@@ -115,6 +146,9 @@ export function aggregateDeliveryWindow(
     fallbackTargetNotReady: 0,
     fallbackCircuitOpen: 0,
     breakerAlerted: 0,
+    tripEvents: 0,
+    degradedScans: 0,
+    successRate: null,
     lastScanAt: null,
     lastMode: null,
   };
@@ -128,8 +162,13 @@ export function aggregateDeliveryWindow(
     base.skippedByBreaker += s.skippedByBreaker;
     if (s.fallback === 'target-not-ready') base.fallbackTargetNotReady += 1;
     if (s.fallback === 'circuit-open') base.fallbackCircuitOpen += 1;
-    if (s.breakerAlerted) base.breakerAlerted += 1;
+    if (s.breakerAlerted) {
+      base.breakerAlerted += 1;
+      base.tripEvents += 1;
+    }
+    if (s.fallback !== null) base.degradedScans += 1;
   }
+  base.successRate = base.attempted > 0 ? base.delivered / base.attempted : null;
   if (last !== null) {
     base.lastScanAt = last.at;
     base.lastMode = last.mode;

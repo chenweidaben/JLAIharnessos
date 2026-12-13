@@ -174,6 +174,12 @@ export interface AnchorDeliveryHealthWindow {
   fallbackTargetNotReady: number;
   fallbackCircuitOpen: number;
   breakerAlerted: number;
+  /** S19-C3：跳闸事件数（与一次性告警 1:1，服务端聚合） */
+  tripEvents: number;
+  /** S19-C3：降级轮数（回落 off 的轮数，服务端聚合） */
+  degradedScans: number;
+  /** S19-C3：近窗成功率（attempted=0 时为 null，前端不得补成 0%/100%） */
+  successRate: number | null;
   lastScanAt: string | null;
   lastMode: AnchorDeliveryMode | null;
 }

@@ -60,6 +60,12 @@ interface DeliveryWindowView {
   fallbackTargetNotReady: number;
   fallbackCircuitOpen: number;
   breakerAlerted: number;
+  /** S19-C3 趋势维度：跳闸事件数（= 一次性告警发出次数） */
+  tripEvents: number;
+  /** S19-C3 趋势维度：回落 off 的轮数（targetNotReady + circuitOpen） */
+  degradedScans: number;
+  /** S19-C3 趋势维度：近窗成功率 = delivered/attempted，attempted=0 时为 null */
+  successRate: number | null;
   lastScanAt: string | null;
   lastMode: string | null;
 }
@@ -149,6 +155,25 @@ describe('S18-C1 值班健康度：鉴权与缺数降级', () => {
     // 缺数时熔断态仍可展示（服务端真相），但计数不能被"补齐"成假的
     expect(view.breaker).toEqual(getAnchorDeliveryBreaker().snapshot() as unknown as DeliveryBreakerView);
   }, 30000);
+
+  it('三态语义正反例：200+available=false 只属于 /metrics/live；503 只属于 /metrics/delivery；永不用 501', async () => {
+    const live = await call({ method: 'GET', path: LIVE, user: METRICS_USER });
+    expect(live.status).toBe(200); // A/B 态都不得把看板整体打成 5xx
+    expect(live.body.code).toBe(0);
+    expect(deliveryOf(live.body).available).toBe(false);
+
+    const health = await call({ method: 'GET', path: HEALTH, user: METRICS_USER });
+    expect(health.status).toBe(503);
+    expect(health.body.code).toBe(50300);
+    // C 态不得夹带任何 window（否则前端可能误读成"可用但有 0"）
+    expect(health.body.data ?? null).toBeNull();
+    expect(health.body.message ?? '').toContain('暂不可用');
+
+    for (const res of [live, health]) {
+      expect(res.status).not.toBe(501);
+      expect(String(res.body.code).startsWith('501')).toBe(false);
+    }
+  }, 30000);
 });
 
 describe('S18-C1 值班健康度：扫描后可用且同源', () => {
@@ -167,6 +192,10 @@ describe('S18-C1 值班健康度：扫描后可用且同源', () => {
     expect(view.window?.scans).toBe(1);
     expect(view.window?.attempted).toBe(0);
     expect(view.window?.lastMode).toBe('off');
+    // S19-C3：off 模式没有真实投递尝试 → 成功率必须是 null（不编造 0%/100%），降级 0 轮
+    expect(view.window?.successRate).toBeNull();
+    expect(view.window?.tripEvents).toBe(0);
+    expect(view.window?.degradedScans).toBe(0);
     expect(view.breaker).toEqual(getAnchorDeliveryBreaker().snapshot() as unknown as DeliveryBreakerView);
 
     const live = await call({ method: 'GET', path: LIVE, user: METRICS_USER });
@@ -253,6 +282,10 @@ describe('S18-C1 值班健康度：扫描后可用且同源', () => {
     expect(view.window?.skippedByBreaker).toBe(1);
     expect(view.window?.fallbackCircuitOpen).toBe(1);
     expect(view.window?.breakerAlerted).toBe(1);
+    // S19-C3 趋势维度：4 轮 attempted=1 全失败 + 1 轮被跳过 → successRate=0、tripEvents=1、degradedScans=1
+    expect(view.window?.successRate).toBe(0);
+    expect(view.window?.tripEvents).toBe(1);
+    expect(view.window?.degradedScans).toBe(1);
     expect(view.breaker.tripped).toBe(true);
     expect(view.breaker.cooldownRemainingMs).toBeGreaterThan(0);
     expect(view.breaker.consecutiveFailures).toBe(3);

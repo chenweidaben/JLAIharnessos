@@ -1,11 +1,15 @@
 /**
- * S18-C2 角色策略「全仓盘点」棘轮
+ * S18-C2 / S19-C1/C2 角色策略「全仓盘点 + 调用面基线」棘轮
  *
- * 目的：把 `roles.includes(...)` / `roles.some(...)` 这类旁路判定在**静态源码层清零**，
+ * 目的：把 `roles.includes(...)` / `roles.some(...)` 这类内联角色判定在**静态源码层清零**，
  * 保证角色策略只有一个出处 `src/bff/authz.ts`（`decideRoleAccess` / `hasAnyRole`）。
  *
+ * **单一真相**：正则、白名单、调用面基线与扫描函数全部来自
+ * `scripts/ci/authzBypassPolicy.ts`——CI 前置 step（`scripts/ci/authz-bypass-scan.ts`）与本文件
+ * 调用同一个 `scanAuthzBypass()`，不允许两处各写一套。
+ *
  * 白名单（只有两类，新增任何一项都必须在评审里说明理由）：
- *  1) `src/bff/authz.ts` 自身：`isAdminSubject` 的 admin 判定 + `decideRoleAccess` 的命中查找；
+ *  1) `src/bff/authz.ts` 自身：`isAdminSubject` 的 admin 判定（恰好 1 处）；
  *  2) `web/src/store/authStore.ts`：**仅 UI 显隐**（按钮/菜单可见性），非授权；
  *     真授权在服务端，前端结论不可作为访问依据。
  *
@@ -16,54 +20,40 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { describe, expect, it } from 'bun:test';
 
-import { decideRoleAccess, decidePermission } from '../../src/bff/authz';
+import { decidePermission, decideRoleAccess } from '../../src/bff/authz';
+import {
+  AUTHZ_FILE,
+  AUTHZ_SELF_BYPASS_COUNT,
+  BYPASS_RE,
+  checkRolePolicyInvariants,
+  HELPER_CALL_BASELINE,
+  HELPER_NAMES,
+  ROLE_POLICY_INVARIANTS,
+  scanAuthzBypass,
+  WEB_UI_WHITELIST,
+} from '../../scripts/ci/authzBypassPolicy';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
-const BYPASS_RE = /(?:\.|\b)roles\s*\.\s*(?:includes|some)\s*\(/;
+const SCAN = scanAuthzBypass(REPO_ROOT);
 
 function source(rel: string): string {
   return readFileSync(join(REPO_ROOT, rel), 'utf8');
 }
 
-/** 递归收集 *.ts / *.tsx（跳过快照与生成物目录） */
-function walk(dirRel: string, exts: string[]): string[] {
-  const out: string[] = [];
-  const walkAbs = (abs: string): void => {
-    for (const entry of readdirSync(abs)) {
-      if (entry === 'node_modules' || entry.endsWith('.d.ts')) continue;
-      const childAbs = join(abs, entry);
-      const st = statSync(childAbs);
-      if (st.isDirectory()) {
-        walkAbs(childAbs);
-        continue;
-      }
-      if (exts.some((ext) => entry.endsWith(ext))) out.push(relative(REPO_ROOT, childAbs).replace(/\\/g, '/'));
-    }
-  };
-  walkAbs(join(REPO_ROOT, dirRel));
-  return out;
-}
-
 describe('角色策略全仓盘点（服务端零旁路）', () => {
-  it('src/** 内 roles.includes / roles.some 只允许出现在 authz.ts', () => {
-    const offenders: string[] = [];
-    for (const rel of walk('src', ['.ts'])) {
-      if (rel === 'src/bff/authz.ts') continue;
-      const text = source(rel);
-      if (BYPASS_RE.test(text)) offenders.push(rel);
-    }
-    expect(offenders).toEqual([]);
+  it('src/** 内 roles.includes / roles.some 只允许出现在 authz.ts（与 CI 脚本共用白名单）', () => {
+    expect(SCAN.hits).toEqual([]);
+    expect(SCAN.offenders).toEqual([]);
   });
 
   it('authz.ts 的旁路写法有且仅有 1 处（isAdminSubject 的 admin 判定），新增即失败', () => {
-    const text = source('src/bff/authz.ts');
-    const hits = text.match(/(?:\.|\b)roles\s*\.\s*(?:includes|some)\s*\(/g) ?? [];
-    expect(hits.length).toBe(1);
+    const text = source(AUTHZ_FILE);
+    expect(SCAN.authzSelfBypass).toBe(AUTHZ_SELF_BYPASS_COUNT);
     expect(text).toContain("subject?.roles.includes('admin')");
     // 对外出口一律走可选链形态（不会被旁路正则命中），且必须真的存在
     expect(text).toContain("roles?.includes('admin')");
@@ -101,14 +91,33 @@ describe('角色策略全仓盘点（服务端零旁路）', () => {
 
   it('web 侧只允许 authStore 的 UI 显隐判定，且必须写明「非授权」', () => {
     const offenders: string[] = [];
-    for (const rel of walk('web/src', ['.ts', '.tsx'])) {
-      if (rel === 'web/src/store/authStore.ts') continue;
-      if (BYPASS_RE.test(source(rel))) offenders.push(rel);
-    }
+    for (const hit of SCAN.hits) if (hit.file.startsWith('web/')) offenders.push(hit.file);
     expect(offenders).toEqual([]);
+    expect(WEB_UI_WHITELIST).toEqual(['web/src/store/authStore.ts']);
     const store = source('web/src/store/authStore.ts');
     expect(store).toContain('仅 UI 显隐判定');
     expect(store).toContain('非授权');
+  });
+});
+
+describe('helper 调用面基线（S19-C2：新增/删除都必须显式改基线）', () => {
+  it('调用点数量与文件数必须等于基线（当前 78 处 / 42 文件）', () => {
+    expect(SCAN.callSites.length).toBe(HELPER_CALL_BASELINE.callSites);
+    expect(SCAN.callFiles).toBe(HELPER_CALL_BASELINE.callFiles);
+  });
+
+  it('调用点只允许使用 authz 导出的 helper 名（无平行实现、无私有别名）', () => {
+    const allowed = new Set<string>(HELPER_NAMES);
+    for (const site of SCAN.callSites) expect(allowed.has(site.helper)).toBe(true);
+    expect(SCAN.exportViolations).toEqual([]);
+  });
+
+  it('helper 只允许从 authz.ts 导出（复制粘贴实现即失败）', () => {
+    for (const name of HELPER_NAMES) {
+      expect(source(AUTHZ_FILE)).toContain(`export function ${name}`);
+    }
+    // authz.ts 之外出现同名 function 定义（即平行实现）必须为零
+    expect(SCAN.exportViolations).toEqual([]);
   });
 });
 
@@ -123,13 +132,17 @@ describe('回归不变量：角色判定不做 admin 豁免（r35 越权事故�
   });
 
   it('decideRoleAccess 实现体内不得调用 isAdminSubject（防回退）', () => {
-    const text = source('src/bff/authz.ts');
+    const text = source(AUTHZ_FILE);
     const start = text.indexOf('export function decideRoleAccess');
     expect(start).toBeGreaterThan(-1);
     const end = text.indexOf('export function decidePermission', start);
     expect(end).toBeGreaterThan(start);
     const body = text.slice(start, end);
     expect(body).not.toContain('isAdminSubject');
+    // 与 CI 脚本同源的不变量检查也必须通过
+    const inv = checkRolePolicyInvariants(REPO_ROOT);
+    expect(inv.ok).toBe(true);
+    expect(inv.problems).toEqual([]);
   });
 
   it('认证中间件的 requireRole 只做 401/403 映射，判定委托 authz', () => {
@@ -141,14 +154,14 @@ describe('回归不变量：角色判定不做 admin 豁免（r35 越权事故�
   });
 
   it('superadmin 入口护栏在位：全部端点 requireRole(superadmin)，且 superAdmin.test.ts 覆盖 admin→403', () => {
-    const route = source('src/bff/routes/superAdminHospitals.ts');
+    const route = source(ROLE_POLICY_INVARIANTS.superAdminRoutes);
     const requires = route.match(/requireRole\(c, 'superadmin'\)/g) ?? [];
     const endpoints = route.match(/path: '\/api\/v1\/superadmin\/hospitals/g) ?? [];
     expect(endpoints.length).toBeGreaterThan(0);
     expect(requires.length).toBe(endpoints.length);
     expect(BYPASS_RE.test(route)).toBe(false);
 
-    const guard = source('tests/unit/superAdmin.test.ts');
+    const guard = source(ROLE_POLICY_INVARIANTS.superAdminGuardTest);
     expect(guard).toContain('403');
     expect(guard).toMatch(/admin/);
     expect(guard).toMatch(/superadmin/);

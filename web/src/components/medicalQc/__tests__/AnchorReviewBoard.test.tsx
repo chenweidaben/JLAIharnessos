@@ -238,6 +238,10 @@ function healthWindow(over: Partial<AnchorDeliveryHealthWindow> = {}): AnchorDel
     fallbackTargetNotReady: 0,
     fallbackCircuitOpen: 1,
     breakerAlerted: 1,
+    // S19-C3 趋势维度
+    tripEvents: 1,
+    degradedScans: 1,
+    successRate: 2 / 6,
     lastScanAt: '2026-12-13T05:20:00.000Z',
     lastMode: 'webhook',
     ...over,
@@ -612,11 +616,36 @@ describe('AnchorReviewBoard', () => {
     const panel = screen.getByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）').closest('.ant-card');
     const text = panel?.textContent ?? '';
     expect(text).toContain('近 5 轮：投放 6 / 成功 2 / 去重 1 / 失败 3 / 因熔断跳过 1');
-    expect(text).toContain('回落 off：出口未就绪 0 次 / 熔断打开 1 次');
-    expect(text).toContain('一次性熔断告警：近窗 1 次');
+    // S19-C3 趋势维度：成功率取服务端返回值直接格式化（2/6 → 33.3%），跳闸/告警/降级不重算
+    expect(text).toContain('近窗成功率：33.3%');
+    expect(text).toContain('跳闸：1 次 / 一次性告警发出 1 次');
+    expect(text).toContain('降级轮数：1 轮（回落 off：出口未就绪 0 / 熔断打开 1）');
     expect(text).toContain('最近失败：2026/12/13 13:15:00');
     // 剩余冷却直接取自服务端快照（240000ms → 4 分钟）
     expect(text).toContain('剩余冷却 4 分钟');
+  });
+
+  it('S19-C3 成功率缺数：服务端返回 null 时只显式说明无尝试，不补 0%/100%', async () => {
+    primeHappyPath();
+    mocked.getAnchorMetricsDelivery.mockResolvedValue(
+      healthOf({
+        mode: 'off',
+        window: healthWindow({ attempted: 0, delivered: 0, deduped: 0, failed: 0, skippedByBreaker: 0, successRate: null, breakerAlerted: 0, tripEvents: 0, degradedScans: 0, fallbackCircuitOpen: 0 }),
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    const panel = (
+      await screen.findByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）')
+    ).closest('.ant-card');
+    const text = panel?.textContent ?? '';
+    expect(text).toContain('近窗无投递尝试（服务端返回 null，不补百分比）');
+    expect(text).not.toContain('近窗成功率：0.0%');
+    expect(text).not.toContain('近窗成功率：100.0%');
+    expect(text).toContain('跳闸：0 次 / 一次性告警发出 0 次');
+    expect(text).toContain('降级轮数：0 轮');
   });
 });
 

@@ -103,6 +103,10 @@ jobs:
           restore-keys: ${{ runner.os }}-bun-
       - name: 安装依赖
         run: bun install
+      # S19-C1：权限旁路扫描前移为独立前置 step —— 失败即中止整个作业，不允许 continue-on-error / if 跳过。
+      # 规则、白名单与调用面基线与单测棘轮同源（scripts/ci/authzBypassPolicy.ts）。
+      - name: 权限旁路扫描（authz 单一出口棘轮）
+        run: bun run scripts/ci/authz-bypass-scan.ts
       - name: 运行后端单元测试
         run: bun run test:unit
 

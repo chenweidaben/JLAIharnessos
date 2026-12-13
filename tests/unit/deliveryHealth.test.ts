@@ -85,6 +85,10 @@ describe('近窗聚合：逐字段求和', () => {
     expect(stats.fallbackTargetNotReady).toBe(1);
     expect(stats.fallbackCircuitOpen).toBe(1);
     expect(stats.breakerAlerted).toBe(1);
+    // S19-C3 趋势维度
+    expect(stats.tripEvents).toBe(1);
+    expect(stats.degradedScans).toBe(2);
+    expect(stats.successRate).toBeCloseTo(1 / 5, 10);
     expect(stats.lastScanAt).toBe('2026-12-13T05:04:00.000Z');
     expect(stats.lastMode).toBe('webhook');
   });
@@ -108,6 +112,49 @@ describe('近窗聚合：逐字段求和', () => {
     expect(report.window?.attempted).toBe(DELIVERY_HEALTH_WINDOW_SIZE);
     // 最旧 5 条被丢弃：最近一条是第 54 号样本
     expect(report.window?.lastScanAt).toBe('2026-12-13T06:00:54.000Z');
+  });
+});
+
+describe('S19-C3 趋势维度：成功率 / 跳闸 / 降级（不编造）', () => {
+  it('attempted=0 的窗口 successRate 必须是 null，不得补成 0% 或 100%', () => {
+    const stats = aggregateDeliveryWindow([
+      sample({ mode: 'off', attempted: 0 }),
+      sample({ mode: 'off', attempted: 0, fallback: 'target-not-ready' }),
+    ]);
+    expect(stats.attempted).toBe(0);
+    expect(stats.successRate).toBeNull();
+    expect(stats.degradedScans).toBe(1);
+  });
+
+  it('successRate = delivered / attempted，跳闸与告警 1:1，降级 = 两种回落之和', () => {
+    const stats = aggregateDeliveryWindow([
+      sample({ attempted: 4, delivered: 3, failed: 1, mode: 'webhook' }),
+      sample({ attempted: 2, delivered: 1, failed: 1, mode: 'webhook', fallback: 'circuit-open', breakerAlerted: true }),
+      sample({ attempted: 0, skippedByBreaker: 2, fallback: 'circuit-open', breakerAlerted: true }),
+      sample({ attempted: 1, deduped: 1, fallback: 'target-not-ready' }),
+    ]);
+    expect(stats.attempted).toBe(7);
+    expect(stats.delivered).toBe(4);
+    expect(stats.successRate).toBeCloseTo(4 / 7, 10);
+    expect(stats.tripEvents).toBe(2);
+    expect(stats.breakerAlerted).toBe(2);
+    expect(stats.fallbackTargetNotReady).toBe(1);
+    expect(stats.fallbackCircuitOpen).toBe(2);
+    expect(stats.degradedScans).toBe(3);
+  });
+
+  it('成功率随环形滚动重算：窗口只剩失败样本时归零而非沿用旧值', () => {
+    resetDeliveryHealth();
+    recordDeliveryScan(sample({ attempted: 2, delivered: 2 }));
+    recordDeliveryScan(sample({ attempted: 2, delivered: 2 }));
+    const ok = getDeliveryHealthReport(new DeliveryCircuitBreaker({ now: () => 0 }));
+    expect(ok.window?.successRate).toBe(1);
+
+    resetDeliveryHealth();
+    recordDeliveryScan(sample({ attempted: 2, failed: 2 }));
+    const bad = getDeliveryHealthReport(new DeliveryCircuitBreaker({ now: () => 0 }));
+    expect(bad.window?.successRate).toBe(0);
+    expect(bad.window?.degradedScans).toBe(0);
   });
 });
 

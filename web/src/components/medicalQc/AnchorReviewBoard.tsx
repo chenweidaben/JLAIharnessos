@@ -63,6 +63,11 @@ function formatCooldown(ms: number): string {
   return `${Math.round(ms / 60_000)} 分钟`;
 }
 
+/** S19-C3：成功率展示（只做百分比格式化，服务端已算好比值；null 不在这里兜底） */
+function formatRate(rate: number): string {
+  return `${(rate * 100).toFixed(1)}%`;
+}
+
 const DELIVERY_MODE_LABEL: Record<AnchorDeliveryMode, string> = {
   off: 'off（默认关闭 · 零外发）',
   'dry-run': 'dry-run（演练 · 零外发）',
@@ -801,8 +806,16 @@ export default function AnchorReviewBoard() {
                     <Text>
                       当前模式：<Text strong>{deliveryHealth.mode === null ? '-' : DELIVERY_MODE_LABEL[deliveryHealth.mode]}</Text>
                     </Text>
-                    <Text>回落 off：出口未就绪 {deliveryHealth.window.fallbackTargetNotReady} 次 / 熔断打开 {deliveryHealth.window.fallbackCircuitOpen} 次</Text>
-                    <Text>一次性熔断告警：近窗 {deliveryHealth.window.breakerAlerted} 次（同一跳闸仅一次）</Text>
+                    <Text>
+                      近窗成功率：{deliveryHealth.window.successRate === null
+                        ? <Text type="secondary">近窗无投递尝试（服务端返回 null，不补百分比）</Text>
+                        : <Text strong>{formatRate(deliveryHealth.window.successRate)}</Text>}
+                    </Text>
+                    <Text>
+                      跳闸：<Text strong>{deliveryHealth.window.tripEvents}</Text> 次 / 一次性告警发出 <Text strong>{deliveryHealth.window.breakerAlerted}</Text> 次
+                      <Text type="secondary">（同一跳闸只发一次告警）</Text>
+                    </Text>
+                    <Text>降级轮数：{deliveryHealth.window.degradedScans} 轮（回落 off：出口未就绪 {deliveryHealth.window.fallbackTargetNotReady} / 熔断打开 {deliveryHealth.window.fallbackCircuitOpen}）</Text>
                     <Text>
                       最近成功：{deliveryHealth.breaker.lastSuccessAt === null ? '尚未成功' : formatTime(deliveryHealth.breaker.lastSuccessAt)}
                     </Text>
@@ -811,7 +824,7 @@ export default function AnchorReviewBoard() {
                     </Text>
                   </Space>
                   <Text type="secondary">
-                    口径：熔断态与冷却剩余取服务端熔断器快照，近窗计数为服务端按轮求和；进程重启后计数清零（内存态），不做持久化。
+                    口径：熔断态与冷却剩余取服务端熔断器快照；成功率/跳闸/降级均为服务端按轮求和与求比（attempted=0 时返回 null），前端只展示、不重算；进程重启后计数清零（内存态），不做持久化。
                   </Text>
                 </Space>
               )}
