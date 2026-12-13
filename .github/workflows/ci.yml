@@ -367,14 +367,27 @@ jobs:
           retention-days: 7
 
   python-test:
+    name: Python 测试（角色策略门禁 + pytest 全量）
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
+    needs: typecheck
     steps:
       - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
+      # S21-C3：Python 侧角色判定扫描前移为独立前置 step。
+      # 规则、白名单与出口文件与 TS/Java 侧同源（同一份 scripts/ci/authzBypassPolicy.ts，
+      # 同一份 ciWorkflowPolicy.ts 结构棘轮），--only=python 只收紧 Python 侧，
+      # 不重复执行 TS 侧检查；失败即中止，不允许 continue-on-error / if 跳过。
+      - name: 安装根依赖（同源扫描脚本所需）
+        run: bun install
+      - name: 权限旁路扫描（Python 侧，与 TS 同源策略）
+        run: bun run scripts/ci/authz-bypass-scan.ts --only=python
       - name: Install dependencies
         run: pip install -r services-python/requirements.txt
       - name: Run Python tests

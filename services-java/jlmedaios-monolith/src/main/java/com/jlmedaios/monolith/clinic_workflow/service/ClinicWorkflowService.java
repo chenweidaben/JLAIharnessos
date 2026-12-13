@@ -116,11 +116,12 @@ public class ClinicWorkflowService {
     public Map<String, Object> stats() {
         List<ClinicSession> completed = clinicSessionRepository.findByStatus("COMPLETED");
         Map<String, Object> result = new HashMap<>();
-        int avgDuration = completed.stream()
+        // average() 返回 double，必须先四舍五入再窄化，禁止隐式 double→int 截断（S21-C1 编译债）
+        int avgDuration = (int) Math.round(completed.stream()
                 .filter(s -> s.getTotalDurationMinutes() != null)
                 .mapToInt(ClinicSession::getTotalDurationMinutes)
-                .average().orElse(0);
-        result.put("avg_visit_duration", (int) avgDuration + "分钟");
+                .average().orElse(0d));
+        result.put("avg_visit_duration", avgDuration + "分钟");
         result.put("wait_time_distribution", "挂号→就诊平均15分钟");
         return result;
     }

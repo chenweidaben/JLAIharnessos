@@ -260,7 +260,7 @@ export default function AnchorReviewBoard() {
   const [reviewForm] = Form.useForm<{ outcome: AnchorOutcome; note: string }>();
   const [closeForm] = Form.useForm<{ closeReason: AnchorCloseReason; note?: string }>();
 
-  const { rows, filters, alerts, metrics, deliveryHealth, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, lastDelivery, scanAlertReceivedAt, loading, refreshing, error, pendingAction } = board;
+  const { rows, filters, alerts, metrics, live, deliveryHealth, deptMetrics, ledger, ledgerTotal, ledgerUnavailable, lastDelivery, scanAlertReceivedAt, loading, refreshing, error, pendingAction, sla } = board;
 
   /** SLA 超期 id 集合：标记由服务端告警快照给出，前端不重算 */
   const overdueIds = useMemo(
@@ -637,26 +637,75 @@ export default function AnchorReviewBoard() {
           </Card>
         ) : (
           <>
-            <Row gutter={16} style={{ marginBottom: 16 }}>
-              {(cards.length === 0
-                ? (['P0', 'P1', 'P2', 'ALL'] as const).map((priority) => ({ priority, backlog: 0, slaOverdue: 0, medianAgeHours: null }))
-                : cards
-              ).map((card) => (
-                <Col key={card.priority} xs={12} md={6}>
-                  <Card>
-                    <Statistic
-                      title={`${cardScopeLabel}${card.priority === 'ALL' ? '合计' : card.priority} · 未关闭积压`}
-                      value={card.backlog}
-                      valueStyle={{ color: card.priority === 'P0' && card.backlog > 0 ? '#cf1322' : VI.mid }}
-                    />
-                    <Space size={16} style={{ marginTop: 8 }}>
-                      <Text type={card.slaOverdue > 0 ? 'danger' : 'secondary'}>SLA 超期 {card.slaOverdue}</Text>
-                      <Text type="secondary">滞留中位数 {card.medianAgeHours === null ? '-' : `${card.medianAgeHours}h`}</Text>
+            {live.available === false || live.view === null ? (
+              <Card style={{ marginBottom: 16 }}>
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="实时指标暂不可用"
+                  description={live.reason ? `服务端原因：${live.reason}` : '服务端未返回实时指标视图'}
+                />
+              </Card>
+            ) : (
+              <Row gutter={16} style={{ marginBottom: 16 }}>
+                {(cards.length === 0
+                  ? (['P0', 'P1', 'P2', 'ALL'] as const).map((priority) => ({ priority, backlog: 0, slaOverdue: 0, medianAgeHours: null }))
+                  : cards
+                ).map((card) => (
+                  <Col key={card.priority} xs={12} md={6}>
+                    <Card>
+                      <Statistic
+                        title={`${cardScopeLabel}${card.priority === 'ALL' ? '合计' : card.priority} · 未关闭积压`}
+                        value={card.backlog}
+                        valueStyle={{ color: card.priority === 'P0' && card.backlog > 0 ? '#cf1322' : VI.mid }}
+                      />
+                      <Space size={16} style={{ marginTop: 8 }}>
+                        {alerts !== null ? (
+                          <Text type={card.slaOverdue > 0 ? 'danger' : 'secondary'}>SLA 超期 {card.slaOverdue}</Text>
+                        ) : null}
+                        <Text type="secondary">滞留中位数 {card.medianAgeHours === null ? '-' : `${card.medianAgeHours}h`}</Text>
+                      </Space>
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
+            )}
+
+            <Card style={{ marginBottom: 16 }} title="SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）">
+              {sla.available === false || sla.snapshot === null ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="SLA 快照暂不可用"
+                  description={sla.reason ? `服务端原因：${sla.reason}` : '服务端未返回 SLA 快照'}
+                />
+              ) : (
+                <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                  <Space size={24} wrap>
+                    <Text>
+                      未关闭积压：<Text strong>{sla.snapshot.backlog}</Text> 条（其中 P0 <Text strong>{sla.snapshot.p0Backlog}</Text> 条）
+                    </Text>
+                    <Text>
+                      SLA 超期：P0 <Text strong>{sla.snapshot.slaOverdueByPriority.P0}</Text>
+                      {' / P1 '}{sla.snapshot.slaOverdueByPriority.P1}
+                      {' / P2 '}{sla.snapshot.slaOverdueByPriority.P2}
+                      （共 <Text strong>{sla.snapshot.slaOverdue.length}</Text> 条）
+                    </Text>
+                  </Space>
+                  {sla.snapshot.slaOverdue.length > 0 ? (
+                    <Space size={8} wrap>
+                      {sla.snapshot.slaOverdue.map((entry) => (
+                        <Tag key={entry.id} color={PRIORITY_COLOR[entry.priority]}>
+                          {entry.priority} · {entry.department ?? '全院'} · 超期 {entry.overdueHours}h
+                        </Tag>
+                      ))}
                     </Space>
-                  </Card>
-                </Col>
-              ))}
-            </Row>
+                  ) : (
+                    <Text type="secondary">当前无 SLA 超期条目</Text>
+                  )}
+                </Space>
+              )}
+            </Card>
 
             <Card
               style={{ marginBottom: 16 }}
@@ -773,7 +822,7 @@ export default function AnchorReviewBoard() {
                   {deliveryHealth === null
                     ? '投递健康度不可用'
                     : deliveryHealth.window === null
-                      ? '暂无数据'
+                      ? '暂无可信近窗数据'
                       : `最近扫描 ${formatTime(deliveryHealth.window.lastScanAt ?? '')} · 窗口 ${deliveryHealth.window.scans}/${deliveryHealth.window.windowSize} 轮`}
                 </Text>
               }
@@ -782,15 +831,15 @@ export default function AnchorReviewBoard() {
                 <Alert
                   type="warning"
                   showIcon
-                  message="投递健康度暂不可用：服务端 /metrics/delivery 返回 503"
-                  description="进程启动后尚未执行告警扫描（或该端点被降级），本卡片不补零、不推算；请先执行一次「扫描 SLA / P0 告警」。"
+                  message="投递健康度暂不可用"
+                  description="服务端未返回投递健康度视图；本区块不补零、不推算，请先执行一次「扫描 SLA / P0 告警」。"
                 />
               ) : deliveryHealth.available === false || deliveryHealth.window === null ? (
                 <Alert
                   type="info"
                   showIcon
-                  message="暂无投递数据：进程启动后尚未扫描"
-                  description="服务端明确标记 available=false（reason=no-scans-yet），因此不展示任何计数；扫描一次后本卡片自动可用。"
+                  message="进程启动后尚未执行 /alerts/scan，暂无可信近窗数据"
+                  description="聚合端点内 delivery 段为 B 态（available=false，reason=no-scans-yet，window=null）：本区块不展示任何计数，不补 0%/100%；扫描一次后本区块自动可用。"
                 />
               ) : (
                 <Space direction="vertical" size={10} style={{ width: '100%' }}>
@@ -808,7 +857,7 @@ export default function AnchorReviewBoard() {
                     </Text>
                     <Text>
                       近窗成功率：{deliveryHealth.window.successRate === null
-                        ? <Text type="secondary">近窗无投递尝试（服务端返回 null，不补百分比）</Text>
+                        ? <Text type="secondary">本轮无投放尝试（服务端返回 null，不补百分比）</Text>
                         : <Text strong>{formatRate(deliveryHealth.window.successRate)}</Text>}
                     </Text>
                     <Text>

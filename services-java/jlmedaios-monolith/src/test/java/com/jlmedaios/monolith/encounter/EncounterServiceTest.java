@@ -40,7 +40,7 @@ public class EncounterServiceTest {
                 "王医生", "发现胆囊息肉", "胆囊息肉", "[]", "[]", "治愈", 5);
         Optional<EncounterRecord> found = encounterService.getEncounter(record.getId());
         assertTrue(found.isPresent());
-        assertEquals("急性胃炎", found.get().getMainDiagnosis());
+        assertEquals("急性胃炎", found.get().getDiagnosis());
     }
 
     @Test

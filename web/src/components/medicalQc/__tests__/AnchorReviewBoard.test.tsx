@@ -21,6 +21,10 @@ import type {
   AnchorDeliveryHealthWindow,
   AnchorDeliveryTransport,
   AnchorMetricRow,
+  AnchorOpsLiveSection,
+  AnchorOpsLiveView,
+  AnchorOpsMetrics,
+  AnchorOpsSlaSection,
   AnchorQueueItem,
   AnchorQueuePage,
 } from '@/api/anchorReview';
@@ -31,6 +35,7 @@ vi.mock('@/api/anchorReview', () => ({
   getAnchorMetricsDelivery: vi.fn(),
   getAnchorDeptMetrics: vi.fn(),
   getAnchorAlerts: vi.fn(),
+  getAnchorMetricsOps: vi.fn(),
   getAnchorAlertLedger: vi.fn(),
   claimAnchorItem: vi.fn(),
   releaseAnchorItem: vi.fn(),
@@ -259,37 +264,61 @@ function healthOf(over: Partial<AnchorDeliveryHealth> = {}): AnchorDeliveryHealt
   };
 }
 
+/** S20-C2 `/metrics/ops` 聚合响应构造器（基线三段齐全；用例按需把某一段置为 unavailable） */
+function opsResponse(over: {
+  live?: Partial<AnchorOpsLiveSection>;
+  delivery?: AnchorDeliveryHealth;
+  sla?: Partial<AnchorOpsSlaSection>;
+} = {}): AnchorOpsMetrics {
+  const liveView: AnchorOpsLiveView = {
+    scope: 'hospital',
+    rows: metricRows(),
+    priorities: ['P0', 'P1', 'P2', 'ALL'],
+    delivery: healthOf(),
+  };
+  return {
+    generatedAt: '2026-12-13T06:00:00.000Z',
+    live: { available: true, reason: null, view: liveView, ...over.live },
+    delivery: over.delivery ?? healthOf(),
+    sla: {
+      available: true,
+      reason: null,
+      snapshot: alertSnapshot({
+        slaOverdue: [
+          {
+            id: 'a',
+            priority: 'P0',
+            status: 'OPEN',
+            department: '心内科',
+            firstSeenAt: '2026-12-10T02:00:00.000Z',
+            slaHours: 24,
+            ageHours: 46,
+            overdueHours: 22,
+          },
+        ],
+        slaOverdueByPriority: { P0: 1, P1: 0, P2: 0 },
+        p0Backlog: 1,
+        breached: true,
+      }),
+      ...over.sla,
+    },
+  };
+}
+
 function primeHappyPath(items: AnchorQueueItem[] = [P0_OVERDUE], total = items.length): void {
   mocked.listAnchorQueue.mockResolvedValue(queuePage(items, total));
-  mocked.getAnchorMetricsLive.mockResolvedValue({ rows: metricRows() });
+  mocked.getAnchorMetricsOps.mockResolvedValue(opsResponse());
   mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
-  mocked.getAnchorAlerts.mockResolvedValue(
-    alertSnapshot({
-      slaOverdue: [
-        {
-          id: 'a',
-          priority: 'P0',
-          status: 'OPEN',
-          department: '心内科',
-          firstSeenAt: '2026-12-10T02:00:00.000Z',
-          slaHours: 24,
-          ageHours: 46,
-          overdueHours: 22,
-        },
-      ],
-      slaOverdueByPriority: { P0: 1, P1: 0, P2: 0 },
-      p0Backlog: 1,
-      breached: true,
-    }),
-  );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   // 默认台账为空（可用）：单个用例再按需覆盖为空表/缺表降级/有行
   mocked.getAnchorAlertLedger.mockResolvedValue(ledgerResponse());
-  // 默认健康度不可用（模拟服务端 503：进程启动后尚未扫描）→ 面板走降级文案
-  mocked.getAnchorMetricsDelivery.mockRejectedValue(new ApiError('投递健康度暂不可用：尚未扫描', 50300));
+  // 默认 delivery 段为 B 态：聚合端点内 available=false / window=null（尚未执行 /alerts/scan）
+  mocked.getAnchorMetricsOps.mockResolvedValue(
+    opsResponse({ delivery: healthOf({ available: false, reason: 'no-scans-yet', mode: null, window: null }) }),
+  );
 });
 
 describe('AnchorReviewBoard', () => {
@@ -317,8 +346,7 @@ describe('AnchorReviewBoard', () => {
 
   it('错误态：加载失败显示原因并可原地重试', async () => {
     mocked.listAnchorQueue.mockRejectedValueOnce(new ApiError('数据库连接失败', 50000));
-    mocked.getAnchorMetricsLive.mockResolvedValue({ rows: metricRows() });
-    mocked.getAnchorAlerts.mockResolvedValue(alertSnapshot());
+    mocked.getAnchorMetricsOps.mockResolvedValue(opsResponse());
 
     render(<AnchorReviewBoard />);
     expect(await screen.findByText('看板数据加载失败')).toBeInTheDocument();
@@ -414,9 +442,13 @@ describe('AnchorReviewBoard', () => {
 
   it('S12-C2 科室维度空态：无带科室归属的缺口时表内给空态而不是造零行', async () => {
     mocked.listAnchorQueue.mockResolvedValue(queuePage([], 0));
-    mocked.getAnchorMetricsLive.mockResolvedValue({ rows: [] });
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({
+        live: { available: true, reason: null, view: { scope: 'hospital', rows: [], priorities: [], delivery: healthOf() } },
+        sla: { available: true, reason: null, snapshot: alertSnapshot() },
+      }),
+    );
     mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse([]));
-    mocked.getAnchorAlerts.mockResolvedValue(alertSnapshot());
 
     render(<AnchorReviewBoard />);
     expect(await screen.findByText('暂无科室维度数据：队列尚无带科室归属的缺口')).toBeInTheDocument();
@@ -579,32 +611,37 @@ describe('AnchorReviewBoard', () => {
     expect(text).toContain('本轮 2 条全部未外发');
   });
 
-  it('S18-C1 值班健康度缺数：503 时走降级文案，不展示任何计数', async () => {
+  it('S18-C1 值班健康度缺数：聚合端点内 B 态走降级文案，不展示任何计数', async () => {
     primeHappyPath();
-    // beforeEach 已把 getAnchorMetricsDelivery 设为拒绝（50300）
+    // delivery 段为 B 态：available=false / reason=no-scans-yet / window=null（与专用端点 503/50300 不同）
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({ delivery: healthOf({ available: false, reason: 'no-scans-yet', mode: null, window: null }) }),
+    );
     render(<AnchorReviewBoard />);
     await screen.findByText('0123456789abcdef');
 
-    expect(await screen.findByText('投递健康度暂不可用：服务端 /metrics/delivery 返回 503')).toBeInTheDocument();
+    expect(await screen.findByText('进程启动后尚未执行 /alerts/scan，暂无可信近窗数据')).toBeInTheDocument();
     const panel = screen.getByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）').closest('.ant-card');
     const text = panel?.textContent ?? '';
-    // 降级时不得出现任何「近 N 轮：投放 x」这类计数（绝不补零）
+    // 降级时不得出现任何「近 N 轮：投放 x」这类计数（绝不补零、不补 0%/100%）
     expect(text).not.toContain('近 5 轮');
     expect(text).not.toContain('投放 0');
-    expect(text).toContain('本卡片不补零、不推算');
+    expect(text).toContain('不补 0%/100%');
   });
 
   it('S18-C1 值班健康度熔断态：展示服务端熔断快照与近窗计数', async () => {
     primeHappyPath();
-    mocked.getAnchorMetricsDelivery.mockResolvedValue(
-      healthOf({
-        breaker: breakerSnapshot({
-          consecutiveFailures: 3,
-          tripped: true,
-          trippedAt: '2026-12-13T05:16:00.000Z',
-          cooldownRemainingMs: 240_000,
-          alertsEmitted: 1,
-          lastFailureAt: '2026-12-13T05:15:00.000Z',
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({
+        delivery: healthOf({
+          breaker: breakerSnapshot({
+            consecutiveFailures: 3,
+            tripped: true,
+            trippedAt: '2026-12-13T05:16:00.000Z',
+            cooldownRemainingMs: 240_000,
+            alertsEmitted: 1,
+            lastFailureAt: '2026-12-13T05:15:00.000Z',
+          }),
         }),
       }),
     );
@@ -627,10 +664,12 @@ describe('AnchorReviewBoard', () => {
 
   it('S19-C3 成功率缺数：服务端返回 null 时只显式说明无尝试，不补 0%/100%', async () => {
     primeHappyPath();
-    mocked.getAnchorMetricsDelivery.mockResolvedValue(
-      healthOf({
-        mode: 'off',
-        window: healthWindow({ attempted: 0, delivered: 0, deduped: 0, failed: 0, skippedByBreaker: 0, successRate: null, breakerAlerted: 0, tripEvents: 0, degradedScans: 0, fallbackCircuitOpen: 0 }),
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({
+        delivery: healthOf({
+          mode: 'off',
+          window: healthWindow({ attempted: 0, delivered: 0, deduped: 0, failed: 0, skippedByBreaker: 0, successRate: null, breakerAlerted: 0, tripEvents: 0, degradedScans: 0, fallbackCircuitOpen: 0 }),
+        }),
       }),
     );
 
@@ -641,11 +680,120 @@ describe('AnchorReviewBoard', () => {
       await screen.findByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）')
     ).closest('.ant-card');
     const text = panel?.textContent ?? '';
-    expect(text).toContain('近窗无投递尝试（服务端返回 null，不补百分比）');
+    expect(text).toContain('本轮无投放尝试（服务端返回 null，不补百分比）');
     expect(text).not.toContain('近窗成功率：0.0%');
     expect(text).not.toContain('近窗成功率：100.0%');
     expect(text).toContain('跳闸：0 次 / 一次性告警发出 0 次');
     expect(text).toContain('降级轮数：0 轮');
+  });
+
+  it('S20-C2 live 段缺数：实时指标区块降级，SLA 与值班健康度区块照常渲染，不补 0', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([P0_OVERDUE]));
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({ live: { available: false, reason: 'metrics-unavailable', view: null } }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('实时指标暂不可用')).toBeInTheDocument();
+    expect(screen.getByText('服务端原因：metrics-unavailable')).toBeInTheDocument();
+    // SLA 区块照常渲染，数值来自服务端快照
+    const slaCard = screen.getByText('SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    expect(slaCard?.textContent).toContain('未关闭积压：3 条（其中 P0 1 条）');
+    expect(slaCard?.textContent).toContain('SLA 超期：P0 1 / P1 0 / P2 0（共 1 条）');
+    // 值班健康度区块照常（基线 delivery 可用），近窗计数取服务端字段
+    const deliveryCard = screen.getByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    expect(deliveryCard?.textContent).toContain('近 5 轮：投放 6');
+    expect(screen.queryByText('看板数据加载失败')).not.toBeInTheDocument();
+  });
+
+  it('S20-C2 sla 段缺数：SLA 快照区块降级，队列与实时指标照常，不补 0', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([P0_OVERDUE]));
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({ sla: { available: false, reason: 'sla-unavailable', snapshot: null } }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('SLA 快照暂不可用')).toBeInTheDocument();
+    expect(screen.getByText('服务端原因：sla-unavailable')).toBeInTheDocument();
+    // 队列行仍渲染；无 SLA 超期标记（快照为空，不补 0）
+    expect(screen.queryByText('SLA 超期')).not.toBeInTheDocument();
+    // 实时指标卡片仍在（live 段可用）
+    expect(screen.getByText('合计 · 未关闭积压')).toBeInTheDocument();
+    expect(screen.queryByText('看板数据加载失败')).not.toBeInTheDocument();
+  });
+
+  it('S20-C2 两段缺数：live 与 delivery 降级时 SLA 区块仍正常渲染', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([P0_OVERDUE]));
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({
+        live: { available: false, reason: 'metrics-unavailable', view: null },
+        delivery: healthOf({ available: false, reason: 'no-scans-yet', mode: null, window: null }),
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('实时指标暂不可用')).toBeInTheDocument();
+    expect(screen.getByText('进程启动后尚未执行 /alerts/scan，暂无可信近窗数据')).toBeInTheDocument();
+    // SLA 区块未受两段缺数影响，数值仍取自服务端快照
+    const slaCard = screen.getByText('SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    expect(slaCard?.textContent).toContain('未关闭积压：3 条（其中 P0 1 条）');
+    expect(slaCard?.textContent).toContain('SLA 超期：P0 1 / P1 0 / P2 0（共 1 条）');
+    expect(screen.queryByText('看板数据加载失败')).not.toBeInTheDocument();
+  });
+
+  it('S20-C2 三段全缺：三个区块各自降级，整页不空白、不报错', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([P0_OVERDUE]));
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
+    mocked.getAnchorMetricsOps.mockResolvedValue({
+      generatedAt: '2026-12-13T06:00:00.000Z',
+      live: { available: false, reason: 'metrics-unavailable', view: null },
+      delivery: healthOf({ available: false, reason: 'no-scans-yet', mode: null, window: null }),
+      sla: { available: false, reason: 'sla-unavailable', snapshot: null },
+    });
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('实时指标暂不可用')).toBeInTheDocument();
+    expect(screen.getByText('进程启动后尚未执行 /alerts/scan，暂无可信近窗数据')).toBeInTheDocument();
+    expect(screen.getByText('SLA 快照暂不可用')).toBeInTheDocument();
+    // 页面骨架与队列仍在，整页未报错
+    expect(screen.getByText('证据锚定缺口复核看板')).toBeInTheDocument();
+    expect(screen.queryByText('看板数据加载失败')).not.toBeInTheDocument();
+  });
+
+  it('S20-C2 正向基线：三段齐全时实时指标 / SLA 快照 / 值班健康度同时渲染，数值取自服务端返回', async () => {
+    primeHappyPath();
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    // 实时指标卡：积压与滞留取服务端行（P0 2 / P1 1 / P2 0 / 合计 3）
+    expect(screen.getByText('P0 · 未关闭积压')).toBeInTheDocument();
+    expect(screen.getByText('合计 · 未关闭积压')).toBeInTheDocument();
+
+    // SLA 快照：数值来自服务端 snapshot
+    const slaCard = screen.getByText('SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    const slaText = slaCard?.textContent ?? '';
+    expect(slaText).toContain('未关闭积压：3 条（其中 P0 1 条）');
+    expect(slaText).toContain('SLA 超期：P0 1 / P1 0 / P2 0（共 1 条）');
+
+    // 值班健康度：近窗计数与成功率取服务端字段（2/6 → 33.3%）
+    const deliveryCard = screen.getByText('值班健康度（近窗聚合 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    const deliveryText = deliveryCard?.textContent ?? '';
+    expect(deliveryText).toContain('近 5 轮：投放 6 / 成功 2 / 去重 1 / 失败 3 / 因熔断跳过 1');
+    expect(deliveryText).toContain('近窗成功率：33.3%');
+
+    // 队列 SLA 超期标记来自服务端快照
+    expect(screen.getByText('SLA 超期')).toBeInTheDocument();
   });
 });
 

@@ -34,19 +34,33 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     expect(result.positions.length).toBe(GATE_STEPS.length);
   });
 
-  it('前置门禁清单包含旁路扫描与测试库预检（新增前置 step 必须登记）', () => {
+  it('前置门禁清单包含旁路扫描 / 测试库预检 / Python 侧扫描（新增前置 step 必须登记）', () => {
     expect(CI_YML).toBe('.github/workflows/ci.yml');
     const runs = GATE_STEPS.map((r) => r.run);
     expect(runs).toContain('bun run scripts/ci/authz-bypass-scan.ts');
     expect(runs).toContain('bun run scripts/ci/check-test-db.ts');
+    expect(runs).toContain('bun run scripts/ci/authz-bypass-scan.ts --only=python');
 
-    const scan = GATE_STEPS.find((r) => r.run.includes('authz-bypass-scan'));
+    const scan = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/authz-bypass-scan.ts');
     expect(scan?.job).toBe('unit-test');
     expect(scan?.mustPrecede).toEqual(['bun run test:unit']);
 
     const preflight = GATE_STEPS.find((r) => r.run.includes('check-test-db'));
     expect(preflight?.job).toBe('integration-test');
     expect(preflight?.mustPrecede).toEqual(['bun run test:integration']);
+
+    // S21-C3：Python 侧扫描与 TS 侧共用同一脚本，靠 --only=python 收敛范围
+    const pythonGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/authz-bypass-scan.ts --only=python');
+    expect(pythonGate?.job).toBe('python-test');
+    expect(pythonGate?.mustPrecede).toEqual(['cd services-python && pytest tests/ -v']);
+  });
+
+  it('唯一性按 run 行整行相等判定：带参数的同源 step 不得被误算成重复', () => {
+    const result = checkCiGateSteps(REPO_ROOT);
+    const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
+    expect(duplicated).toEqual([]);
+    // 三条门禁全部定位成功（unit-test / integration-test / python-test 各一条）
+    expect(result.positions.map((p) => p.rule.job)).toEqual(['unit-test', 'integration-test', 'python-test']);
   });
 
   it('位置断言：每一对（gate step, 其后步骤）在作业内的下标严格递增', () => {
@@ -82,5 +96,23 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const removedResult = checkCiGateText(removed);
     expect(removedResult.ok).toBe(false);
     expect(removedResult.problems.join('\n')).toContain('check-test-db.ts');
+
+    // 反证 4（S21-C3）：删掉 Python 侧扫描 step —— 门禁失败必须中止
+    const pyRemoved = REAL_CI.replace(
+      /\n      - name: 权限旁路扫描（Python 侧，与 TS 同源策略）\n(?:.*\n)*?        run: bun run scripts\/ci\/authz-bypass-scan\.ts --only=python\n/,
+      '\n',
+    );
+    const pyRemovedResult = checkCiGateText(pyRemoved);
+    expect(pyRemovedResult.ok).toBe(false);
+    expect(pyRemovedResult.problems.join('\n')).toContain('--only=python');
+
+    // 反证 5（S21-C3）：Python 门禁加了 continue-on-error —— 同样必须失败
+    const pyTolerated = REAL_CI.replace(
+      '- name: 权限旁路扫描（Python 侧，与 TS 同源策略）\n        run: bun run scripts/ci/authz-bypass-scan.ts --only=python',
+      '- name: 权限旁路扫描（Python 侧，与 TS 同源策略）\n        continue-on-error: true\n        run: bun run scripts/ci/authz-bypass-scan.ts --only=python',
+    );
+    const pyToleratedResult = checkCiGateText(pyTolerated);
+    expect(pyToleratedResult.ok).toBe(false);
+    expect(pyToleratedResult.problems.join('\n')).toContain('continue-on-error');
   });
 });

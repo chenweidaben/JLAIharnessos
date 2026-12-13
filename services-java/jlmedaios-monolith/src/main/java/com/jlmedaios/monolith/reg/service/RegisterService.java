@@ -40,4 +40,16 @@ public class RegisterService {
     public Optional<Register> getById(Long id) {
         return registerRepository.findById(id);
     }
+
+    /**
+     * 按科室查询挂号（只读）。
+     *
+     * <p>S21-C1：补齐 RegServiceTest 引用但从未实现的能力。</p>
+     *
+     * @param deptCode 科室编码
+     * @return 该科室挂号列表（ID 倒序）
+     */
+    public java.util.List<Register> listByDept(String deptCode) {
+        return registerRepository.findByDeptCodeOrderByIdDesc(deptCode);
+    }
 }

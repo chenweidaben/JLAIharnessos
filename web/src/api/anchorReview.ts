@@ -304,8 +304,9 @@ export function claimNextAnchorItems(
 /**
  * 值班健康度（S18-C1）：熔断态 + 剩余冷却 + 近窗投递计数，全部服务端聚合。
  *
- * 注意：进程启动后尚未扫描时服务端返回 **503**（不返回假零），调用方必须按降级处理
- * （见 useAnchorReviewBoard：catch 后置 null，面板显示「暂无投递数据」）。
+ * 注意：专用端点在进程启动后尚未扫描时返回 **503 / 50300**（C 态，不返回假零）；
+ * 值班单页改由 `/metrics/ops` 聚合端点的 delivery 段消费，缺数为 B 态
+ * （available=false / window=null），两种态不可混用。
  */
 export function getAnchorMetricsDelivery(signal?: AbortSignal): Promise<AnchorDeliveryHealth> {
   return get<AnchorDeliveryHealth>(`${BASE}/metrics/delivery`, undefined, signal);
@@ -314,6 +315,50 @@ export function getAnchorMetricsDelivery(signal?: AbortSignal): Promise<AnchorDe
 /** 实时四桶指标（全院） */
 export function getAnchorMetricsLive(signal?: AbortSignal): Promise<{ rows: AnchorMetricRow[]; delivery?: AnchorDeliveryHealth }> {
   return get<{ rows: AnchorMetricRow[]; delivery?: AnchorDeliveryHealth }>(`${BASE}/metrics/live`, undefined, signal);
+}
+
+/**
+ * S20-C2 值班单页聚合视图（`/metrics/ops`）：live / delivery / sla 三段与
+ * `/metrics/live`、`/metrics/delivery`、`/alerts` 同源同一份计算。
+ *
+ * 任一段缺数按三态语义就地降级（`available=false` + payload=null），聚合端点恒 200；
+ * 前端只格式化、不重算：不补零、不推算成功率 / 滞留 / SLA。
+ */
+
+/** live 段视图（与 `/metrics/live` 数据段同构） */
+export interface AnchorOpsLiveView {
+  scope: 'hospital' | 'dept';
+  rows: AnchorMetricRow[];
+  priorities?: string[];
+  departments?: string[];
+  delivery: AnchorDeliveryHealth;
+}
+
+/** live 段（缺数：`available=false` / `view=null`，该区块不展示任何计数） */
+export interface AnchorOpsLiveSection {
+  available: boolean;
+  reason: string | null;
+  view: AnchorOpsLiveView | null;
+}
+
+/** sla 段（缺数：`available=false` / `snapshot=null`，该区块不展示任何计数） */
+export interface AnchorOpsSlaSection {
+  available: boolean;
+  reason: string | null;
+  snapshot: AnchorAlertSnapshot | null;
+}
+
+/** `/metrics/ops` 聚合响应体 */
+export interface AnchorOpsMetrics {
+  generatedAt: string;
+  live: AnchorOpsLiveSection;
+  delivery: AnchorDeliveryHealth;
+  sla: AnchorOpsSlaSection;
+}
+
+/** 值班单页聚合端点（只读；三段同源口径，前端只展示、不重算） */
+export function getAnchorMetricsOps(signal?: AbortSignal): Promise<AnchorOpsMetrics> {
+  return get<AnchorOpsMetrics>(`${BASE}/metrics/ops`, undefined, signal);
 }
 
 /**

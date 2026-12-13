@@ -61,6 +61,12 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/check-test-db.ts',
     mustPrecede: ['bun run test:integration'],
   },
+  {
+    job: 'python-test',
+    name: '权限旁路扫描（Python 侧，与 TS 同源策略）',
+    run: 'bun run scripts/ci/authz-bypass-scan.ts --only=python',
+    mustPrecede: ['cd services-python && pytest tests/ -v'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */
@@ -80,15 +86,20 @@ function indexOfRun(steps: CiStep[], run: string): number {
   return steps.findIndex((step) => typeof step.run === 'string' && step.run.trim() === run);
 }
 
-function countOccurrences(haystack: string, needle: string): number {
-  let count = 0;
-  let from = 0;
-  for (;;) {
-    const at = haystack.indexOf(needle, from);
-    if (at < 0) return count;
-    count += 1;
-    from = at + needle.length;
-  }
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * 统计 `run:` 行与给定命令**完全相等**的次数（S21-C3）。
+ *
+ * 不能用子串计数：`bun run scripts/ci/authz-bypass-scan.ts` 是
+ * `bun run scripts/ci/authz-bypass-scan.ts --only=python` 的前缀，
+ * 子串计数会把带参数的 step 误算成同一条命令的第 2 次出现。
+ */
+function countRunOccurrences(text: string, run: string): number {
+  const pattern = new RegExp(`^\\s*run:\\s*${escapeRegExp(run)}\\s*$`, 'gm');
+  return (text.match(pattern) ?? []).length;
 }
 
 /**
@@ -112,7 +123,7 @@ export function checkCiGateText(text: string): CiGateCheckResult {
   const positions: CiGateCheckResult['positions'] = [];
 
   for (const rule of GATE_STEPS) {
-    const rawCount = countOccurrences(text, rule.run);
+    const rawCount = countRunOccurrences(text, rule.run);
     if (rawCount !== 1) problems.push(`${rule.job}/${rule.name}: run 命令出现 ${rawCount} 次，必须恰好 1 次`);
 
     const job = doc.jobs?.[rule.job];

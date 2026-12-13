@@ -21,6 +21,8 @@ import {
   type AnchorCloseReason,
   type AnchorDeliveryHealth,
   type AnchorMetricRow,
+  type AnchorOpsLiveSection,
+  type AnchorOpsSlaSection,
   type AnchorOutcome,
   type AnchorPriority,
   type AnchorQueueItem,
@@ -32,10 +34,8 @@ import {
   claimNextAnchorItems,
   closeAnchorItem,
   getAnchorAlertLedger,
-  getAnchorAlerts,
   getAnchorDeptMetrics,
-  getAnchorMetricsDelivery,
-  getAnchorMetricsLive,
+  getAnchorMetricsOps,
   listAnchorQueue,
   releaseAnchorItem,
   reopenAnchorItem,
@@ -70,12 +70,16 @@ export interface AnchorActionResult {
 interface BoardData {
   page: AnchorQueuePage | null;
   metrics: AnchorMetricRow[];
-  /** S18-C1 值班健康度（服务端聚合；503/缺数时为 null，面板降级展示，不补零） */
+  /** S20-C2 `/metrics/ops` live 段（缺数时 available=false / view=null，区块降级，不补零） */
+  live: AnchorOpsLiveSection;
+  /** S18-C1 值班健康度（服务端聚合；聚合端点内缺数为 available=false / window=null，面板降级展示，不补零） */
   deliveryHealth: AnchorDeliveryHealth | null;
   /** S12-C2 科室维度（科室 × 四桶），供看板下钻 */
   deptMetrics: AnchorMetricRow[];
   deptDepartments: string[];
   alerts: AnchorAlertSnapshot | null;
+  /** S20-C2 `/metrics/ops` sla 段（缺数时 available=false / snapshot=null，区块降级，不补零） */
+  sla: AnchorOpsSlaSection;
   /** S12-C3 告警留痕台账（独立表，缺表时 null） */
   ledger: AnchorAlertLedgerRow[] | null;
   ledgerTotal: number;
@@ -97,13 +101,17 @@ export interface AnchorBoardState {
   pageSize: number;
   totalPages: number;
   metrics: AnchorMetricRow[];
-  /** S18-C1 值班健康度（服务端聚合；503/缺数时为 null，面板降级展示，不补零） */
+  /** S20-C2 `/metrics/ops` live 段（缺数时 available=false / view=null，区块降级，不补零） */
+  live: AnchorOpsLiveSection;
+  /** S18-C1 值班健康度（服务端聚合；聚合端点内缺数为 available=false / window=null，面板降级展示，不补零） */
   deliveryHealth: AnchorDeliveryHealth | null;
   /** 科室维度指标（按科室下钻时与全院卡片同时可见） */
   deptMetrics: AnchorMetricRow[];
   /** 科室维度可选科室（服务端返回，前端不猜） */
   deptDepartments: string[];
   alerts: AnchorAlertSnapshot | null;
+  /** S20-C2 `/metrics/ops` sla 段（缺数时 available=false / snapshot=null，区块降级，不补零） */
+  sla: AnchorOpsSlaSection;
   /** S12-C3 台账行（窗口倒序；缺表时 null） */
   ledger: AnchorAlertLedgerRow[] | null;
   ledgerTotal: number;
@@ -142,10 +150,12 @@ export function useAnchorReviewBoard(): AnchorBoardState {
   const [data, setData] = useState<BoardData>({
     page: null,
     metrics: [],
+    live: { available: false, reason: null, view: null },
     deliveryHealth: null,
     deptMetrics: [],
     deptDepartments: [],
     alerts: null,
+    sla: { available: false, reason: null, snapshot: null },
     ledger: null,
     ledgerTotal: 0,
     ledgerUnavailable: false,
@@ -170,7 +180,7 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       else setLoading(true);
       setError(null);
       try {
-        const [queuePage, metricsResp, deptResp, alerts, ledgerResp, deliveryHealth] = await Promise.all([
+        const [queuePage, ops, deptResp, ledgerResp] = await Promise.all([
           listAnchorQueue({
             page,
             pageSize,
@@ -180,23 +190,23 @@ export function useAnchorReviewBoard(): AnchorBoardState {
             slaOverdue: filters.slaOverdue,
             sort: filters.sort,
           }),
-          getAnchorMetricsLive(),
+          // S20-C2：值班单页统一消费聚合端点（live / delivery / sla 三段同源口径）；
+          // 任一段缺数由服务端就地降级（available=false + payload=null），前端不补零、不重算。
+          getAnchorMetricsOps(),
           getAnchorDeptMetrics({ limit: 240 }),
-          getAnchorAlerts(),
           // 台账缺表（未执行 390）时按不可用降级，不拖垮整个看板
           getAnchorAlertLedger({ limit: 20 }).catch(() => null),
-          // S18-C1：值班健康度在「进程启动后尚未扫描」时服务端返回 503 —— 按降级处理，
-          // 不补零、不重算，面板显示「暂无投递数据」。
-          getAnchorMetricsDelivery().catch(() => null),
         ]);
         if (requestSeq.current !== seq) return;
         setData({
           page: queuePage,
-          metrics: metricsResp.rows,
-          deliveryHealth,
+          metrics: ops.live.view?.rows ?? [],
+          live: ops.live,
+          deliveryHealth: ops.delivery,
           deptMetrics: deptResp.rows,
           deptDepartments: deptResp.departments,
-          alerts,
+          alerts: ops.sla.snapshot,
+          sla: ops.sla,
           ledger: ledgerResp ? ledgerResp.rows : null,
           ledgerTotal: ledgerResp ? ledgerResp.total : 0,
           ledgerUnavailable: ledgerResp === null,
@@ -317,10 +327,12 @@ export function useAnchorReviewBoard(): AnchorBoardState {
       pageSize,
       totalPages: data.page?.totalPages ?? 0,
       metrics: data.metrics,
+      live: data.live,
       deliveryHealth: data.deliveryHealth,
       deptMetrics: data.deptMetrics,
       deptDepartments: data.deptDepartments,
       alerts: data.alerts,
+      sla: data.sla,
       ledger: data.ledger,
       ledgerTotal: data.ledgerTotal,
       ledgerUnavailable: data.ledgerUnavailable,

@@ -21,9 +21,9 @@ SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException
 
 ADMIN = "admin"
 SUPERADMIN = "superadmin"
@@ -120,11 +120,29 @@ def enforce_role(roles: Optional[Iterable[str]], required: Iterable[str], *, cod
         raise HTTPException(status_code=code, detail="Forbidden: role gate denied")
 
 
-def make_role_dependency(required: Iterable[str]):
-    """生成 FastAPI 依赖工厂：roles 由调用方按自身认证方式提供。"""
+def make_role_dependency(required: Iterable[str], roles_provider: Optional[Callable[[], Optional[Iterable[str]]]] = None):
+    """生成 FastAPI 依赖工厂。
+
+    - 不传 ``roles_provider``：返回可直接调用的守卫 ``dependency(roles)``，
+      适合在业务代码里手动调用或由上层组装（角色来源由调用方负责）；
+    - 传入 ``roles_provider``（一个 FastAPI 依赖函数，返回角色列表）：返回的
+      守卫会以 ``Depends(roles_provider)`` 注入角色，可直接挂到
+      ``dependencies=[Depends(gate)]`` —— 这是端点级用法，避免把 ``roles``
+      误当成查询参数（S21-C3 端点测试暴露的问题）。
+
+    两种用法共用同一个出口判定（``enforce_role`` → ``decide_role_access``），
+    不复制任何规则。
+    """
     required_roles = tuple(required)
 
-    def dependency(roles: Optional[Iterable[str]] = None) -> None:
+    if roles_provider is None:
+
+        def dependency(roles: Optional[Iterable[str]] = None) -> None:
+            enforce_role(roles, required_roles)
+
+        return dependency
+
+    def dependency(roles: Optional[Iterable[str]] = Depends(roles_provider)) -> None:
         enforce_role(roles, required_roles)
 
     return dependency
