@@ -47,6 +47,13 @@
 
 未跑（如实）：`java-monolith-it` 与 monolith `mvn -B test` 需 JDK21，本机仅 JDK17，**未跑、不写成通过**。`gateBaseline` 本轮无变动；`minHits` 本轮无变动（画像门禁仍 3/3，属调用点未变）。
 
+## 提交与三端核对（实测）
+
+- 代码 + 简报本次同批提交：`337ba5fb207701ea5a75992a68cb412351582ab7`（父提交 `05cae6be3b7e86e0ce6e93132a508b5756d8fdf4`）。
+- 推送后实测：`git rev-parse HEAD` = `337ba5fb…82ab7`；`git ls-remote origin refs/heads/consult-agent-m86` = `337ba5fb…82ab7`；`git ls-remote mirror refs/heads/consult-agent-m86` = `337ba5fb…82ab7` —— 三端逐字一致（均为 fast-forward：`05cae6be..337ba5fb`）。
+- 追加本段后以最终 `git rev-parse HEAD` + 三端 `git ls-remote` 二次核对为准（追加提交为快进，无 `--amend`、无强推）。
+- 工作区仅剩未跟踪 `_s10_it_setup.sql`（不入库）。
+
 ## 事实边界
 
 - 院内主库 `jlmedaios`：零写入、零读取；未建新表；未写 `audit.*`（等 seq1647 备份授权）；开关全部默认 off；无外发 webhook（仅 loopback mock 存量用例）；漂移 DDL 只读，未执行任何 DDL。
