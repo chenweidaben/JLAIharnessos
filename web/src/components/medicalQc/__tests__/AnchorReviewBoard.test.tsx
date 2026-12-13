@@ -300,6 +300,7 @@ function opsResponse(over: {
         p0Backlog: 1,
         breached: true,
       }),
+      thresholds: { P0: 24, P1: 72, P2: 168 },
       ...over.sla,
     },
   };
@@ -757,7 +758,7 @@ describe('AnchorReviewBoard', () => {
       generatedAt: '2026-12-13T06:00:00.000Z',
       live: { available: false, reason: 'metrics-unavailable', view: null },
       delivery: healthOf({ available: false, reason: 'no-scans-yet', mode: null, window: null }),
-      sla: { available: false, reason: 'sla-unavailable', snapshot: null },
+      sla: { available: false, reason: 'sla-unavailable', snapshot: null, thresholds: { P0: 24, P1: 72, P2: 168 } },
     });
 
     render(<AnchorReviewBoard />);
@@ -794,6 +795,50 @@ describe('AnchorReviewBoard', () => {
 
     // 队列 SLA 超期标记来自服务端快照
     expect(screen.getByText('SLA 超期')).toBeInTheDocument();
+  });
+
+  it('S22-C2 sla 段降级：阈值文案仍按服务端 thresholds 渲染，不展示任何计数', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([P0_OVERDUE]));
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({
+        sla: { available: false, reason: 'sla-unavailable', snapshot: null, thresholds: { P0: 24, P1: 72, P2: 168 } },
+      }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    expect(await screen.findByText('SLA 快照暂不可用')).toBeInTheDocument();
+    // thresholds 是配置、恒在：降级时仍展示服务端阈值，前端不硬编码
+    const slaCard = screen.getByText('SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    const slaText = slaCard?.textContent ?? '';
+    expect(slaText).toContain('SLA 阈值（服务端下发）：P0 24h · P1 72h · P2 168h');
+    // 快照为空：不展示任何积压 / 超期计数，也不补 0
+    expect(slaText).not.toContain('未关闭积压：');
+    expect(slaText).not.toContain('SLA 超期：P0');
+    expect(screen.queryByText('SLA 超期')).not.toBeInTheDocument();
+  });
+
+  it('S22-C2 thresholds 非默认值：页面显示服务端下发值，证明前端未硬编码 24/72/168', async () => {
+    mocked.listAnchorQueue.mockResolvedValue(queuePage([P0_OVERDUE]));
+    mocked.getAnchorDeptMetrics.mockResolvedValue(deptMetricsResponse());
+    mocked.getAnchorMetricsOps.mockResolvedValue(
+      opsResponse({ sla: { thresholds: { P0: 12, P1: 48, P2: 120 } } }),
+    );
+
+    render(<AnchorReviewBoard />);
+    await screen.findByText('0123456789abcdef');
+
+    // SLA 区块阈值直接取服务端 thresholds（12/48/120），不得回落到默认 24/72/168
+    const slaCard = screen.getByText('SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）').closest('.ant-card');
+    const slaText = slaCard?.textContent ?? '';
+    expect(slaText).toContain('P0 12h · P1 48h · P2 120h');
+    expect(slaText).not.toContain('P0 24h');
+    // 指标卡脚注同样取服务端阈值，不前端自算超期条数
+    expect(
+      screen.getAllByText(/阈值见 SLA 快照：P0 12h \/ P1 48h \/ P2 120h（服务端下发）/).length,
+    ).toBeGreaterThan(0);
   });
 });
 

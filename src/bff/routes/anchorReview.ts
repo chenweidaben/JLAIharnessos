@@ -59,6 +59,7 @@ import {
   reopenAnchorItem,
   reviewAnchorItem,
 } from '../../db/repositories/anchorReviewRepo.js';
+import { SLA_HOURS } from '../agents/anchorGapMetrics.js';
 import { buildAlertLedgerEntries, normalizeAlertWindowHours } from '../agents/anchorAlertLedger.js';
 import { buildAnchorAlertMessage, buildAnchorAlertSnapshot, parseAnchorQueueQuery, toAnchorQueuePage } from '../agents/anchorQueueQuery.js';
 import { publishEvent } from '../events/outbox.js';
@@ -143,10 +144,23 @@ function buildDeliveryHealth(): ReturnType<typeof getDeliveryHealthReport> {
   return getDeliveryHealthReport(getAnchorDeliveryBreaker());
 }
 
+/**
+ * S22-C2：SLA 阈值（P0 24h / P1 72h / P2 168h）**直接从 anchorGapMetrics.SLA_HOURS 投影**，
+ * 不在本文件另写一份数字，也不在前端硬编码；`ALL` 无阈值故不投影。
+ * 这是配置而非数据，因此即使 sla 段降级也照常下发。
+ */
+const SLA_THRESHOLDS_HOURS = {
+  P0: SLA_HOURS.P0 ?? 24,
+  P1: SLA_HOURS.P1 ?? 72,
+  P2: SLA_HOURS.P2 ?? 168,
+} as const;
+
 interface OpsSlaSection {
   available: boolean;
   reason: string | null;
   snapshot: (OpsSlaSnapshot & { truncated: boolean }) | null;
+  /** 阈值恒在（含降级时），供前端展示「P0 24h / P1 72h / P2 168h」 */
+  thresholds: typeof SLA_THRESHOLDS_HOURS;
 }
 
 /** `/alerts` 与聚合端点 sla 段的唯一计算入口 */
@@ -482,9 +496,14 @@ export const anchorReviewRoutes: RouteDef[] = [
       let sla: OpsSlaSection;
       try {
         const { snapshot, truncated } = await buildSlaSnapshot();
-        sla = { available: true, reason: null, snapshot: { ...snapshot, truncated } };
+        sla = {
+          available: true,
+          reason: null,
+          snapshot: { ...snapshot, truncated },
+          thresholds: SLA_THRESHOLDS_HOURS,
+        };
       } catch {
-        sla = { available: false, reason: 'sla-unavailable', snapshot: null };
+        sla = { available: false, reason: 'sla-unavailable', snapshot: null, thresholds: SLA_THRESHOLDS_HOURS };
       }
 
       return json(ok({ generatedAt: new Date().toISOString(), live, delivery, sla }, 'ok', c.traceId));

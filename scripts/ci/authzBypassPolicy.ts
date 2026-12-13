@@ -15,7 +15,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 /** 内联旁路正则：`.roles.` 或词首 `roles.` 后紧跟 includes / some（大小写敏感，`ROLES` 常量不命中） */
@@ -79,6 +79,39 @@ export interface LanguageScanTarget {
   gateExitFiles: readonly string[];
   /** 业务文件（出口文件之外）的门禁调用面基线 */
   gateBaseline: { callSites: number; callFiles: number };
+  /**
+   * S22-C3 框架配置门禁规则：框架配置里**只允许**走单一出口的写法。
+   * 命中 `inlineRe` 却没有 `allowedGate` 的行即违规（例如 Spring `SecurityConfig` 里
+   * `.access(hasRole("ADMIN"))` 这种内联字符串权限表达式、或绕开 `new RoleGate(...)` 的 `.access(...)`）。
+   */
+  configRules?: readonly ConfigRule[];
+  /**
+   * S22-C3 路由依赖规则（FastAPI）：文件声明了路由且声明了角色要求
+   * （`roles:` / `role:` 参数或注入角色依赖），却没有挂 `enforce_role`/依赖工厂，即违规。
+   */
+  routeGateRule?: RouteGateRule;
+}
+
+/** 框架配置门禁规则（单文件/多文件级别，逐行判定） */
+export interface ConfigRule {
+  /** 规则名（出现在违规文本里，便于定位规则） */
+  name: string;
+  /** 只扫这些文件（相对 repoRoot）；空数组 = 扫描 root 下全部目标文件 */
+  files: readonly string[];
+  /** 内联权限表达式（命中即违规，除非同一行带有 allowedGate） */
+  inlineRe: RegExp;
+  /** 唯一允许的门禁写法片段（同一行必须包含它） */
+  allowedGate: string;
+}
+
+/** 路由依赖规则（FastAPI 装饰器 + 角色参数） */
+export interface RouteGateRule {
+  /** 路由声明（`@router.get(` / `@app.post(` / `add_api_route` 等） */
+  routeRe: RegExp;
+  /** 角色要求声明（`roles:` / `role:` / 注入角色依赖） */
+  roleRe: RegExp;
+  /** 允许的角色门禁入口（`enforce_role(` / `make_role_dependency(`） */
+  gateNames: readonly string[];
 }
 
 /** Java：Spring Security 的 hasRole/hasAnyRole/hasAuthority 与内联 roles.contains(...) */
@@ -92,6 +125,17 @@ export const JAVA_ROLE_SCAN: LanguageScanTarget = {
   gateNames: ['new RoleGate('],
   gateExitFiles: [],
   gateBaseline: { callSites: 4, callFiles: 1 },
+  // S22-C3：SecurityConfig 只允许 `.access(new RoleGate(RolePolicy.X))`。
+  // 出现内联字符串权限表达式（hasRole("…") / hasAnyRole(…) / hasAuthority(…)）或
+  // 不走 RoleGate 的 `.access(...)`，扫描即失败。
+  configRules: [
+    {
+      name: 'spring-config-role-gate',
+      files: ['services-java/jlmedaios-monolith/src/main/java/com/jlmedaios/monolith/common/SecurityConfig.java'],
+      inlineRe: /\.access\s*(?:\(\s*)?(?![^)]*new\s+RoleGate\s*\()|\.(?:hasRole|hasAnyRole|hasAuthority)\s*\(/,
+      allowedGate: 'new RoleGate(',
+    },
+  ],
 };
 
 /** Python：`"admin" in roles` / `role == "admin"` / `roles.__contains__("admin")` */
@@ -105,6 +149,21 @@ export const PYTHON_ROLE_SCAN: LanguageScanTarget = {
   gateNames: ['enforce_role(', 'decide_role_access(', 'decide_permission('],
   gateExitFiles: ['services-python/app/core/role_policy.py'],
   gateBaseline: { callSites: 0, callFiles: 0 },
+  // S22-C3：任何裸角色比较（不论与哪个角色名比）都算内联判定——必须走 role_policy 出口
+  configRules: [
+    {
+      name: 'python-bare-role-compare',
+      files: [],
+      inlineRe: /\brole\s*(?:==|!=)\s*["']|\broles\s*(?:==|!=)\s*["']|\bin\s+roles\b/,
+      allowedGate: '',
+    },
+  ],
+  // S22-C3：FastAPI 路由一旦声明角色要求，就必须挂 enforce_role / 依赖工厂
+  routeGateRule: {
+    routeRe: /(?:^|\s)@(?:router|app)\.(?:get|post|put|patch|delete|api_route)\s*\(/m,
+    roleRe: /\broles\s*[:=]|\brole\s*[:=]|Depends\s*\(\s*make_role_dependency/,
+    gateNames: ['enforce_role(', 'make_role_dependency('],
+  },
 };
 
 export const LANGUAGE_ROLE_SCANS: readonly LanguageScanTarget[] = [JAVA_ROLE_SCAN, PYTHON_ROLE_SCAN];
@@ -193,6 +252,8 @@ export function scanLanguageTarget(repoRoot: string, target: LanguageScanTarget)
   const gateCalls: HelperCallSite[] = [];
   const gateFileSet = new Set<string>();
 
+  // S22-C3：框架配置门禁（Spring SecurityConfig / 裸角色比较）
+
   for (const rel of files) {
     const lines = readFileSync(join(repoRoot, rel), 'utf8').split('\n');
     const isWhitelisted = (target.whitelist as readonly string[]).includes(rel);
@@ -214,12 +275,48 @@ export function scanLanguageTarget(repoRoot: string, target: LanguageScanTarget)
     }
   }
 
+  // S22-C3 规则一：配置级内联表达式（Spring SecurityConfig 等）——逐行判定
+  for (const rule of target.configRules ?? []) {
+    const scope = rule.files.length > 0 ? [...rule.files] : files;
+    for (const rel of scope) {
+      if (!existsSync(join(repoRoot, rel))) continue;
+      const lines = readFileSync(join(repoRoot, rel), 'utf8').split('\n');
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i];
+        if (!rule.inlineRe.test(line)) continue;
+        const gateOk = rule.allowedGate !== '' && line.includes(rule.allowedGate);
+        if (gateOk) continue;
+        offenders.push({ file: rel, line: i + 1, text: `[${rule.name}] ${line.trim()}` });
+      }
+    }
+  }
+
+  // S22-C3 规则二：路由声明了角色要求却没挂门禁入口（FastAPI）
+  const routeGate = target.routeGateRule;
+  if (routeGate !== undefined) {
+    for (const rel of files) {
+      const content = readFileSync(join(repoRoot, rel), 'utf8');
+      if (!routeGate.routeRe.test(content)) continue;
+      if (!routeGate.roleRe.test(content)) continue;
+      const hasGate = routeGate.gateNames.some((g) => content.includes(g));
+      if (hasGate) continue;
+      const lines = content.split('\n');
+      for (let i = 0; i < lines.length; i += 1) {
+        if (routeGate.routeRe.test(lines[i])) {
+          offenders.push({ file: rel, line: i + 1, text: `[route-without-role-gate] ${lines[i].trim()}` });
+          break;
+        }
+      }
+    }
+  }
+
   const ok = offenders.length === 0
     && selfBypass === target.selfCount
     && gateCalls.length === target.gateBaseline.callSites
     && gateFileSet.size === target.gateBaseline.callFiles;
 
-  const summary = `${target.language}: 内联违规=${offenders.length}，出口自身=${selfBypass}/${target.selfCount}，`
+  const summary = `${target.language}: 内联违规=${offenders.length}（配置门禁规则 ${(target.configRules ?? []).length} 条，`
+    + `路由依赖规则 ${routeGate === undefined ? 0 : 1} 条），出口自身=${selfBypass}/${target.selfCount}，`
     + `门禁调用点=${gateCalls.length}/${target.gateBaseline.callSites}（文件 ${gateFileSet.size}/${target.gateBaseline.callFiles}）`;
 
   return {

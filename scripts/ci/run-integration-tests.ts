@@ -13,8 +13,11 @@
  * 用法：
  *   TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/jl_s10_it \
  *     bun run scripts/ci/run-integration-tests.ts            # 全部集成用例
+ *   … bun run scripts/ci/run-integration-tests.ts --batch=anchor-a          # 具名批次（S22-C1）
+ *   … bun run scripts/ci/run-integration-tests.ts --list-batches           # 列清单
  *   … bun run scripts/ci/run-integration-tests.ts tests/integration/anchor-e2e-acceptance.test.ts
- * 单文件批次：脚本把参数原样透传给 `bun test`，因此可精确控制「独占批次」（如 E2E 含全局 TRUNCATE）。
+ * 具名批次来自 `scripts/ci/integrationBatches.ts` 的单一清单；显式文件仍原样透传，
+ * 因此可精确控制「独占批次」（如 E2E 含全局 TRUNCATE）。未知批次名直接非零退出。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
@@ -23,11 +26,59 @@ import { spawnSync } from 'node:child_process';
 
 import { requireTestDatabase, TestDatabaseGuardError } from '../../tests/integration/_guard';
 import { collectTestDbPreflight } from './check-test-db';
+import {
+  IntegrationBatchError,
+  formatBatchList,
+  resolveTargets,
+  type ResolvedTargets,
+} from './integrationBatches';
 
 function fail(message: string, hint: string): never {
   console.error(`[integration] ✗ ${message}`);
   console.error(`[integration] 修复方式：${hint}`);
   process.exit(1);
+}
+
+const rawArgs = process.argv.slice(2);
+
+// --list-batches / --help 不需要连库，先处理
+if (rawArgs.includes('--list-batches')) {
+  console.log('[integration] 具名批次清单（scripts/ci/integrationBatches.ts）：');
+  console.log(formatBatchList());
+  process.exit(0);
+}
+
+// 拆分三类参数：批次开关 / bun 自身选项（原样透传）/ 测试文件目标
+const batchFlags: string[] = [];
+const passthrough: string[] = [];
+const targetArgs: string[] = [];
+for (let i = 0; i < rawArgs.length; i += 1) {
+  const arg = rawArgs[i];
+  if (arg.startsWith('--batch=')) {
+    batchFlags.push(arg);
+    continue;
+  }
+  // `--timeout 20000` 这种「开关 + 取值」成对形式原样透传，不能当成测试文件
+  if (arg === '--timeout' && i + 1 < rawArgs.length) {
+    passthrough.push(arg, rawArgs[i + 1]);
+    i += 1;
+    continue;
+  }
+  if (arg.startsWith('--timeout=')) {
+    passthrough.push(arg);
+    continue;
+  }
+  targetArgs.push(arg);
+}
+
+let resolved: ResolvedTargets;
+try {
+  resolved = resolveTargets([...batchFlags, ...targetArgs]);
+} catch (error) {
+  if (error instanceof IntegrationBatchError) {
+    fail(error.message, 'bun run scripts/ci/run-integration-tests.ts --list-batches');
+  }
+  throw error;
 }
 
 let info;
@@ -43,12 +94,14 @@ try {
   throw error;
 }
 
-const targets = process.argv.slice(2);
-const args = ['test', ...(targets.length > 0 ? targets : ['tests/integration'])];
-
+const args = ['test', ...passthrough, ...resolved.targets];
+const origin = resolved.kind === 'batch' ? `批次 ${resolved.batch}${resolved.exclusive ? '（独占）' : ''}` : resolved.kind;
 console.log(
-  `[integration] ✓ 测试库 ${info.name}（来源 ${info.source}）→ 目标 ${args.slice(1).join(' ')}`,
+  `[integration] ✓ 测试库 ${info.name}（来源 ${info.source}）→ 来源 ${origin}，目标 ${resolved.targets.join(' ')}`,
 );
+if (resolved.exclusive) {
+  console.log('[integration] ⚠ 该批次含全局 TRUNCATE，必须单独运行（不要与其它批次并发）');
+}
 
 // 预检（与本地 `check-test-db.ts` 同一实现）：库连不上 / 没迁移 / 迁移文件漂移
 // 都在启动 bun test 之前一次性报清，而不是让用例跑到一半炸。

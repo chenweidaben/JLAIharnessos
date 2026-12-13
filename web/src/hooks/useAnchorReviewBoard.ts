@@ -155,7 +155,8 @@ export function useAnchorReviewBoard(): AnchorBoardState {
     deptMetrics: [],
     deptDepartments: [],
     alerts: null,
-    sla: { available: false, reason: null, snapshot: null },
+    // 占位阈值仅用于加载期类型完备；上屏后由服务端 `thresholds` 覆盖，前端不写死 24/72/168
+    sla: { available: false, reason: null, snapshot: null, thresholds: { P0: 0, P1: 0, P2: 0 } },
     ledger: null,
     ledgerTotal: 0,
     ledgerUnavailable: false,

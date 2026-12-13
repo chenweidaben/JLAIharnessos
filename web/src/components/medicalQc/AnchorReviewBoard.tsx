@@ -49,6 +49,7 @@ import type {
   AnchorOutcome,
   AnchorPriority,
   AnchorQueueItem,
+  AnchorSlaThresholds,
   AnchorStatus,
 } from '@/api/anchorReview';
 import { useAnchorReviewBoard } from '@/hooks/useAnchorReviewBoard';
@@ -73,6 +74,11 @@ const DELIVERY_MODE_LABEL: Record<AnchorDeliveryMode, string> = {
   'dry-run': 'dry-run（演练 · 零外发）',
   webhook: 'webhook（真实出口）',
 };
+
+/** SLA 阈值文案：数字与单位均直接取服务端 `thresholds`，前端不硬编码、不换算单位、不重算 */
+function slaThresholdsText(thresholds: AnchorSlaThresholds): string {
+  return `P0 ${thresholds.P0}h · P1 ${thresholds.P1}h · P2 ${thresholds.P2}h`;
+}
 
 /**
  * 投递出口状态横幅：分支条件全部取自服务端字段（fallback / breaker / mode），
@@ -665,6 +671,9 @@ export default function AnchorReviewBoard() {
                         ) : null}
                         <Text type="secondary">滞留中位数 {card.medianAgeHours === null ? '-' : `${card.medianAgeHours}h`}</Text>
                       </Space>
+                      <Text type="secondary" style={{ marginTop: 8, display: 'block' }}>
+                        阈值见 SLA 快照：P0 {sla.thresholds.P0}h / P1 {sla.thresholds.P1}h / P2 {sla.thresholds.P2}h（服务端下发）
+                      </Text>
                     </Card>
                   </Col>
                 ))}
@@ -672,39 +681,44 @@ export default function AnchorReviewBoard() {
             )}
 
             <Card style={{ marginBottom: 16 }} title="SLA 快照（超期 / P0 积压 · 服务端返回 · 前端不重算）">
-              {sla.available === false || sla.snapshot === null ? (
-                <Alert
-                  type="warning"
-                  showIcon
-                  message="SLA 快照暂不可用"
-                  description={sla.reason ? `服务端原因：${sla.reason}` : '服务端未返回 SLA 快照'}
-                />
-              ) : (
-                <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                  <Space size={24} wrap>
-                    <Text>
-                      未关闭积压：<Text strong>{sla.snapshot.backlog}</Text> 条（其中 P0 <Text strong>{sla.snapshot.p0Backlog}</Text> 条）
-                    </Text>
-                    <Text>
-                      SLA 超期：P0 <Text strong>{sla.snapshot.slaOverdueByPriority.P0}</Text>
-                      {' / P1 '}{sla.snapshot.slaOverdueByPriority.P1}
-                      {' / P2 '}{sla.snapshot.slaOverdueByPriority.P2}
-                      （共 <Text strong>{sla.snapshot.slaOverdue.length}</Text> 条）
-                    </Text>
-                  </Space>
-                  {sla.snapshot.slaOverdue.length > 0 ? (
-                    <Space size={8} wrap>
-                      {sla.snapshot.slaOverdue.map((entry) => (
-                        <Tag key={entry.id} color={PRIORITY_COLOR[entry.priority]}>
-                          {entry.priority} · {entry.department ?? '全院'} · 超期 {entry.overdueHours}h
-                        </Tag>
-                      ))}
+              <Space direction="vertical" size={10} style={{ width: '100%' }}>
+                <Text type="secondary">
+                  SLA 阈值（服务端下发）：{slaThresholdsText(sla.thresholds)}
+                </Text>
+                {sla.available === false || sla.snapshot === null ? (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    message="SLA 快照暂不可用"
+                    description={sla.reason ? `服务端原因：${sla.reason}` : '服务端未返回 SLA 快照'}
+                  />
+                ) : (
+                  <>
+                    <Space size={24} wrap>
+                      <Text>
+                        未关闭积压：<Text strong>{sla.snapshot.backlog}</Text> 条（其中 P0 <Text strong>{sla.snapshot.p0Backlog}</Text> 条）
+                      </Text>
+                      <Text>
+                        SLA 超期：P0 <Text strong>{sla.snapshot.slaOverdueByPriority.P0}</Text>
+                        {' / P1 '}{sla.snapshot.slaOverdueByPriority.P1}
+                        {' / P2 '}{sla.snapshot.slaOverdueByPriority.P2}
+                        （共 <Text strong>{sla.snapshot.slaOverdue.length}</Text> 条）
+                      </Text>
                     </Space>
-                  ) : (
-                    <Text type="secondary">当前无 SLA 超期条目</Text>
-                  )}
-                </Space>
-              )}
+                    {sla.snapshot.slaOverdue.length > 0 ? (
+                      <Space size={8} wrap>
+                        {sla.snapshot.slaOverdue.map((entry) => (
+                          <Tag key={entry.id} color={PRIORITY_COLOR[entry.priority]}>
+                            {entry.priority} · {entry.department ?? '全院'} · 超期 {entry.overdueHours}h
+                          </Tag>
+                        ))}
+                      </Space>
+                    ) : (
+                      <Text type="secondary">当前无 SLA 超期条目</Text>
+                    )}
+                  </>
+                )}
+              </Space>
             </Card>
 
             <Card

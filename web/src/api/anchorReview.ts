@@ -341,11 +341,19 @@ export interface AnchorOpsLiveSection {
   view: AnchorOpsLiveView | null;
 }
 
-/** sla 段（缺数：`available=false` / `snapshot=null`，该区块不展示任何计数） */
+/** sla 段 SLA 阈值（服务端从 `anchorGapMetrics.SLA_HOURS` 直接投影，前端不硬编码、不换算单位） */
+export interface AnchorSlaThresholds {
+  P0: number;
+  P1: number;
+  P2: number;
+}
+
+/** sla 段（缺数：`available=false` / `snapshot=null`，该区块不展示任何计数；`thresholds` 为配置，恒在） */
 export interface AnchorOpsSlaSection {
   available: boolean;
   reason: string | null;
   snapshot: AnchorAlertSnapshot | null;
+  thresholds: AnchorSlaThresholds;
 }
 
 /** `/metrics/ops` 聚合响应体 */
