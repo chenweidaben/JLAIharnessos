@@ -64,8 +64,16 @@ export interface HealthProfileReadStats {
   readonly nearLimit: boolean;
 }
 
-/** 数据库里的画像 Bundle（本阶段只约定「取整包」这一种最小读取能力） */
-export interface HealthProfileBundleRead {
+/**
+ * `read` 段键全集（S30-C1：文档与代码同源的唯一清单）。
+ * 双向守护：`PROFILE_READ_STATS_KEYS` 的每个值都必须是接口键，
+ * 且下方 `_PROFILE_READ_STATS_KEY_GUARD` 穷举接口键 —— 接口加键而清单不加即编译失败。
+ */
+export const PROFILE_READ_STATS_KEYS = ['rows', 'maxRows', 'nearLimit'] as const;
+
+export type ProfileReadStatsKey = (typeof PROFILE_READ_STATS_KEYS)[number];
+
+/** 数据库里的画像 Bundle（本阶段只约定「取整包」这一种最小读取能力） */export interface HealthProfileBundleRead {
   readonly kind: ProfileSourceKind;
   /** FHIR R4 Bundle 等价结构（内存对象，不落库、不回写） */
   readonly bundle: Record<string, unknown>;
@@ -139,6 +147,23 @@ export function buildProfileReadStats(rows: number, maxRows: number): HealthProf
   const nearLimit = maxRows > 0 && rows * 10 >= maxRows * 8;
   return { rows, maxRows, nearLimit };
 }
+
+/** 编译期双向守护：接口新增键而 PROFILE_READ_STATS_KEYS 未跟上 → tsc 报错（仅类型，运行期零成本） */
+const _PROFILE_READ_STATS_KEY_GUARD: Record<keyof HealthProfileReadStats, ProfileReadStatsKey> = {
+  rows: 'rows',
+  maxRows: 'maxRows',
+  nearLimit: 'nearLimit',
+};
+void _PROFILE_READ_STATS_KEY_GUARD;
+
+/** 反向守护：清单里的每个键都必须真的是接口键（清单多写一个键 → tsc 报错） */
+const _PROFILE_READ_STATS_KEY_REVERSE: Record<ProfileReadStatsKey, keyof HealthProfileReadStats> = {
+  rows: 'rows',
+  maxRows: 'maxRows',
+  nearLimit: 'nearLimit',
+};
+void _PROFILE_READ_STATS_KEY_REVERSE;
+
 
 export interface ProfileReadFailure {
   readonly reason: ProfileReadFailureReason;

@@ -25,8 +25,9 @@ import {
   PROFILE_SNAPSHOT_KEYS,
 } from '../../src/bff/agents/healthProfileContract';
 import { listProfileLabels, migrateLabelsToV1, PROFILE_LABELS_V1 } from '../../src/bff/agents/healthProfileLabels';
-import { PROFILE_READ_FAILURE_REASONS } from '../../src/bff/agents/healthProfileSource';
+import { PROFILE_READ_FAILURE_REASONS, PROFILE_READ_STATS_KEYS } from '../../src/bff/agents/healthProfileSource';
 import {
+  PROFILE_READ_METRICS_OUTCOMES,
   PROFILE_READ_METRICS_REPORT_KEYS,
   PROFILE_READ_METRICS_WINDOW_KEYS,
 } from '../../src/bff/agents/profileReadMetrics';
@@ -57,11 +58,30 @@ describe('S28-C3 契约文档 · 与代码同源', () => {
     expect(PROFILE_SNAPSHOT_KEYS.length).toBe(12);
     expect(PROFILE_CONTRACT_ENVELOPE_KEYS.length).toBe(9);
     const numberedRows = doc.match(/^\| \d+ \| `/gm) ?? [];
-    // 带序号的表格：快照 12 + 信封 9 + 读可观测 report 3 + window 8
+    // 带序号的表格：快照 12 + 信封 9 + 读可观测 report 3 + window 8 + read 运行解剖面 3
     expect(numberedRows.length).toBe(
       PROFILE_SNAPSHOT_KEYS.length + PROFILE_CONTRACT_ENVELOPE_KEYS.length +
-        PROFILE_READ_METRICS_REPORT_KEYS.length + PROFILE_READ_METRICS_WINDOW_KEYS.length,
+        PROFILE_READ_METRICS_REPORT_KEYS.length + PROFILE_READ_METRICS_WINDOW_KEYS.length +
+        PROFILE_READ_STATS_KEYS.length,
     );
+  });
+
+  it('S30-C1 read 运行解剖面：3 键逐字入文档，且 7 结局码字典齐全', () => {
+    const doc = readDoc();
+    PROFILE_READ_STATS_KEYS.forEach((key, i) => {
+      expect(doc).toContain(`| ${i + 1} | \`${key}\` |`);
+    });
+    expect(PROFILE_READ_STATS_KEYS.length).toBe(3);
+    expect(doc).toContain('PatientProfileResponse.read');
+    expect(doc).toContain('PROFILE_NEAR_LIMIT_RATIO=0.8');
+    expect(doc).toContain('PROFILE_READ_MAX_ROWS=500');
+    expect(doc).toContain('PROFILE_READ_TIMEOUT_MS=3000');
+    // 截断语义必须显式写成「不含 truncated 布尔 + TRUNCATED 失败码」，不允许含糊
+    expect(doc).toContain('**不含** `truncated` 布尔');
+    for (const outcome of PROFILE_READ_METRICS_OUTCOMES) {
+      expect(doc).toContain(`| \`${outcome}\` |`);
+    }
+    expect(PROFILE_READ_METRICS_OUTCOMES.length).toBe(7);
   });
 
   it('S29-C1 读可观测契约（report 3 键 / window 8 键）逐键入文档', () => {

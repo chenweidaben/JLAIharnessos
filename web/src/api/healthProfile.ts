@@ -117,6 +117,61 @@ export function getProfileContract(signal?: AbortSignal): Promise<ProfileContrac
 }
 
 // ---------------------------------------------------------------------------
+// S30-C3：读路径健康度（服务端近窗聚合，前端只展示、不重算）
+// ---------------------------------------------------------------------------
+
+/** 读结局码（与后端 `PROFILE_READ_METRICS_OUTCOMES` 逐字对齐：OK + 六类失败原因码） */
+export type ProfileReadOutcome =
+  | 'OK'
+  | 'TIMEOUT'
+  | 'CONNECTION'
+  | 'QUERY'
+  | 'TRUNCATED'
+  | 'CLOSE'
+  | 'SOURCE_CLOSED';
+
+/** 窗口内按原因码的计数（键恒含六类，真实 0 不等于缺数） */
+export type ProfileReadFailureCounts = Record<Exclude<ProfileReadOutcome, 'OK'>, number>;
+
+export interface ProfileReadMetricsWindow {
+  windowSize: number;
+  reads: number;
+  successes: number;
+  failures: number;
+  byReason: ProfileReadFailureCounts;
+  /** reads=0 时为 null（服务端不编造百分比，前端不得补 0%） */
+  successRate: number | null;
+  lastReadAt: string | null;
+  lastOutcome: ProfileReadOutcome | null;
+}
+
+export interface ProfileReadMetricsReport {
+  /** false 时 window 为 null，前端必须走「尚无读取样本」分支，不得展示任何百分比 */
+  available: boolean;
+  reason: string;
+  window: ProfileReadMetricsWindow | null;
+}
+
+/** 读健康度端点（权限同 `patient_profile:read`） */
+export function getProfileReadMetrics(signal?: AbortSignal): Promise<ProfileReadMetricsReport> {
+  return get<ProfileReadMetricsReport>('/api/v1/patient-profile/metrics', undefined, signal);
+}
+
+export type ProfileMetricsLoadResult = { ok: true; report: ProfileReadMetricsReport } | ProfileFailure;
+
+/**
+ * 读健康度的唯一加载入口：失败按画像同一套失败语义归类（503 → SERVICE_NOT_READY）。
+ * 调用方**不得**在失败时渲染任何计数或百分比的占位零值。
+ */
+export async function loadProfileReadMetrics(signal?: AbortSignal): Promise<ProfileMetricsLoadResult> {
+  try {
+    return { ok: true, report: await getProfileReadMetrics(signal) };
+  } catch (err) {
+    return profileFailureFromError(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // S26-C1：错误语义映射（禁空对象兜底）
 // ---------------------------------------------------------------------------
 

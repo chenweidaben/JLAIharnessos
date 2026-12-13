@@ -7,11 +7,13 @@
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Input, Space, Typography } from 'antd';
 
+import { loadProfileReadMetrics, type ProfileMetricsLoadResult } from '@/api/healthProfile';
 import HealthProfilePanel from '@/components/healthProfile/HealthProfilePanel';
+import ProfileReadHealthCard from '@/components/healthProfile/ProfileReadHealthCard';
 
 const { Title, Text } = Typography;
 
@@ -23,6 +25,23 @@ export default function PatientProfilePage() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // S30-C3：读路径健康度只加载一次（服务端聚合，页面不做轮询与重算）
+  const [metrics, setMetrics] = useState<ProfileMetricsLoadResult | null>(null);
+  const [metricsLoading, setMetricsLoading] = useState(true);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    let alive = true;
+    loadProfileReadMetrics(ac.signal).then((result) => {
+      if (!alive) return;
+      setMetrics(result);
+      setMetricsLoading(false);
+    });
+    return () => {
+      alive = false;
+      ac.abort();
+    };
+  }, []);
 
   const patientRef = (routeRef ?? '').trim();
 
@@ -37,29 +56,32 @@ export default function PatientProfilePage() {
       navigate(`/patient-profile/${value}`);
     };
     return (
-      <Card style={{ margin: 16 }}>
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Title level={4} style={{ margin: 0 }}>
-            患者维度画像（只读）
-          </Title>
-          <Text type="secondary">
-            画像按患者引用读取，读取权限受 patient_profile:read 单一权限码约束；未接真实临床数据源时不补零、不推断。
-          </Text>
-          <Space.Compact style={{ width: '100%', maxWidth: 480 }}>
-            <Input
-              placeholder="输入患者引用，如 p-rich"
-              value={draft}
-              aria-label="患者引用"
-              onChange={(e) => setDraft(e.target.value)}
-              onPressEnter={submit}
-            />
-            <Button type="primary" onClick={submit}>
-              查看画像
-            </Button>
-          </Space.Compact>
-          {error === null ? null : <Text type="danger">{error}</Text>}
-        </Space>
-      </Card>
+      <div style={{ padding: 16 }}>
+        <Card style={{ marginBottom: 16 }}>
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+            <Title level={4} style={{ margin: 0 }}>
+              患者维度画像（只读）
+            </Title>
+            <Text type="secondary">
+              画像按患者引用读取，读取权限受 patient_profile:read 单一权限码约束；未接真实临床数据源时不补零、不推断。
+            </Text>
+            <Space.Compact style={{ width: '100%', maxWidth: 480 }}>
+              <Input
+                placeholder="输入患者引用，如 p-rich"
+                value={draft}
+                aria-label="患者引用"
+                onChange={(e) => setDraft(e.target.value)}
+                onPressEnter={submit}
+              />
+              <Button type="primary" onClick={submit}>
+                查看画像
+              </Button>
+            </Space.Compact>
+            {error === null ? null : <Text type="danger">{error}</Text>}
+          </Space>
+        </Card>
+        <ProfileReadHealthCard result={metrics} loading={metricsLoading} />
+      </div>
     );
   }
 
@@ -73,6 +95,7 @@ export default function PatientProfilePage() {
           患者引用：{patientRef} · 数据来源与合规口径由服务端返回，前端零重算
         </Text>
       </Space>
+      <ProfileReadHealthCard result={metrics} loading={metricsLoading} />
       <HealthProfilePanel patientRef={patientRef} />
     </div>
   );

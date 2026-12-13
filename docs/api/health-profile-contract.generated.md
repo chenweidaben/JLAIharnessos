@@ -144,3 +144,31 @@ window 键（8 个，顺序即契约；近窗容量 50 次读）：
 
 无样本时 `available=false` + `reason='no-reads-yet'` + `window=null`，端点仍 200 但不返回假零；`successRate` 在 reads=0 时为 null。
 
+## 8. 单次读取运行解剖面（`PatientProfileResponse.read`，3 键）
+
+`GET /api/v1/patient-profile/{patientRef}` 的响应体 `read` 段由服务端计算后下发（前端零重算）；键顺序即契约：
+
+| # | 键 | 说明 |
+| --- | --- | --- |
+| 1 | `rows` | 本次读取中单条查询返回的最大行数（服务端实测行数） |
+| 2 | `maxRows` | 本次读取生效的行数上限（PROFILE_READ_MAX_ROWS 或默认值） |
+| 3 | `nearLimit` | rows ≥ maxRows × 接近阈值时为 true（阈值固定 0.8，服务端整数比较判定，前端不重算） |
+
+接近上限阈值：`PROFILE_NEAR_LIMIT_RATIO=0.8`（判定为整数比较 `rows*10 >= maxRows*8`，无浮点误差；`maxRows<=0` 时恒 false）。上限与超时默认值：`PROFILE_READ_MAX_ROWS=500`、`PROFILE_READ_TIMEOUT_MS=3000`（非法取值一律回落默认）。
+
+`read` 段**不含** `truncated` 布尔：超限一律以 `TRUNCATED` 失败码表达（HTTP 500、不返回任何快照），因此不存在「截断但标记为完整」的数据形态；`read` 段为 `null` 时表示数据源无行概念（内存源），前端不得推断接近上限。
+
+读结局字典（7 个：OK + 六类失败原因码；与上文 §4/§7 同一份常量）：
+
+| 结局 | 含义 |
+| --- | --- |
+| `OK` | 读取成功（返回快照） |
+| `TIMEOUT` | 超时失败 |
+| `CONNECTION` | 连接失败 |
+| `QUERY` | 查询失败 |
+| `TRUNCATED` | 超限失败（拒绝返回截断结果） |
+| `CLOSE` | 关闭异常失败 |
+| `SOURCE_CLOSED` | 数据源已关闭后快速失败 |
+
+本节为运行解剖面增补，**不改变**快照顶层键（仍 12 键）与信封键（仍 9 键）：`read` 段与 `snapshot` **同级**（同在响应信封 `data` 内），不侵入快照本体，属运行期附带面，r43 冻结基线逐字成立。
+
