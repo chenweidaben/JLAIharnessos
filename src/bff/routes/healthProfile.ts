@@ -26,6 +26,7 @@ import {
 } from '../agents/profileAccessLog.js';
 import { PROFILE_LABEL_REGISTRY_VERSION } from '../agents/healthProfileLabels.js';
 import {
+  classifyProfileReadFailure,
   type HealthProfileSource,
   resolveHealthProfileSource,
 } from '../agents/healthProfileSource.js';
@@ -167,6 +168,9 @@ export const healthProfileRoutes: RouteDef[] = [
           ),
         );
       } catch (e) {
+        // S28-C1：读取异常统一映射到既有失败语义（超时/连接/关闭 → 503；查询/超限 → 500），
+        // 路由永不抛、进程永不因数据源异常崩溃。
+        const failure = classifyProfileReadFailure(e);
         recordProfileAccess(c, {
           patientRef,
           outcome: 'INTERNAL_ERROR',
@@ -175,7 +179,9 @@ export const healthProfileRoutes: RouteDef[] = [
           source: 'unknown',
           mappingMode,
         });
-        return json(fail(ErrorCode.INTERNAL_ERROR, `画像快照生成失败：${String(e)}`, c.traceId), 500);
+        const status = failure.httpStatus;
+        const code = failure.businessCode === 'SERVICE_NOT_READY' ? ErrorCode.SERVICE_UNAVAILABLE : ErrorCode.INTERNAL_ERROR;
+        return json(fail(code, `画像快照生成失败[${failure.reason}]：${failure.detail}`, c.traceId), status);
       }
     },
   },

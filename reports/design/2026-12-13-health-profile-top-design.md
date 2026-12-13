@@ -245,11 +245,13 @@
 
 - 标签（tag）用于在画像快照之上表达可复用的派生结论；命名格式：`{dimension}:{slug}:{version}`。
 - 规则：
-  - 全部小写，维度段与 slug 段用 `-` 连接；slug 只允许小写字母、数字、连字符；
+  - 全部小写；三段之间用 `:` 分隔（`{dimension}:{slug}:{version}`），段内不再使用 `:`；
+  - slug 段允许小写字母、数字与分隔符 `-` / `_`：实现**同时接受** `-` 和 `_`（解析正则 `^[a-z0-9_-]+$`），registry canonical 一律用 `_`（如 `chronic_condition` / `active_medication` / `abnormal_lab` / `high_risk`）；命中判定按登记键逐字比对，未登记的 `-` 变体（如 `diagnoses:chronic-condition`）虽通过语法校验仍判 `UNKNOWN_LABEL`；统一口径（是否收敛为单一分隔符）**待拍板**，本版不减低接受面、不改写已登记键；
   - 维度段必须属于六维之一；
   - 版本段固定为语义化版本串，本阶段默认 `v1`；
   - 标签不直接携带患者标识；患者关联通过 `patientRef` 在快照内完成。
 - 示例：`diagnoses:chronic_condition:v1`、`medications:active_medication:v1`、`labs:abnormal_lab:v1`、`followups:upcoming:v1`、`risk:high_risk:v1`。
+- 分隔符口径（S28-C3 消除 §4.1/§4.3 表述矛盾）：**实现同时接受 `-`/`_`，registry canonical 用 `_`，统一口径待拍板**。本节的规则文字、§4.3 的对应表与 registry 代码三者同源；契约文档片段由 `scripts/ci/gen-health-profile-contract-doc.ts` 自动生成到 `docs/api/health-profile-contract.generated.md`（禁止手改，漂移由单测棘轮拦截）。
 
 ### 4.2 版本号与演进规则
 
@@ -272,6 +274,8 @@
 | `labs:abnormal_lab:v1` | labs | `code / value / unit` | 异常阈值判定口径待后续数据源接入后细化；本版本仅定义结构 | `v1` |
 | `followups:upcoming:v1` | followups | `plannedAt / status` | `booked / pending` 且 `plannedAt` 不早于 `asOf` 的条目；状态枚举归一待后续版本 | `v1` |
 | `risk:high_risk:v1` | risk | `level` | `level ∈ {high}`（`medium` 不并入高危）；敏感维度，读取授权待拍板 | `v1` |
+
+> 注：本表全部键的 slug 段使用 `_` 作为词内分隔符，与 §4.1 的 canonical 口径一致；`-` 写法只属兼容接受面，未登记即 `UNKNOWN_LABEL`（字典见 §4.1 与自动生成片段）。
 
 ### 4.4 预留标签目录与状态
 

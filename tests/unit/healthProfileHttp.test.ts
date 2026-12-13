@@ -23,7 +23,7 @@ import {
   _setHealthProfileSourceForTest,
   allHealthProfileRoutes,
 } from '../../src/bff/routes/healthProfile';
-import { MemoryHealthProfileSource } from '../../src/bff/agents/healthProfileSource';
+import { HealthProfileSourceError, MemoryHealthProfileSource, type HealthProfileSource } from '../../src/bff/agents/healthProfileSource';
 import { ErrorCode, fail, json } from '../../src/bff/types';
 import { RICH_BUNDLE } from '../fixtures/healthProfileRichBundle';
 
@@ -266,5 +266,59 @@ describe('业务层：200 载荷口径', () => {
     } finally {
       delete process.env.MEDMUSE_FHIR_MAPPING;
     }
+  });
+});
+
+describe('S28-C1 读取异常在 HTTP 层的失败语义（不崩进程、不 200 半截）', () => {
+  function throwingSource(error: unknown): HealthProfileSource {
+    return {
+      kind: 'test-db-readonly',
+      read: async () => {
+        throw error;
+      },
+    };
+  }
+
+  it('读取超时 → 503 + 50300（SERVICE_NOT_READY），message 带 [TIMEOUT]', async () => {
+    _setHealthProfileSourceForTest(throwingSource(new HealthProfileSourceError('PROFILE_READ_TIMEOUT', '读取超过 3000ms 未返回')));
+    const res = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as Envelope<null>;
+    expect(body.code).toBe(ErrorCode.SERVICE_UNAVAILABLE);
+    expect(body.message).toContain('[TIMEOUT]');
+    expect(body.data).toBeNull();
+  });
+
+  it('连接中断 → 503 + 50300，且不回显连接串', async () => {
+    _setHealthProfileSourceForTest(throwingSource(new Error('connect ECONNREFUSED 127.0.0.1:5433')));
+    const res = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as Envelope<null>;
+    expect(body.message).toContain('[CONNECTION]');
+    expect(body.message.includes('127.0.0.1')).toBe(false);
+  });
+
+  it('行数超限 → 500 + 50000，reason=TRUNCATED（绝不静默返回截断数据）', async () => {
+    _setHealthProfileSourceForTest(
+      throwingSource(new HealthProfileSourceError('PROFILE_READ_LIMIT_EXCEEDED', '单条查询返回 6 行，超过上限 5')),
+    );
+    const res = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(res.status).toBe(500);
+    const body = (await res.json()) as Envelope<null>;
+    expect(body.code).toBe(ErrorCode.INTERNAL_ERROR);
+    expect(body.message).toContain('[TRUNCATED]');
+    expect(body.data).toBeNull();
+  });
+
+  it('读取异常后路由仍可继续服务（同进程下一个请求 200）', async () => {
+    _setHealthProfileSourceForTest(throwingSource(new HealthProfileSourceError('PROFILE_READ_QUERY', 'boom')));
+    const bad = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(bad.status).toBe(500);
+
+    _setHealthProfileSourceForTest(
+      new MemoryHealthProfileSource(new Map([['p-rich', RICH_BUNDLE as unknown as Record<string, unknown>]])),
+    );
+    const ok = await get('/api/v1/patient-profile/p-rich', token(['doctor'], ['patient_profile:read']));
+    expect(ok.status).toBe(200);
   });
 });

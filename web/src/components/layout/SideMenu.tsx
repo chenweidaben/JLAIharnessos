@@ -68,6 +68,8 @@ interface NavItem {
 const navItems: NavItem[] = [
   { key: '/dashboard', icon: <DashboardOutlined />, label: '工作台', perm: 'dashboard:view' },
   { key: '/patients', icon: <TeamOutlined />, label: '患者管理', perm: 'patient:view' },
+  // S28-C2：健康画像只读页入口（单一权限码 patient_profile:read，无码整项隐藏）
+  { key: '/patient-profile', icon: <IdcardOutlined />, label: '健康画像', perm: 'patient_profile:read' },
   {
     key: '/imaging/ai/report',
     icon: <RobotOutlined />,
@@ -300,6 +302,8 @@ export default function SideMenu() {
 
   const selectedKey = useMemo(() => {
     if (location.pathname.startsWith('/patients')) return '/patients';
+    // S28-C2：/patient-profile/:patientRef 归一到入口 key，避免子路径导致菜单不高亮
+    if (location.pathname.startsWith('/patient-profile')) return '/patient-profile';
     if (location.pathname.startsWith('/outpatient')) return '/outpatient';
     if (location.pathname.startsWith('/ward')) return '/ward';
     if (location.pathname.startsWith('/emergency')) return '/emergency';

@@ -35,7 +35,14 @@ export type HealthProfileSourceErrorCode =
   | 'NON_LOOPBACK_HOST'
   | 'ENV_IDENTICAL_TO_TEST_URL'
   | 'WRITE_STATEMENT_BLOCKED'
-  | 'WRITE_STATEMENT_RECORDED';
+  | 'WRITE_STATEMENT_RECORDED'
+  // S28-C1 读取期失败隔离（超时 / 连接 / 查询 / 行数上限 / 关闭异常）
+  | 'PROFILE_READ_TIMEOUT'
+  | 'PROFILE_READ_CONNECTION'
+  | 'PROFILE_READ_QUERY'
+  | 'PROFILE_READ_LIMIT_EXCEEDED'
+  | 'PROFILE_READ_CLOSE'
+  | 'PROFILE_READ_SOURCE_CLOSED';
 
 export class HealthProfileSourceError extends Error {
   readonly code: HealthProfileSourceErrorCode;
@@ -61,6 +68,102 @@ export interface HealthProfileBundleRead {
 export interface HealthProfileSource {
   readonly kind: ProfileSourceKind;
   read(patientRef: string): Promise<HealthProfileBundleRead>;
+}
+
+// ---------------------------------------------------------------------------
+// S28-C1 读取期护栏：显式超时 + 行数上限（默认值即生产口径）
+// ---------------------------------------------------------------------------
+
+/** 默认值即生产口径：单次画像读取 3s 超时、单条查询最多 500 行 */
+export const PROFILE_READ_DEFAULTS = {
+  timeoutMs: 3000,
+  maxRows: 500,
+} as const;
+
+export interface ProfileReadLimits {
+  readonly timeoutMs: number;
+  readonly maxRows: number;
+}
+
+/** 环境变量 → 读取护栏；非法 / 缺失 / 非正数一律回落默认值（不放大上限） */
+export function resolveProfileReadLimits(
+  env: Record<string, string | undefined> = process.env,
+): ProfileReadLimits {
+  const parsePositive = (raw: string | undefined, fallback: number): number => {
+    if (raw === undefined) return fallback;
+    const value = Number(raw.trim());
+    if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) return fallback;
+    return value;
+  };
+  return {
+    timeoutMs: parsePositive(env.PROFILE_READ_TIMEOUT_MS, PROFILE_READ_DEFAULTS.timeoutMs),
+    maxRows: parsePositive(env.PROFILE_READ_MAX_ROWS, PROFILE_READ_DEFAULTS.maxRows),
+  };
+}
+
+/**
+ * 读隔离失败原因码全集（顺序即字典顺序）。
+ * 运行期数组 + 类型派生同源：新增码只改这里，类型与文档生成自动跟上（避免「类型有、文档无」漂移）。
+ */
+export const PROFILE_READ_FAILURE_REASONS = [
+  'TIMEOUT',
+  'CONNECTION',
+  'QUERY',
+  'TRUNCATED',
+  'CLOSE',
+  'SOURCE_CLOSED',
+] as const;
+
+export type ProfileReadFailureReason = (typeof PROFILE_READ_FAILURE_REASONS)[number];
+
+export interface ProfileReadFailure {
+  readonly reason: ProfileReadFailureReason;
+  readonly code: HealthProfileSourceErrorCode;
+  /** 直接可用的 HTTP 状态：超时/连接/关闭 → 503（SERVICE_NOT_READY），查询/超限 → 500 */
+  readonly httpStatus: 503 | 500;
+  /** 业务错误码：503 → SERVICE_UNAVAILABLE(50300)，500 → INTERNAL_ERROR(50000) */
+  readonly businessCode: 'SERVICE_NOT_READY' | 'INTERNAL_ERROR';
+  readonly detail: string;
+}
+
+const CONNECTION_ERROR_HINTS = /(econnrefused|econnreset|epipe|timeout|timed out|terminated|connection|socket|closed|not connected)/i;
+
+function isHealthProfileSourceError(value: unknown): value is HealthProfileSourceError {
+  return value instanceof HealthProfileSourceError;
+}
+
+/**
+ * 读取异常 → 既有失败语义的统一映射（纯函数）。
+ * 绝不把原始异常对象/连接串带进响应；只回 reason 与短 detail。
+ */
+export function classifyProfileReadFailure(error: unknown): ProfileReadFailure {
+  const message = error instanceof Error ? error.message : String(error);
+  if (isHealthProfileSourceError(error)) {
+    switch (error.code) {
+      case 'PROFILE_READ_TIMEOUT':
+        return { reason: 'TIMEOUT', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像数据源读取超时' };
+      case 'PROFILE_READ_CONNECTION':
+        return { reason: 'CONNECTION', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像数据源连接不可用' };
+      case 'PROFILE_READ_LIMIT_EXCEEDED':
+        return { reason: 'TRUNCATED', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: message };
+      case 'PROFILE_READ_CLOSE':
+        return { reason: 'CLOSE', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像数据源关闭异常' };
+      case 'PROFILE_READ_SOURCE_CLOSED':
+        return { reason: 'SOURCE_CLOSED', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像数据源已关闭，请重试或重启服务' };
+      default:
+        return { reason: 'QUERY', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: message };
+    }
+  }
+  if (CONNECTION_ERROR_HINTS.test(message)) {
+    return {
+      reason: 'CONNECTION',
+      code: 'PROFILE_READ_CONNECTION',
+      httpStatus: 503,
+      businessCode: 'SERVICE_NOT_READY',
+      detail: '画像数据源连接不可用',
+    };
+  }
+  return { reason: 'QUERY', code: 'PROFILE_READ_QUERY', httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: message };
 }
 
 /** 允许的只读语句前缀（大小写不敏感） */
@@ -241,54 +344,132 @@ export interface TestDbSourceOptions {
   readonly envFileText: string | null;
   /** 可注入执行器（单测用假执行器，集成测试用真实 PG） */
   readonly executor?: ReadOnlyExecutor;
+  /** 读取护栏（缺省按环境变量解析，非法值回落默认 3000ms / 500 行） */
+  readonly limits?: ProfileReadLimits;
+  /** 显式声明执行器所有权（注入假执行器的单测置 true 以断言关闭路径） */
+  readonly ownsExecutor?: boolean;
+}
+
+/** 超时包装：超时抛出 `PROFILE_READ_TIMEOUT`（定时器必定清理，不留下悬挂计时） */
+export function withProfileReadTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new HealthProfileSourceError('PROFILE_READ_TIMEOUT', `读取超过 ${timeoutMs}ms 未返回`));
+    }, timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        // 只拒绝 Error（非 Error 的抛出统一包装，避免下游按 message/name 分类时拿到裸字符串）
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
 }
 
 /**
  * 显式测试库只读源：只 SELECT、只在 `jl_s10_it`、只走只读事务。
  * 任何一条铁律不满足都在构造期抛错（不是运行期降级）。
+ *
+ * S28-C1：读取期加显式超时与行数上限，并把任何异常收敛成 `HealthProfileSourceError`
+ * （超时 / 连接 / 查询 / 超限 / 关闭），保证调用方（路由）永不因数据源异常崩进程。
  */
 export class TestDbReadOnlyHealthProfileSource implements HealthProfileSource {
   readonly kind = 'test-db-readonly' as const;
   readonly target: TestDatabaseTarget;
+  readonly limits: ProfileReadLimits;
   private readonly executor: ReadOnlyExecutor;
   private readonly ownsExecutor: boolean;
+  private closed = false;
 
   constructor(options: TestDbSourceOptions) {
     this.target = parseTestDatabaseUrl(options.url, options.envFileText);
-    this.ownsExecutor = options.executor === undefined;
+    this.limits = options.limits ?? resolveProfileReadLimits();
+    this.ownsExecutor = options.ownsExecutor ?? options.executor === undefined;
     this.executor = options.executor ?? makePostgresReadOnlyExecutor(this.target.url);
   }
 
   async read(patientRef: string): Promise<HealthProfileBundleRead> {
+    if (this.closed) {
+      throw new HealthProfileSourceError('PROFILE_READ_SOURCE_CLOSED', '数据源已关闭，拒绝继续读取');
+    }
     const statements: string[] = [];
-    const bundle = await this.executor.beginReadOnly(async (q) => {
-      // 1) 表是否存在（只读系统目录查询）
-      const probe = `select to_regclass('public.${PROFILE_BUNDLE_TABLE}') as reg`;
-      statements.push(probe);
-      const probeRows = await q(probe);
-      const reg = probeRows.length > 0 ? (probeRows[0] as Record<string, unknown>).reg : null;
-      if (reg === null || reg === undefined) {
-        return emptyBundle();
-      }
-      // 2) 取该患者的整包（唯一允许的业务查询，仍然只读）
-      const fetch = `select bundle from public.${PROFILE_BUNDLE_TABLE} where patient_ref = $1 limit 1`;
-      statements.push(fetch);
-      const rows = await q(fetch, [patientRef]);
-      const row = rows.length > 0 ? (rows[0] as Record<string, unknown>) : null;
-      const raw = row?.bundle;
-      if (raw === null || raw === undefined) return emptyBundle();
-      if (typeof raw === 'string') {
-        return JSON.parse(raw) as Record<string, unknown>;
-      }
-      return raw as Record<string, unknown>;
-    });
+    try {
+      const bundle = await withProfileReadTimeout(
+        this.executor.beginReadOnly(async (q) => {
+          const qLimited = async (text: string, params?: readonly unknown[]): Promise<unknown[]> => {
+            const rows = await q(text, params);
+            if (rows.length > this.limits.maxRows) {
+              throw new HealthProfileSourceError(
+                'PROFILE_READ_LIMIT_EXCEEDED',
+                `单条查询返回 ${rows.length} 行，超过上限 ${this.limits.maxRows}（拒绝返回截断结果）`,
+              );
+            }
+            return rows;
+          };
+          // 1) 表是否存在（只读系统目录查询）
+          const probe = `select to_regclass('public.${PROFILE_BUNDLE_TABLE}') as reg`;
+          statements.push(probe);
+          const probeRows = await qLimited(probe);
+          const reg = probeRows.length > 0 ? (probeRows[0] as Record<string, unknown>).reg : null;
+          if (reg === null || reg === undefined) {
+            return emptyBundle();
+          }
+          // 2) 取该患者的整包（唯一允许的业务查询，仍然只读）
+          const fetch = `select bundle from public.${PROFILE_BUNDLE_TABLE} where patient_ref = $1 limit 1`;
+          statements.push(fetch);
+          const rows = await qLimited(fetch, [patientRef]);
+          const row = rows.length > 0 ? (rows[0] as Record<string, unknown>) : null;
+          const raw = row?.bundle;
+          if (raw === null || raw === undefined) return emptyBundle();
+          if (typeof raw === 'string') {
+            return JSON.parse(raw) as Record<string, unknown>;
+          }
+          return raw as Record<string, unknown>;
+        }),
+        this.limits.timeoutMs,
+      );
 
-    assertNoWriteStatements(statements);
-    return { kind: this.kind, bundle, statements, realDataSourceConnected: false };
+      assertNoWriteStatements(statements);
+      return { kind: this.kind, bundle, statements, realDataSourceConnected: false };
+    } catch (error) {
+      // 超时后底层查询可能仍占着连接：主动关掉执行器，避免连接泄漏；后续读取快速失败
+      if (isHealthProfileSourceError(error) && error.code === 'PROFILE_READ_TIMEOUT') {
+        this.closed = true;
+        await this.releaseExecutorQuietly();
+      }
+      throw this.normalizeReadFailure(error);
+    }
   }
 
+  /** 关闭：幂等、异常包装为 `PROFILE_READ_CLOSE`（不吞异常也不崩进程） */
   async close(): Promise<void> {
-    if (this.ownsExecutor) await this.executor.close();
+    if (this.closed) return;
+    this.closed = true;
+    if (!this.ownsExecutor) return;
+    try {
+      await this.executor.close();
+    } catch (error) {
+      throw new HealthProfileSourceError('PROFILE_READ_CLOSE', `关闭只读执行器失败：${String(error)}`);
+    }
+  }
+
+  private async releaseExecutorQuietly(): Promise<void> {
+    try {
+      await this.executor.close();
+    } catch {
+      /* 释放失败不再抛（原始失败已是超时，优先把超时语义带回） */
+    }
+  }
+
+  /** 把任意读取异常收敛为 `HealthProfileSourceError`（保留分类所需的 code） */
+  private normalizeReadFailure(error: unknown): HealthProfileSourceError {
+    if (isHealthProfileSourceError(error)) return error;
+    const failure = classifyProfileReadFailure(error);
+    return new HealthProfileSourceError(failure.code, failure.detail);
   }
 }
 
