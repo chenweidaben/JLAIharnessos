@@ -33,9 +33,22 @@
 1. **构造期 fail-closed 复核**：未知 `kind`、缺注入源、`TEST_DATABASE_URL` 指向 `jlmedaios`、`FHIR_GATEWAY_BASE_URL` 非法协议，都必须在**构造期**抛错而不是运行期静默降级。证据：`bun test tests/unit/healthProfileSourcePort.test.ts`（`INVALID_CONNECTION_STRING` / `FORBIDDEN_DATABASE` / `SOURCE_NOT_CONFIGURED` 三类正反例）。
 2. **只读双重证明**：直连源必须同时满足「只读事务」与「语句白名单（`assertNoWriteStatements` 无 INSERT/UPDATE/DELETE/TRUNCATE/COPY/MERGE）」；FHIR 源方法必须是 `GET`（`FHIR_HTTP_ALLOWED_METHODS=['GET']`）。证据：端口契约测试「零写入」用例 + `bun run scripts/ci/authz-bypass-scan.ts` 的画像门禁 3/3。
 3. **超时与行数上限**：`PROFILE_READ_TIMEOUT_MS` 必须 ≤ `30000`（超上限回落默认而不是放大），`PROFILE_READ_MAX_ROWS` 必须正整数；FHIR 传输层单次请求复用同一超时，并叠加 `FHIR_HTTP_MAX_BODY_BYTES=8MiB`、`FHIR_HTTP_MAX_PAGINATION_HOPS=3`。证据：本手册矩阵两行 + `healthProfileFhirTransport.test.ts` 的「分页跳数上限」「体积上限」「超时」三例。
-4. **探针零外发**：所有验证只打 `127.0.0.1` loopback mock；全局 `fetch` 探针记录 host 并断言全部为 loopback，未配置路径必须**一次请求都不发**。证据：`bun test tests/unit/healthProfileFhirTransport.test.ts tests/unit/healthProfileSourcePort.test.ts`（含 302 不跟随、跨 origin `next` 拒绝、`jlmedaios` 零访问）。
+4. **探针零外发**：所有验证只打 `127.0.0.1` loopback mock；全局 `fetch` 探针记录 host 并断言全部为 loopback，未配置路径必须**一次请求都不发**。证据：`bun test tests/unit/healthProfileFhirTransport.test.ts tests/unit/healthProfileSourcePort.test.ts`（含 302 不跟随、跨 origin `next` 拒绝、`jlmedaios` 零访问）+ `bun run scripts/ci/healthProfileSwitchDrill.ts`（6 项逐项 PASS 表，含 host 断言）。
 5. **错误分类映射**：每个 HTTP 状态都必须落进既有六类原因码（400/404/409→`QUERY`、401/403→`SOURCE_NOT_CONFIGURED`、408→`TIMEOUT`、429/5xx→`CONNECTION`），429 必须解析 `Retry-After`；不得出现「未分类」通道。证据：`healthProfileFhirTransport.test.ts` 逐状态表 + 本手册「六类读失败原因码」处置表。
 6. **回滚到 memory 一行装配**：回滚不需要改代码——`HEALTH_PROFILE_SOURCE` 置回 `memory`（或直接删除该项）并重启 BFF，`kind` 即回到内存源；FHIR 网关回滚等于「不设置 `FHIR_GATEWAY_BASE_URL`/`FHIR_GATEWAY_TOKEN`」且不装配端口。证据：回滚后 `GET /api/v1/patient-profile/contract` 的 `mappingMode=off`、`labelRegistryVersion=v1`，并跑 `bun run scripts/ci/gen-health-profile-contract-doc.ts --check`。
+
+> **可执行演练（S34-C3）**：`bun run scripts/ci/healthProfileSwitchDrill.ts` 会在进程内起 loopback FHIR mock 网关，逐项跑上面 6 项并打印 PASS/FAIL 表；期间真实外网 0 次（探针断言 host 仅 `127.0.0.1`），演练结束恢复 memory 装配，不写库、不落 `.env`。任一项 FAIL 即 `exit=1`，可直接作为切换前的必过证据。
+
+## 运维只读端点（S34）
+
+> 以下端点均要求 `patient_profile:read`，全部只读；不可用时 `available=false` + 稳定原因码 + `window=null`，**绝不补零**。
+
+| 端点 | 说明 | 不可用原因码 |
+| --- | --- | --- |
+| `GET /api/v1/patient-profile/source` | 当前数据源 descriptor：`kind/transport/authMode/configured/servingReads/timeoutMs/maxRows/limitsEnforced/writePolicy/baseOrigin/tokenPresent/reasonCode`；`baseOrigin` 只留 `protocol//host:port`，token 恒不出现 | 配置非法时 `configured=false` + `reasonCode`（`HealthProfileSourceErrorCode` 或 FHIR 配置问题码） |
+| `GET /api/v1/patient-profile/transport` | FHIR 传输层计数：请求数/分页跳数/429/5xx/超时/重定向拒绝/体积超限/响应字节/最近错误码 | `transport-not-assembled` / `no-transport-samples` |
+| `GET /api/v1/patient-profile/metrics` | 读路径近窗健康度（六类原因码计数） | `no-reads-yet` |
+| `GET /api/v1/patient-profile/contract` | 契约信封（12 键/9 键与 `mappingMode`/`labelRegistryVersion`） | — |
 
 
 

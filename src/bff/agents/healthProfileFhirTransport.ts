@@ -22,6 +22,11 @@
  */
 
 import { HealthProfileSourceError, type HealthProfileSourceErrorCode } from './healthProfileSource.js';
+import {
+  recordFhirTransportFailure,
+  recordFhirTransportRequestStarted,
+  recordFhirTransportResponse,
+} from './healthProfileFhirTransportMetrics.js';
 
 /** 允许的请求方法（唯一） */
 export const FHIR_HTTP_ALLOWED_METHODS = ['GET'] as const;
@@ -111,6 +116,7 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
         // 类型上已限定为 GET；这里再兜一层，防止 any 绕过
         throw new HealthProfileSourceError('PROFILE_READ_QUERY', 'FHIR 传输层只允许 GET');
       }
+      recordFhirTransportRequestStarted(request.hopIndex);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), request.timeoutMs);
       try {
@@ -132,7 +138,8 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
           );
         }
 
-        const bodyText = await readBodyWithCap(response, maxBodyBytes, request.url);
+        const { text: bodyText, bytes } = await readBodyWithCap(response, maxBodyBytes, request.url);
+        recordFhirTransportResponse(response.status, bytes);
 
         return {
           status: response.status,
@@ -142,14 +149,22 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
           finalUrl: response.url === '' ? request.url : response.url,
         };
       } catch (error) {
-        if (error instanceof HealthProfileSourceError) throw error;
+        if (error instanceof HealthProfileSourceError) {
+          if (error.code === 'PROFILE_READ_LIMIT_EXCEEDED') recordFhirTransportFailure('body-too-large', error.code);
+          else if (error.code === 'PROFILE_READ_QUERY' && error.message.includes('重定向')) {
+            recordFhirTransportFailure('redirect-rejected', error.code);
+          }
+          throw error;
+        }
         if (controller.signal.aborted) {
+          recordFhirTransportFailure('timeout', 'PROFILE_READ_TIMEOUT');
           throw new HealthProfileSourceError(
             'PROFILE_READ_TIMEOUT',
             `FHIR 网关请求超过 ${request.timeoutMs}ms 未返回：GET ${sanitizeUrlForMessage(request.url)}`,
           );
         }
         // 传输层异常一律收敛成连接类错误；消息只保留 URL（不含任何请求头）
+        recordFhirTransportFailure('connection', 'PROFILE_READ_CONNECTION');
         throw new HealthProfileSourceError(
           'PROFILE_READ_CONNECTION',
           `FHIR 网关请求失败：GET ${sanitizeUrlForMessage(request.url)}（${describeError(error)}）`,
@@ -166,8 +181,8 @@ function describeError(error: unknown): string {
   return 'non-error-throw';
 }
 
-/** 流式读取并累计字节；超上限立即 cancel，不把整包读进内存 */
-async function readBodyWithCap(response: Response, maxBytes: number, url: string): Promise<string> {
+/** 流式读取并累计字节；超上限立即 cancel，不把整包读进内存（返回 decode 文本与真实字节数供计数） */
+async function readBodyWithCap(response: Response, maxBytes: number, url: string): Promise<{ text: string; bytes: number }> {
   const declared = response.headers.get('content-length');
   if (declared !== null && Number(declared) > maxBytes) {
     throw new HealthProfileSourceError(
@@ -175,7 +190,7 @@ async function readBodyWithCap(response: Response, maxBytes: number, url: string
       `FHIR 网关响应体声明 ${declared} 字节，超过上限 ${maxBytes}：${sanitizeUrlForMessage(url)}`,
     );
   }
-  if (response.body === null) return '';
+  if (response.body === null) return { text: '', bytes: 0 };
 
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -204,7 +219,7 @@ async function readBodyWithCap(response: Response, maxBytes: number, url: string
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder('utf-8').decode(merged);
+  return { text: new TextDecoder('utf-8').decode(merged), bytes: total };
 }
 
 /** 状态码 → 错误码（S32-C1 补齐 409；429 由调用方带 Retry-After 说明） */
@@ -225,3 +240,4 @@ export const FHIR_HTTP_STATUS_TO_CODE: Readonly<Record<number, HealthProfileSour
 export function mapFhirHttpStatus(status: number): HealthProfileSourceErrorCode {
   return FHIR_HTTP_STATUS_TO_CODE[status] ?? 'PROFILE_READ_QUERY';
 }
+

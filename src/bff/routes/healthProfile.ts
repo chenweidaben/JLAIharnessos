@@ -26,6 +26,8 @@ import {
 } from '../agents/profileAccessLog.js';
 import { PROFILE_LABEL_REGISTRY_VERSION } from '../agents/healthProfileLabels.js';
 import { getProfileReadMetricsReport, recordProfileReadOutcome } from '../agents/profileReadMetrics.js';
+import { getFhirTransportReport } from '../agents/healthProfileFhirTransportMetrics.js';
+import { describeProfileSource } from '../agents/healthProfileSourceDescriptor.js';
 import {
   classifyProfileReadFailure,
   type HealthProfileSource,
@@ -195,6 +197,47 @@ export const healthProfileRoutes: RouteDef[] = [
 
 /** 契约探针端点：不需要患者数据即可校验契约信封（同一权限码） */
 export const healthProfileContractRoutes: RouteDef[] = [
+  /**
+   * S34-C1：数据源 descriptor 只读端点（独立端点，理由见 `healthProfileSourceDescriptor.ts` 头注释）。
+   * 恒定 200；配置不可用时 `configured=false` + 稳定 `reasonCode`，绝不回显 token / 连接串原文。
+   * 必须注册在 `:patientRef` 之前（静态路径优先，否则会被当成患者引用）。
+   */
+  {
+    method: 'GET',
+    path: '/api/v1/patient-profile/source',
+    auth: true,
+    handle: (c: Ctx): Response => {
+      const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
+      if (denied) return denied;
+      return json(
+        ok(
+          describeProfileSource({
+            source: process.env.HEALTH_PROFILE_SOURCE,
+            testDatabaseUrl: process.env.TEST_DATABASE_URL,
+            envFileText: loadEnvFileText(),
+            fhirBaseUrl: process.env.FHIR_GATEWAY_BASE_URL,
+            fhirToken: process.env.FHIR_GATEWAY_TOKEN,
+          }),
+          'ok',
+          c.traceId,
+        ),
+      );
+    },
+  },
+  /**
+   * S34-C2：FHIR 传输层可观测（独立端点；理由见 `healthProfileFhirTransportMetrics.ts` 头注释）。
+   * 未装配 / 无样本时 `available=false` + 固定原因码 + `window=null`，绝不补零。
+   */
+  {
+    method: 'GET',
+    path: '/api/v1/patient-profile/transport',
+    auth: true,
+    handle: (c: Ctx): Response => {
+      const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
+      if (denied) return denied;
+      return json(ok(getFhirTransportReport(), 'ok', c.traceId));
+    },
+  },
   /**
    * S29-C1：画像读路径可观测端点（独立端点，理由见 agents/profileReadMetrics.ts 头注释）。
    * 无样本时仍 200，但 `available=false` + `window=null`，绝不返回假零。

@@ -1,0 +1,127 @@
+/**
+ * 健康画像域 · FHIR 传输层可观测（S34-C2）
+ *
+ * 为什么单独一个端点：契约信封（12 键快照 / 9 键 contract）与 `profile-a` golden 已冻结，
+ * 传输计数**不得**挤进既有响应；因此新增 `GET /api/v1/patient-profile/transport` 独立只读端点，
+ * 与 `/metrics`、`/contract` 同权限码（`patient_profile:read`），前端无需改动。
+ *
+ * 三态范式（与 delivery / read 卡一致，**绝不补零**）：
+ *  1) 传输层未装配（默认 memory、或 FHIR 配置非法）→ `available=false` + `transport-not-assembled` + `window=null`；
+ *  2) 已装配但还没发过请求 → `available=false` + `no-transport-samples` + `window=null`；
+ *  3) 有样本 → `available=true` + 真实计数（0 是实测 0，不是占位）。
+ *
+ * 计数口径（全部来自传输层真实路径，不接受调用方自报）：
+ *  - `requests`：实际发出的 HTTP 请求数（含分页后续页）；`hops`：分页后续页数（hopIndex>0）；
+ *  - `status429` / `status5xx`：上游限流与服务端错误的响应计数；
+ *  - `timeouts`：AbortController 超时；`redirectRejected`：3xx 被判错；
+ *  - `bodyTooLarge`：声明或流式累计超过 8MiB 上限；
+ *  - `responseBytes`：成功返回的响应体累计字节；`lastErrorCode`：最近一次失败的后端错误码。
+ *
+ * 本模块不记录 URL、主机、令牌、请求头：只累加数字与错误码。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import type { HealthProfileSourceErrorCode } from './healthProfileSource.js';
+import { mapFhirHttpStatus } from './healthProfileFhirTransport.js';
+
+/** 只有这两种「不可用」原因：未装配 / 已装配但无样本（不可用时不返回任何计数） */
+export const FHIR_TRANSPORT_UNAVAILABLE_REASONS = ['transport-not-assembled', 'no-transport-samples'] as const;
+export type FhirTransportUnavailableReason = (typeof FHIR_TRANSPORT_UNAVAILABLE_REASONS)[number];
+
+export interface FhirTransportWindow {
+  readonly requests: number;
+  readonly hops: number;
+  readonly status429: number;
+  readonly status5xx: number;
+  readonly timeouts: number;
+  readonly redirectRejected: number;
+  readonly bodyTooLarge: number;
+  readonly responseBytes: number;
+  readonly lastErrorCode: HealthProfileSourceErrorCode | null;
+  readonly lastRequestAt: string | null;
+}
+
+export interface FhirTransportReport {
+  readonly available: boolean;
+  readonly reason: FhirTransportUnavailableReason | null;
+  readonly window: FhirTransportWindow | null;
+}
+
+interface MutableWindow {
+  requests: number;
+  hops: number;
+  status429: number;
+  status5xx: number;
+  timeouts: number;
+  redirectRejected: number;
+  bodyTooLarge: number;
+  responseBytes: number;
+  lastErrorCode: HealthProfileSourceErrorCode | null;
+  lastRequestAt: string | null;
+}
+
+function emptyWindow(): MutableWindow {
+  return {
+    requests: 0,
+    hops: 0,
+    status429: 0,
+    status5xx: 0,
+    timeouts: 0,
+    redirectRejected: 0,
+    bodyTooLarge: 0,
+    responseBytes: 0,
+    lastErrorCode: null,
+    lastRequestAt: null,
+  };
+}
+
+let assembled = false;
+let window = emptyWindow();
+
+/** 测试/装配工厂用：清空并回到「未装配」态 */
+export function resetFhirTransportMetrics(): void {
+  assembled = false;
+  window = emptyWindow();
+}
+
+/** 端口工厂成功装配 `fhir-gateway` 且配置合法时调用（唯一入口） */
+export function markFhirTransportAssembled(): void {
+  assembled = true;
+}
+
+export function isFhirTransportAssembled(): boolean {
+  return assembled;
+}
+
+export function recordFhirTransportRequestStarted(hopIndex: number, at: string = new Date().toISOString()): void {
+  window.requests += 1;
+  if (hopIndex > 0) window.hops += 1;
+  window.lastRequestAt = at;
+}
+
+export function recordFhirTransportResponse(status: number, bytes: number): void {
+  window.responseBytes += bytes;
+  if (status === 429) {
+    window.status429 += 1;
+    window.lastErrorCode = mapFhirHttpStatus(status);
+  } else if (status >= 500 && status < 600) {
+    window.status5xx += 1;
+    window.lastErrorCode = mapFhirHttpStatus(status);
+  }
+}
+
+export type FhirTransportFailureKind = 'timeout' | 'redirect-rejected' | 'body-too-large' | 'connection';
+
+export function recordFhirTransportFailure(kind: FhirTransportFailureKind, errorCode: HealthProfileSourceErrorCode): void {
+  if (kind === 'timeout') window.timeouts += 1;
+  else if (kind === 'redirect-rejected') window.redirectRejected += 1;
+  else if (kind === 'body-too-large') window.bodyTooLarge += 1;
+  window.lastErrorCode = errorCode;
+}
+
+export function getFhirTransportReport(): FhirTransportReport {
+  if (!assembled) return { available: false, reason: 'transport-not-assembled', window: null };
+  if (window.requests === 0) return { available: false, reason: 'no-transport-samples', window: null };
+  return { available: true, reason: null, window: { ...window } };
+}

@@ -69,7 +69,7 @@ describe('S33-C2 配置自检 · baseUrl 规则', () => {
   });
 
   it('非法：明文 http 非 loopback / userinfo / 查询串 / 片段 / 双斜杠 / 不可解析 → 各自问题码', () => {
-    const cases: { base: string; problem: string }[] = [
+    const cases: { base: string; problem: (typeof FHIR_GATEWAY_CONFIG_PROBLEMS)[keyof typeof FHIR_GATEWAY_CONFIG_PROBLEMS] }[] = [
       { base: 'http://fhir.example.internal/r4', problem: FHIR_GATEWAY_CONFIG_PROBLEMS.scheme },
       { base: 'https://user:pass@fhir.example.internal/r4', problem: FHIR_GATEWAY_CONFIG_PROBLEMS.userinfo },
       { base: 'https://fhir.example.internal/r4?token=leak', problem: FHIR_GATEWAY_CONFIG_PROBLEMS.query },
@@ -206,5 +206,6 @@ describe('S33-C2 启动结构化日志：令牌只以 *** 出现', () => {
     expect(entry.problems).toContain(FHIR_GATEWAY_CONFIG_PROBLEMS.tokenMissing);
   });
 });
+
 
 

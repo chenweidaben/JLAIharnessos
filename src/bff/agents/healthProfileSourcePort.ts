@@ -29,6 +29,7 @@ import {
   mapFhirHttpStatus,
   sanitizeUrlForMessage,
 } from './healthProfileFhirTransport.js';
+import { markFhirTransportAssembled } from './healthProfileFhirTransportMetrics.js';
 import {
   type HealthProfileBundleRead,
   type HealthProfileSource,
@@ -212,15 +213,18 @@ export const FHIR_GATEWAY_CONFIG_PROBLEMS = {
   tokenTooShort: `token-too-short-min-${FHIR_GATEWAY_TOKEN_MIN_LENGTH}`,
 } as const;
 
+/** 配置问题机器码（与数组同源，供 descriptor 的 reasonCode 与三侧断言复用） */
+export type FhirGatewayConfigProblem = (typeof FHIR_GATEWAY_CONFIG_PROBLEMS)[keyof typeof FHIR_GATEWAY_CONFIG_PROBLEMS];
+
 export interface FhirGatewayConfigCheck {
   readonly ok: boolean;
   /** 归一后的基址（尾斜杠已去掉；不可解析时为空串） */
   readonly baseUrl: string;
-  readonly problems: readonly string[];
+  readonly problems: readonly FhirGatewayConfigProblem[];
 }
 
 export function checkFhirGatewayConfig(baseUrlRaw: string | null | undefined, tokenRaw: string | null | undefined): FhirGatewayConfigCheck {
-  const problems: string[] = [];
+  const problems: FhirGatewayConfigProblem[] = [];
   const rawBase = (baseUrlRaw ?? '').trim();
   let baseUrl = '';
   if (rawBase === '') {
@@ -513,6 +517,8 @@ export function resolveHealthProfileSourcePort(env: HealthProfilePortEnv): Healt
         `FHIR 网关配置不合法，拒绝装配：${check.problems.join('; ')}（不发起任何请求）`,
       );
     }
+    // S34-C2：只有真正装配成功且配置合法，才把传输层标记为「已装配」；未装配时 /transport 恒 available=false
+    markFhirTransportAssembled();
     return new FhirGatewayHealthProfileSource({ baseUrl: check.baseUrl, token, limits: env.limits });
   }
   throw new HealthProfileSourceError('INVALID_CONNECTION_STRING', `未知端口 kind="${env.kind}"；只支持 memory / test-db-readonly / fhir-gateway`);
@@ -522,3 +528,4 @@ export function resolveHealthProfileSourcePort(env: HealthProfilePortEnv): Healt
 export function isPortFailure(error: unknown): boolean {
   return isHealthProfileSourceError(error);
 }
+

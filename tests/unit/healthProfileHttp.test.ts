@@ -25,6 +25,12 @@ import {
 } from '../../src/bff/routes/healthProfile';
 import { HealthProfileSourceError, MemoryHealthProfileSource, type HealthProfileSource } from '../../src/bff/agents/healthProfileSource';
 import { resetProfileReadMetrics } from '../../src/bff/agents/profileReadMetrics';
+import {
+  markFhirTransportAssembled,
+  recordFhirTransportRequestStarted,
+  recordFhirTransportResponse,
+  resetFhirTransportMetrics,
+} from '../../src/bff/agents/healthProfileFhirTransportMetrics';
 import { ErrorCode, fail, json } from '../../src/bff/types';
 import { RICH_BUNDLE } from '../fixtures/healthProfileRichBundle';
 
@@ -428,3 +434,216 @@ describe('S29-C1 读路径可观测端点 /api/v1/patient-profile/metrics', () =
     expect(body.data.window).toBeNull();
   });
 });
+
+/** S34-C1：数据源 descriptor 端点（完整 HTTP 栈；环境变量按用例临时注入并还原） */
+describe('S34-C1 数据源 descriptor /api/v1/patient-profile/source', () => {
+  interface DescriptorBody {
+    kind: string;
+    transport: string;
+    authMode: string;
+    configured: boolean;
+    servingReads: boolean;
+    timeoutMs: number;
+    maxRows: number;
+    limitsEnforced: boolean;
+    writePolicy: string;
+    baseOrigin: string | null;
+    tokenPresent: boolean;
+    reasonCode: string | null;
+  }
+  const ENV_KEYS = [
+    'HEALTH_PROFILE_SOURCE',
+    'TEST_DATABASE_URL',
+    'FHIR_GATEWAY_BASE_URL',
+    'FHIR_GATEWAY_TOKEN',
+    'PROFILE_READ_TIMEOUT_MS',
+    'PROFILE_READ_MAX_ROWS',
+  ] as const;
+
+  async function withEnv<T>(values: Partial<Record<(typeof ENV_KEYS)[number], string>>, fn: () => Promise<T>): Promise<T> {
+    const saved = new Map<string, string | undefined>();
+    for (const key of ENV_KEYS) {
+      saved.set(key, process.env[key]);
+      delete process.env[key];
+    }
+    for (const [key, value] of Object.entries(values)) process.env[key] = value;
+    try {
+      return await fn();
+    } finally {
+      for (const key of ENV_KEYS) {
+        const previous = saved.get(key);
+        if (previous === undefined) delete process.env[key];
+        else process.env[key] = previous;
+      }
+    }
+  }
+
+  async function descriptor(values: Partial<Record<(typeof ENV_KEYS)[number], string>>): Promise<DescriptorBody> {
+    return withEnv(values, async () => {
+      const res = await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']));
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as Envelope<DescriptorBody>;
+      expect(body.code).toBe(ErrorCode.SUCCESS);
+      return body.data;
+    });
+  }
+
+  it('默认 memory：configured=true、零 IO、不落护栏；静态路径优先于 :patientRef', async () => {
+    const data = await descriptor({});
+    expect(data).toMatchObject({
+      kind: 'memory',
+      transport: 'none',
+      authMode: 'none',
+      configured: true,
+      servingReads: true,
+      limitsEnforced: false,
+      baseOrigin: null,
+      tokenPresent: false,
+      reasonCode: null,
+    });
+    expect(Object.keys(data as unknown as Record<string, unknown>)).not.toContain('snapshot');
+  });
+
+  it('缺 patient_profile:read → 403；无令牌 → 401（descriptor 不绕过权限码）', async () => {
+    const forbidden = await get('/api/v1/patient-profile/source', token(['doctor'], []));
+    expect(forbidden.status).toBe(403);
+    const anonymous = await get('/api/v1/patient-profile/source');
+    expect(anonymous.status).toBe(401);
+  });
+
+  it('test-db-readonly：baseOrigin 去尽凭据/查询/片段，响应体无密码原文', async () => {
+    const data = await withEnv(
+      {
+        HEALTH_PROFILE_SOURCE: 'test-db-readonly',
+        TEST_DATABASE_URL: 'postgres://reader:secretpass@127.0.0.1:5433/jl_s10_it?sslmode=disable',
+      },
+      async () => {
+        const res = await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']));
+        const body = (await res.json()) as Envelope<DescriptorBody>;
+        const text = JSON.stringify(body);
+        expect(text).not.toContain('secretpass');
+        expect(text).not.toContain('reader');
+        expect(text).not.toContain('sslmode');
+        return body.data;
+      },
+    );
+    expect(data).toMatchObject({
+      kind: 'test-db-readonly',
+      transport: 'pg-readonly',
+      configured: true,
+      servingReads: true,
+      limitsEnforced: true,
+      baseOrigin: 'postgres://127.0.0.1:5433',
+      reasonCode: null,
+    });
+  });
+
+  it('fhir-gateway 非法配置：configured=false + 稳定原因码；响应体与错误 detail 均无令牌', async () => {
+    const secret = 'token-0123456789abcdef';
+    const data = await withEnv(
+      {
+        HEALTH_PROFILE_SOURCE: 'fhir-gateway',
+        FHIR_GATEWAY_BASE_URL: 'http://fhir.example.internal/r4',
+        FHIR_GATEWAY_TOKEN: secret,
+      },
+      async () => {
+        const res = await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']));
+        const body = (await res.json()) as Envelope<DescriptorBody>;
+        expect(JSON.stringify(body)).not.toContain(secret);
+        expect(JSON.stringify(body)).not.toContain(secret.slice(0, 8));
+        return body.data;
+      },
+    );
+    expect(data).toMatchObject({
+      kind: 'fhir-gateway',
+      configured: false,
+      servingReads: false,
+      tokenPresent: true,
+      baseOrigin: null,
+      reasonCode: 'base-url-scheme-not-https-or-loopback',
+    });
+  });
+
+  it('fhir-gateway 合法配置：configured=true 但仍 servingReads=false（未装配），baseOrigin 只留 origin', async () => {
+    const secret = 'token-0123456789abcdef';
+    const data = await withEnv(
+      {
+        HEALTH_PROFILE_SOURCE: 'fhir-gateway',
+        FHIR_GATEWAY_BASE_URL: 'https://fhir.example.internal/r4/?q=leak',
+        FHIR_GATEWAY_TOKEN: secret,
+      },
+      async () => {
+        const res = await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']));
+        const body = (await res.json()) as Envelope<DescriptorBody>;
+        const text = JSON.stringify(body);
+        // 查询串带敏感值时，该 baseUrl 整体判非法：不装配、不回显
+        expect(text).not.toContain('leak');
+        expect(text).not.toContain(secret);
+        return body.data;
+      },
+    );
+    expect(data.reasonCode).toBe('base-url-has-query');
+    expect(data.configured).toBe(false);
+
+    const clean = await descriptor({
+      HEALTH_PROFILE_SOURCE: 'fhir-gateway',
+      FHIR_GATEWAY_BASE_URL: 'https://fhir.example.internal/r4/',
+      FHIR_GATEWAY_TOKEN: secret,
+    });
+    expect(clean).toMatchObject({
+      kind: 'fhir-gateway',
+      transport: 'http-fhir',
+      authMode: 'bearer-token',
+      configured: true,
+      servingReads: false,
+      baseOrigin: 'https://fhir.example.internal',
+      reasonCode: null,
+    });
+  });
+});
+
+
+/** S34-C2：传输层可观测端点（独立端点，三态语义，静态路径优先） */
+describe('S34-C2 传输层可观测端点 /api/v1/patient-profile/transport', () => {
+  interface TransportReport {
+    available: boolean;
+    reason: string | null;
+    window: Record<string, unknown> | null;
+  }
+
+  it('默认（未装配）→ 200 + available=false + transport-not-assembled + window=null，无计数键', async () => {
+    resetFhirTransportMetrics();
+    const res = await get('/api/v1/patient-profile/transport', token(['doctor'], ['patient_profile:read']));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Envelope<TransportReport>;
+    expect(body.data.available).toBe(false);
+    expect(body.data.reason).toBe('transport-not-assembled');
+    expect(body.data.window).toBeNull();
+    expect(JSON.stringify(body.data)).not.toContain('requests');
+  });
+
+  it('缺 patient_profile:read → 403；无令牌 → 401（不绕过权限码）', async () => {
+    expect((await get('/api/v1/patient-profile/transport', token(['doctor'], []))).status).toBe(403);
+    expect((await get('/api/v1/patient-profile/transport')).status).toBe(401);
+  });
+
+  it('已装配 + 一条样本 → available=true，计数来自传输层真实记录', async () => {
+    resetFhirTransportMetrics();
+    markFhirTransportAssembled();
+    recordFhirTransportRequestStarted(0, '2026-12-14T00:00:00.000Z');
+    recordFhirTransportResponse(429, 64);
+    const res = await get('/api/v1/patient-profile/transport', token(['doctor'], ['patient_profile:read']));
+    const body = (await res.json()) as Envelope<TransportReport>;
+    expect(body.data.available).toBe(true);
+    expect(body.data.reason).toBeNull();
+    expect(body.data.window).toMatchObject({ requests: 1, status429: 1, responseBytes: 64, lastErrorCode: 'PROFILE_READ_CONNECTION' });
+  });
+
+  it('静态路径优先于 :patientRef：/transport 不被当成患者引用', async () => {
+    const res = await get('/api/v1/patient-profile/transport', token(['doctor'], ['patient_profile:read']));
+    const body = (await res.json()) as Envelope<unknown>;
+    expect(Object.keys(body.data as Record<string, unknown>)).not.toContain('snapshot');
+    expect(Object.keys(body.data as Record<string, unknown>)).toContain('available');
+  });
+});
+
