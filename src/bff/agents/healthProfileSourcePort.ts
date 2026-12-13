@@ -1,0 +1,293 @@
+/**
+ * 健康画像域 · 数据源端口契约（S31-C1：为「FHIR 网关 vs 直连只读库」拍板做**无决策前提**的工程准备）
+ *
+ * 定位：把「取画像原始包」抽象成一个端口（port），让拍板结果只体现为**换一行装配**
+ * （`resolveHealthProfileSourcePort` 的 kind），而不是重构。本模块**不选型、不预设**：
+ *  - `memory` → 零 IO 演示源（`MemoryHealthProfileSource` 适配）；
+ *  - `test-db-readonly` → 只读库源（`TestDbReadOnlyHealthProfileSource` 适配，铁律不变）；
+ *  - `fhir-gateway` → HTTP 契约**桩**：只声明方法/路径/超时/鉴权头占位与错误码映射，
+ *    **零网络调用**；未配置抛 `SOURCE_NOT_CONFIGURED`，已配置但仍抛 `SOURCE_NOT_IMPLEMENTED`
+ *    （传输层等拍板后再写，避免半成品偷偷发请求）。
+ *
+ * 共同不变量（`tests/unit/healthProfileSourcePort.test.ts` 对三个实现逐一断言）：
+ *  1) fail-closed：配置非法/缺失一律显式抛错，绝不静默降级成「看起来能用」的数据源；
+ *  2) 零写入：实现侧不得产生写语句/写方法（只读事务 + 语句白名单 + HTTP 只用 GET）；
+ *  3) 超时上限：`descriptor.timeoutMs` ∈ (0, PROFILE_READ_TIMEOUT_MAX_MS]，超上限回落默认；
+ *  4) 错误分类一致：任何失败都收敛成 `HealthProfileSourceError`，且 `classifyProfileReadFailure`
+ *     能归入既有六类原因码（不新增「未分类」通道）。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import {
+  type HealthProfileBundleRead,
+  type HealthProfileSource,
+  HealthProfileSourceError,
+  type HealthProfileSourceErrorCode,
+  isHealthProfileSourceError,
+  PROFILE_READ_TIMEOUT_MAX_MS,
+  type ProfileReadLimits,
+  type ProfileSourceKind,
+  resolveProfileReadLimits,
+} from './healthProfileSource.js';
+
+export type HealthProfilePortKind = ProfileSourceKind | 'fhir-gateway';
+
+/** 传输方式：零 IO / PG 只读事务 / FHIR HTTP（桩阶段尚未发出） */
+export type HealthProfileTransport = 'none' | 'pg-readonly' | 'http-fhir';
+
+export type HealthProfileAuthMode = 'none' | 'bearer-token';
+
+export interface HealthProfileSourceDescriptor {
+  readonly kind: HealthProfilePortKind;
+  /** 是否已具备可用配置（false 时 read() 必抛 SOURCE_NOT_CONFIGURED / 构造期抛错） */
+  readonly configured: boolean;
+  readonly transport: HealthProfileTransport;
+  readonly authMode: HealthProfileAuthMode;
+  readonly timeoutMs: number;
+  readonly maxRows: number;
+  /** 只读承诺（所有实现一致；测试逐一断言） */
+  readonly writePolicy: 'read-only';
+}
+
+export interface HealthProfileSourcePort {
+  readonly descriptor: HealthProfileSourceDescriptor;
+  /**
+   * 取「快照前的原始包 + 元信息」。
+   * `asOf` 为本次读取口径时点（ISO-8601）：直连库实现用于审计对齐，网关实现用作 `asOf` 查询参数。
+   */
+  read(patientRef: string, asOf: string): Promise<HealthProfileBundleRead>;
+}
+
+/** 患者引用口径（与路由 `PATIENT_REF_RE` 一致）：字母数字与 . _ : -，长度 1-64 */
+const PATIENT_REF_RE = /^[A-Za-z0-9._:-]{1,64}$/;
+
+export function assertPortPatientRef(patientRef: string): void {
+  if (!PATIENT_REF_RE.test(patientRef)) {
+    throw new HealthProfileSourceError('PROFILE_READ_QUERY', `patientRef 非法：${JSON.stringify(patientRef)}`);
+  }
+}
+
+export function assertPortAsOf(asOf: string): void {
+  if (typeof asOf !== 'string' || asOf.trim() === '' || Number.isNaN(Date.parse(asOf))) {
+    throw new HealthProfileSourceError('PROFILE_READ_QUERY', `asOf 必须是 ISO-8601 时点，收到 ${JSON.stringify(asOf)}`);
+  }
+}
+
+/** 超时上限不变量：descriptor 与 limits 必须落在 (0, 上限] */
+function assertTimeoutBound(limits: ProfileReadLimits): ProfileReadLimits {
+  if (!Number.isInteger(limits.timeoutMs) || limits.timeoutMs <= 0 || limits.timeoutMs > PROFILE_READ_TIMEOUT_MAX_MS) {
+    throw new HealthProfileSourceError(
+      'PROFILE_READ_TIMEOUT',
+      `超时配置越界：${limits.timeoutMs}ms（允许范围 1..${PROFILE_READ_TIMEOUT_MAX_MS}）`,
+    );
+  }
+  if (!Number.isInteger(limits.maxRows) || limits.maxRows <= 0) {
+    throw new HealthProfileSourceError('PROFILE_READ_LIMIT_EXCEEDED', `行数上限非法：${limits.maxRows}`);
+  }
+  return limits;
+}
+
+// ---------------------------------------------------------------------------
+// 既有实现的端口适配（不改既有类，只加一层「同一契约」外壳：拍板后换装配即可）
+// ---------------------------------------------------------------------------
+
+const ADAPTER_DESCRIPTOR: Record<ProfileSourceKind, Omit<HealthProfileSourceDescriptor, 'timeoutMs' | 'maxRows'>> = {
+  memory: { kind: 'memory', configured: true, transport: 'none', authMode: 'none', writePolicy: 'read-only' },
+  'test-db-readonly': {
+    kind: 'test-db-readonly',
+    configured: true,
+    transport: 'pg-readonly',
+    authMode: 'none',
+    writePolicy: 'read-only',
+  },
+};
+
+export class SourceAdapterPort implements HealthProfileSourcePort {
+  readonly descriptor: HealthProfileSourceDescriptor;
+
+  constructor(
+    private readonly source: HealthProfileSource,
+    limits: ProfileReadLimits = resolveProfileReadLimits(),
+  ) {
+    const bounded = assertTimeoutBound(limits);
+    this.descriptor = {
+      ...ADAPTER_DESCRIPTOR[source.kind],
+      timeoutMs: bounded.timeoutMs,
+      maxRows: bounded.maxRows,
+    };
+  }
+
+  async read(patientRef: string, asOf: string): Promise<HealthProfileBundleRead> {
+    assertPortPatientRef(patientRef);
+    assertPortAsOf(asOf);
+    return this.source.read(patientRef);
+  }
+}
+
+/** 把任意既有实现包成端口（拍板前/后的装配差异只在这里） */
+export function asHealthProfileSourcePort(
+  source: HealthProfileSource,
+  limits?: ProfileReadLimits,
+): HealthProfileSourcePort {
+  return new SourceAdapterPort(source, limits);
+}
+
+// ---------------------------------------------------------------------------
+// FHIR 网关桩：HTTP 契约 + 错误码映射（零网络调用）
+// ---------------------------------------------------------------------------
+
+/** 网关 HTTP 契约（**声明**，不执行；传输层等拍板） */
+export const FHIR_GATEWAY_HTTP_CONTRACT = {
+  method: 'GET',
+  /** FHIR R4 `$everything` 操作：取该患者的整包（等价现有「取整包」能力） */
+  pathTemplate: '/Patient/{patientRef}/$everything',
+  queryParams: ['asOf'] as const,
+  accept: 'application/fhir+json',
+  /** 鉴权头占位：真实令牌由 `FHIR_GATEWAY_TOKEN` 注入，日志/描述里一律以 `***` 呈现 */
+  authHeader: 'Authorization',
+  authScheme: 'Bearer',
+  /** 只读承诺：唯一允许的方法 */
+  allowedMethods: ['GET'] as const,
+} as const;
+
+/** 网关 HTTP 状态 → 既有错误码（**错误分类一致**不变量的唯一出口） */
+export const FHIR_GATEWAY_STATUS_TO_CODE: Readonly<Record<number, HealthProfileSourceErrorCode>> = {
+  400: 'PROFILE_READ_QUERY',
+  401: 'SOURCE_NOT_CONFIGURED',
+  403: 'SOURCE_NOT_CONFIGURED',
+  404: 'PROFILE_READ_QUERY',
+  408: 'PROFILE_READ_TIMEOUT',
+  429: 'PROFILE_READ_CONNECTION',
+  500: 'PROFILE_READ_CONNECTION',
+  502: 'PROFILE_READ_CONNECTION',
+  503: 'PROFILE_READ_CONNECTION',
+  504: 'PROFILE_READ_CONNECTION',
+};
+
+export function mapFhirGatewayStatus(status: number): HealthProfileSourceErrorCode {
+  return FHIR_GATEWAY_STATUS_TO_CODE[status] ?? 'PROFILE_READ_QUERY';
+}
+
+export interface FhirGatewayOptions {
+  readonly baseUrl?: string | null;
+  readonly token?: string | null;
+  readonly limits?: ProfileReadLimits;
+}
+
+export interface FhirGatewayRequestPlan {
+  readonly method: 'GET';
+  readonly url: string;
+  readonly headers: { readonly Accept: string; readonly Authorization: string };
+  readonly timeoutMs: number;
+}
+
+/**
+ * FHIR 网关实现（**桩**）：只产出「请求计划」，绝不发请求。
+ * - 未配置（缺 baseUrl/令牌或 baseUrl 非 http(s)）→ 构造期 `configured=false`，read() 抛 `SOURCE_NOT_CONFIGURED`；
+ * - 已配置 → read() 抛 `SOURCE_NOT_IMPLEMENTED`，并在消息里给出应发请求的方法/路径（不含令牌）。
+ */
+export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
+  readonly descriptor: HealthProfileSourceDescriptor;
+  private readonly baseUrl: string;
+  private readonly token: string;
+
+  constructor(options: FhirGatewayOptions = {}) {
+    const limits = assertTimeoutBound(options.limits ?? resolveProfileReadLimits());
+    const rawBase = (options.baseUrl ?? '').trim().replace(/\/+$/, '');
+    const token = (options.token ?? '').trim();
+    const baseOk = /^https?:\/\/[^\s]+$/i.test(rawBase);
+    this.baseUrl = rawBase;
+    this.token = token;
+    this.descriptor = {
+      kind: 'fhir-gateway',
+      configured: baseOk && token !== '',
+      transport: 'http-fhir',
+      authMode: 'bearer-token',
+      timeoutMs: limits.timeoutMs,
+      maxRows: limits.maxRows,
+      writePolicy: 'read-only',
+    };
+  }
+
+  /** 纯函数：产出请求计划（不触碰网络；Authorization 只给占位 `Bearer ***`） */
+  buildRequestPlan(patientRef: string, asOf: string): FhirGatewayRequestPlan {
+    assertPortPatientRef(patientRef);
+    assertPortAsOf(asOf);
+    const path = FHIR_GATEWAY_HTTP_CONTRACT.pathTemplate.replace('{patientRef}', encodeURIComponent(patientRef));
+    const query = `${FHIR_GATEWAY_HTTP_CONTRACT.queryParams[0]}=${encodeURIComponent(asOf)}`;
+    return {
+      method: FHIR_GATEWAY_HTTP_CONTRACT.method,
+      url: `${this.baseUrl}${path}?${query}`,
+      headers: {
+        Accept: FHIR_GATEWAY_HTTP_CONTRACT.accept,
+        Authorization: `${FHIR_GATEWAY_HTTP_CONTRACT.authScheme} ***`,
+      },
+      timeoutMs: this.descriptor.timeoutMs,
+    };
+  }
+
+  async read(patientRef: string, asOf: string): Promise<HealthProfileBundleRead> {
+    assertPortPatientRef(patientRef);
+    assertPortAsOf(asOf);
+    if (!this.descriptor.configured) {
+      throw new HealthProfileSourceError(
+        'SOURCE_NOT_CONFIGURED',
+        'FHIR 网关未配置：需同时提供 FHIR_GATEWAY_BASE_URL（http/https）与 FHIR_GATEWAY_TOKEN；本桩不发起任何网络请求',
+      );
+    }
+    const plan = this.buildRequestPlan(patientRef, asOf);
+    throw new HealthProfileSourceError(
+      'SOURCE_NOT_IMPLEMENTED',
+      `FHIR 网关传输层尚未实现（桩实现零网络调用）：${plan.method} ${plan.url} 超时 ${plan.timeoutMs}ms`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 装配工厂（拍板点：只改这里的 kind；默认仍为 memory，不改变现网行为）
+// ---------------------------------------------------------------------------
+
+export interface HealthProfilePortEnv {
+  readonly kind?: string | null;
+  readonly source?: HealthProfileSource | null;
+  readonly fhirBaseUrl?: string | null;
+  readonly fhirToken?: string | null;
+  readonly limits?: ProfileReadLimits;
+}
+
+/**
+ * 按 kind 装配端口。
+ * - 未指定或 `memory` → 既有内存源适配（默认）；
+ * - `test-db-readonly` → 既有只读库源适配（须由调用方注入已构造的实例，铁律在构造期已校验）；
+ * - `fhir-gateway` → FHIR 网关桩（零网络）；
+ * - 其它取值 → 构造期抛 `INVALID_CONNECTION_STRING`（不静默降级）。
+ */
+export function resolveHealthProfileSourcePort(env: HealthProfilePortEnv): HealthProfileSourcePort {
+  const kind = (env.kind ?? '').trim().toLowerCase();
+  if (kind === '' || kind === 'memory') {
+    if (env.source === null || env.source === undefined) {
+      throw new HealthProfileSourceError('INVALID_CONNECTION_STRING', 'memory 端口需要注入内存源实例（显式装配，不隐式兜底）');
+    }
+    return asHealthProfileSourcePort(env.source, env.limits);
+  }
+  if (kind === 'test-db-readonly') {
+    if (env.source?.kind !== 'test-db-readonly') {
+      throw new HealthProfileSourceError('INVALID_CONNECTION_STRING', 'test-db-readonly 端口需要注入已构造的只读库源实例');
+    }
+    return asHealthProfileSourcePort(env.source, env.limits);
+  }
+  if (kind === 'fhir-gateway') {
+    return new FhirGatewayHealthProfileSource({
+      baseUrl: env.fhirBaseUrl ?? process.env.FHIR_GATEWAY_BASE_URL ?? null,
+      token: env.fhirToken ?? process.env.FHIR_GATEWAY_TOKEN ?? null,
+      limits: env.limits,
+    });
+  }
+  throw new HealthProfileSourceError('INVALID_CONNECTION_STRING', `未知端口 kind="${env.kind}"；只支持 memory / test-db-readonly / fhir-gateway`);
+}
+
+/** 失败是否已收敛（供端口契约测试与路由共用，避免「裸字符串」漏网） */
+export function isPortFailure(error: unknown): boolean {
+  return isHealthProfileSourceError(error);
+}

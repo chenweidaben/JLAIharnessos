@@ -42,7 +42,10 @@ export type HealthProfileSourceErrorCode =
   | 'PROFILE_READ_QUERY'
   | 'PROFILE_READ_LIMIT_EXCEEDED'
   | 'PROFILE_READ_CLOSE'
-  | 'PROFILE_READ_SOURCE_CLOSED';
+  | 'PROFILE_READ_SOURCE_CLOSED'
+  // S31-C1 可插拔端口：FHIR 网关桩（未配置 / 未实现均显式抛错，不发起任何网络请求）
+  | 'SOURCE_NOT_CONFIGURED'
+  | 'SOURCE_NOT_IMPLEMENTED';
 
 export class HealthProfileSourceError extends Error {
   readonly code: HealthProfileSourceErrorCode;
@@ -100,6 +103,12 @@ export const PROFILE_READ_DEFAULTS = {
   maxRows: 500,
 } as const;
 
+/**
+ * 超时硬上限（S31-C1「超时上限」不变量）：任何实现都不得配置超过 30s 的单次读取超时，
+ * 超过上限按「非法取值」处理回落默认值——避免一次慢上游把 BFF 线程/连接拖到分钟级。
+ */
+export const PROFILE_READ_TIMEOUT_MAX_MS = 30_000;
+
 export interface ProfileReadLimits {
   readonly timeoutMs: number;
   readonly maxRows: number;
@@ -109,14 +118,15 @@ export interface ProfileReadLimits {
 export function resolveProfileReadLimits(
   env: Record<string, string | undefined> = process.env,
 ): ProfileReadLimits {
-  const parsePositive = (raw: string | undefined, fallback: number): number => {
+  const parsePositive = (raw: string | undefined, fallback: number, max?: number): number => {
     if (raw === undefined) return fallback;
     const value = Number(raw.trim());
     if (!Number.isFinite(value) || !Number.isInteger(value) || value <= 0) return fallback;
+    if (max !== undefined && value > max) return fallback;
     return value;
   };
   return {
-    timeoutMs: parsePositive(env.PROFILE_READ_TIMEOUT_MS, PROFILE_READ_DEFAULTS.timeoutMs),
+    timeoutMs: parsePositive(env.PROFILE_READ_TIMEOUT_MS, PROFILE_READ_DEFAULTS.timeoutMs, PROFILE_READ_TIMEOUT_MAX_MS),
     maxRows: parsePositive(env.PROFILE_READ_MAX_ROWS, PROFILE_READ_DEFAULTS.maxRows),
   };
 }
@@ -177,7 +187,8 @@ export interface ProfileReadFailure {
 
 const CONNECTION_ERROR_HINTS = /(econnrefused|econnreset|epipe|timeout|timed out|terminated|connection|socket|closed|not connected)/i;
 
-function isHealthProfileSourceError(value: unknown): value is HealthProfileSourceError {
+/** 是否为数据源错误（S31-C1：端口层与本模块共用同一判定，避免两处 `instanceof` 口径漂移） */
+export function isHealthProfileSourceError(value: unknown): value is HealthProfileSourceError {
   return value instanceof HealthProfileSourceError;
 }
 
@@ -199,6 +210,11 @@ export function classifyProfileReadFailure(error: unknown): ProfileReadFailure {
         return { reason: 'CLOSE', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像数据源关闭异常' };
       case 'PROFILE_READ_SOURCE_CLOSED':
         return { reason: 'SOURCE_CLOSED', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像数据源已关闭，请重试或重启服务' };
+      // S31-C1：网关未配置属「服务未就绪」（503，可配而不可用）；未实现属内部错误（500，代码缺陷）
+      case 'SOURCE_NOT_CONFIGURED':
+        return { reason: 'CONNECTION', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像 FHIR 网关未配置（缺 baseUrl 或令牌）' };
+      case 'SOURCE_NOT_IMPLEMENTED':
+        return { reason: 'QUERY', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: '画像 FHIR 网关传输层尚未实现（桩实现零网络调用）' };
       default:
         return { reason: 'QUERY', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: message };
     }

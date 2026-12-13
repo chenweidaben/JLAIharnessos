@@ -23,7 +23,7 @@ import {
   parseRunbookEnvNames,
   RUNBOOK_PATH,
 } from '../../scripts/ci/healthProfileRunbookPolicy';
-import { PROFILE_READ_FAILURE_REASONS } from '../../src/bff/agents/healthProfileSource';
+import { PROFILE_READ_FAILURE_REASONS, PROFILE_READ_TIMEOUT_MAX_MS } from '../../src/bff/agents/healthProfileSource';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 
@@ -39,7 +39,7 @@ describe('S30-C2 画像域运维手册 · 开关登记双向棘轮', () => {
     expect(result.documentedEnvNames.length).toBe(result.codeEnvNames.length);
   });
 
-  it('矩阵登记了他域必需开关：数据源 / 读护栏 / 映射 / 访问审计', () => {
+  it('矩阵登记了他域必需开关：数据源 / 读护栏 / 映射 / 访问审计 / FHIR 网关桩', () => {
     const names = parseRunbookEnvNames(readRunbook());
     for (const name of [
       'HEALTH_PROFILE_SOURCE',
@@ -48,10 +48,19 @@ describe('S30-C2 画像域运维手册 · 开关登记双向棘轮', () => {
       'PROFILE_READ_MAX_ROWS',
       'MEDMUSE_FHIR_MAPPING',
       'MEDMUSE_PROFILE_ACCESS_LOG',
+      'FHIR_GATEWAY_BASE_URL',
+      'FHIR_GATEWAY_TOKEN',
     ]) {
       expect(names).toContain(name);
     }
-    expect(names.length).toBe(6);
+    expect(names.length).toBe(8);
+  });
+
+  it('超时硬上限写进手册：30000 上限与「超过即回落」与代码常量一致', () => {
+    const doc = readRunbook();
+    expect(PROFILE_READ_TIMEOUT_MAX_MS).toBe(30_000);
+    expect(doc).toContain('`30000`（硬上限）');
+    expect(doc).toContain('超过 30000** 一律回落默认');
   });
 
   it('默认值即生产口径：矩阵里 3000 / 500 / off / memory 逐字出现', () => {
@@ -61,6 +70,9 @@ describe('S30-C2 画像域运维手册 · 开关登记双向棘轮', () => {
     expect(doc).toContain('| `MEDMUSE_FHIR_MAPPING` | `off` |');
     expect(doc).toContain('| `MEDMUSE_PROFILE_ACCESS_LOG` | `off` |');
     expect(doc).toContain('| `HEALTH_PROFILE_SOURCE` | `memory`');
+    // FHIR 网关桩两个开关默认「未配置」，不在矩阵里写成已启用
+    expect(doc).toContain('| `FHIR_GATEWAY_BASE_URL` | 空（未配置） |');
+    expect(doc).toContain('| `FHIR_GATEWAY_TOKEN` | 空（未配置） |');
   });
 
   it('六类读失败原因码在处置表里逐行出现，且 503/500 划分与代码一致', () => {
@@ -119,6 +131,8 @@ describe('S30-C2 画像域运维手册 · 开关登记双向棘轮', () => {
 
   it('代码扫描出的开关全集稳定（新增开关会让本用例与 runbook 断言同时变红）', () => {
     expect(collectProfileEnvNames(REPO_ROOT)).toEqual([
+      'FHIR_GATEWAY_BASE_URL',
+      'FHIR_GATEWAY_TOKEN',
       'HEALTH_PROFILE_SOURCE',
       'MEDMUSE_FHIR_MAPPING',
       'MEDMUSE_PROFILE_ACCESS_LOG',

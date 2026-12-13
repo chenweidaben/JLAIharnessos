@@ -78,6 +78,8 @@ missing 项结构字段：`dimension`、`code`、`detail`
 
 默认上限：`PROFILE_READ_TIMEOUT_MS=3000`、`PROFILE_READ_MAX_ROWS=500`；取值非法（空串 / 0 / 负数 / 小数 / 非数字）一律回落默认，超限一律 `TRUNCATED` 而非静默截断。
 
+超时硬上限：`PROFILE_READ_TIMEOUT_MS` 超过 `30000`（ms）按非法取值处理回落默认——任何实现都不得把单次画像读取拖到 30s 以上。
+
 ## 5. 标签 v1 registry（9 键）
 
 | 键 | 维度 | 展示名 | 状态 | 敏感 | 二次授权 | 派生字段 | 口径摘要 |
@@ -91,6 +93,7 @@ missing 项结构字段：`dimension`、`code`、`detail`
 | `diagnoses:acute_condition:v1` | `diagnoses` | 急性发作诊断 | `reserved` | 否 | 否 | `code`、`onsetDate`、`clinicalStatus` | 结构已登记；急性判定口径待定义。 |
 | `labs:trend_worsening:v1` | `labs` | 检验趋势恶化 | `reserved` | 否 | 否 | `code`、`value`、`unit`、`effectiveAt` | 依赖跨日期纵向数据，本版不实现；结构预登记。 |
 | `followups:overdue:v1` | `followups` | 逾期随访 | `reserved` | 否 | 否 | `plannedAt`、`status` | 结构已登记；逾期阈值口径待定义。 |
+以上 9 行由服务端 registry 派生出口 `buildProfileLabelRegistryExport()` 生成（按维度 demographics=1 / diagnoses=2 / medications=1 / labs=2 / followups=2 / risk=1；按状态 defined=4 / reserved=5 / deprecated=0）——新增标签只要登记进 registry，本表与所有服务端标签输出自动跟上，不存在第二份硬编码清单。
 
 标签迁移失败码（3）：
 
@@ -154,7 +157,7 @@ window 键（8 个，顺序即契约；近窗容量 50 次读）：
 | 2 | `maxRows` | 本次读取生效的行数上限（PROFILE_READ_MAX_ROWS 或默认值） |
 | 3 | `nearLimit` | rows ≥ maxRows × 接近阈值时为 true（阈值固定 0.8，服务端整数比较判定，前端不重算） |
 
-接近上限阈值：`PROFILE_NEAR_LIMIT_RATIO=0.8`（判定为整数比较 `rows*10 >= maxRows*8`，无浮点误差；`maxRows<=0` 时恒 false）。上限与超时默认值：`PROFILE_READ_MAX_ROWS=500`、`PROFILE_READ_TIMEOUT_MS=3000`（非法取值一律回落默认）。
+接近上限阈值：`PROFILE_NEAR_LIMIT_RATIO=0.8`（判定为整数比较 `rows*10 >= maxRows*8`，无浮点误差；`maxRows<=0` 时恒 false）。上限与超时默认值：`PROFILE_READ_MAX_ROWS=500`、`PROFILE_READ_TIMEOUT_MS=3000`（非法取值一律回落默认；超时另有硬上限 `30000`ms，超过同样回落默认）。
 
 `read` 段**不含** `truncated` 布尔：超限一律以 `TRUNCATED` 失败码表达（HTTP 500、不返回任何快照），因此不存在「截断但标记为完整」的数据形态；`read` 段为 `null` 时表示数据源无行概念（内存源），前端不得推断接近上限。
 

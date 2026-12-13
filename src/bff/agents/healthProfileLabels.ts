@@ -169,6 +169,91 @@ export function listSensitiveProfileLabels(): readonly ProfileLabelDefinition[] 
 }
 
 // ---------------------------------------------------------------------------
+// registry 元信息出口（S31-C3：服务端一切「标签相关输出」都从这里派生，禁止硬编码标签字面量）
+// ---------------------------------------------------------------------------
+
+export interface ProfileLabelRegistryExportRow {
+  readonly key: string;
+  readonly dimension: ProfileDimension;
+  readonly slug: string;
+  readonly version: string;
+  readonly displayName: string;
+  readonly definition: string;
+  readonly sourceFields: readonly string[];
+  readonly sensitive: boolean;
+  readonly requiresSecondaryAuth: boolean;
+  readonly status: ProfileLabelStatus;
+}
+
+export interface ProfileLabelRegistryExport {
+  readonly registryVersion: string;
+  readonly count: number;
+  /** 逐行元信息（顺序与入参一致，即 registry 登记顺序） */
+  readonly labels: readonly ProfileLabelRegistryExportRow[];
+  readonly byDimension: Readonly<Record<string, number>>;
+  readonly byStatus: Readonly<Record<ProfileLabelStatus, number>>;
+}
+
+/**
+ * 由 registry 派生「元信息出口」（纯函数、可注入标签数组）。
+ *
+ * 为什么做成可注入：棘轮测试会给它喂一个**额外的**标签定义，若出口里没有自动出现该标签，
+ * 说明有人把出口写成了硬编码清单 —— 那就不是「同源」了。
+ *
+ * fail-closed：登记的 key 必须恰好等于 `{dimension}:{slug}:{version}`，且 version 必须是当前
+ * registry 版本；任何一条自相矛盾都直接抛错（不允许出口里出现「看起来像标签」的脏键）。
+ */
+export function buildProfileLabelRegistryExport(
+  labels: readonly ProfileLabelDefinition[] = listProfileLabels(),
+): ProfileLabelRegistryExport {
+  const byDimension: Record<string, number> = {};
+  const byStatus: Record<ProfileLabelStatus, number> = { defined: 0, reserved: 0, deprecated: 0 };
+  const rows: ProfileLabelRegistryExportRow[] = [];
+  const seen = new Set<string>();
+
+  for (const label of labels) {
+    // 先取到宽类型局部变量：`version` 的字面量类型在 `!==` 分支里会被收窄成 never，
+    // 收窄后拼进模板串会触发 restrict-template-expressions（不是放宽规则，是换写法）
+    const labelKey: string = label.key;
+    const labelVersion: string = label.version;
+    const composed = `${label.dimension}:${label.slug}:${labelVersion}`;
+    if (composed !== labelKey) {
+      throw new Error(`[health-profile-labels] registry 键自相矛盾：key="${labelKey}" 与 ${composed} 不一致`);
+    }
+    if (labelVersion !== PROFILE_LABEL_REGISTRY_VERSION) {
+      throw new Error(`[health-profile-labels] registry 混入非当前版本标签：${labelKey}（当前 ${PROFILE_LABEL_REGISTRY_VERSION}）`);
+    }
+    if (seen.has(labelKey)) {
+      throw new Error(`[health-profile-labels] registry 重复登记：${labelKey}`);
+    }
+    seen.add(labelKey);
+    byDimension[label.dimension] = (byDimension[label.dimension] ?? 0) + 1;
+    byStatus[label.status] += 1;
+    rows.push({
+      key: label.key,
+      dimension: label.dimension,
+      slug: label.slug,
+      version: label.version,
+      displayName: label.displayName,
+      definition: label.definition,
+      sourceFields: label.sourceFields,
+      sensitive: label.sensitive,
+      requiresSecondaryAuth: label.requiresSecondaryAuth,
+      status: label.status,
+    });
+  }
+
+  return {
+    registryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+    count: rows.length,
+    labels: rows,
+    byDimension,
+    byStatus,
+  };
+}
+
+
+// ---------------------------------------------------------------------------
 // 版本迁移：v0 → v1
 // ---------------------------------------------------------------------------
 

@@ -10,10 +10,12 @@
 | --- | --- | --- | --- |
 | `HEALTH_PROFILE_SOURCE` | `memory`（空串等同 memory） | 逐字 `test-db-readonly` 才切真实只读源；`memory`/空串用内存源；其它取值在构造期抛 `INVALID_CONNECTION_STRING`（**不静默降级**） | 决定画像数据来自内存演示包还是测试库只读源 |
 | `TEST_DATABASE_URL` | 无默认（未设置即不可用） | 仅 `HEALTH_PROFILE_SOURCE=test-db-readonly` 时必需；库名必须是 `jl_s10_it`，且不得与仓库 `.env` 中同串（构造期 fail-closed） | 只读源连接串；指向其它库（尤其 `jlmedaios`）一律拒绝启动该数据源 |
-| `PROFILE_READ_TIMEOUT_MS` | `3000` | 正整数才生效；空串 / 0 / 负数 / 小数 / 非数字一律回落默认 | 单次读取整体超时；超时即 `TIMEOUT`（HTTP 503）并主动释放执行器 |
+| `PROFILE_READ_TIMEOUT_MS` | `3000` | 正整数且 ≤ `30000`（硬上限）才生效；空串 / 0 / 负数 / 小数 / 非数字 / **超过 30000** 一律回落默认（不放大上限） | 单次读取整体超时；超时即 `TIMEOUT`（HTTP 503）并主动释放执行器 |
 | `PROFILE_READ_MAX_ROWS` | `500` | 正整数才生效；非法值回落默认 | 单条查询行数上限；超过即 `TRUNCATED`（HTTP 500，拒绝返回截断结果） |
 | `MEDMUSE_FHIR_MAPPING` | `off` | 逐字 `enforce`（大小写不敏感）才开启强制映射校验；其余取值（含拼写错误、空串）一律 `off` | `enforce` 时按 FHIR R4 映射并产出 `UNSUPPORTED_RESOURCE`/`INVALID_FIELD` 等原因码；`off` 时为原样口径 |
 | `MEDMUSE_PROFILE_ACCESS_LOG` | `off` | 逐字 `on`（大小写不敏感）才开启；其余取值一律 `off` | `on` 时每次访问向进程日志写一行 `profile_access` JSON（患者引用只以 `sha256:` 哈希出现，不含原文/姓名/证件号/电话/生日）；**不写 `audit.*`** |
+| `FHIR_GATEWAY_BASE_URL` | 空（未配置） | 仅在 FHIR 网关端口（`kind=fhir-gateway`，**默认未装配**）被使用时才读取；须 `http://` 或 `https://` 开头，且与 `FHIR_GATEWAY_TOKEN` **同时**非空才算已配置 | 本阶段为**桩**：即使已配置也只产出请求计划（`GET /Patient/{patientRef}/$everything?asOf=`）并抛 `SOURCE_NOT_IMPLEMENTED`，**零网络调用**；未配置抛 `SOURCE_NOT_CONFIGURED`（归入 `CONNECTION`/503） |
+| `FHIR_GATEWAY_TOKEN` | 空（未配置） | 同上；令牌只用于 `Authorization: Bearer` 头占位，日志/异常消息里一律呈现为 `Bearer ***` | 不得写入日志/简报/工单；轮换按「改开关」流程，改后重启 BFF |
 
 矩阵之外的编译期常量（改这些要发版，不是改环境变量）：
 - `PROFILE_READ_METRICS_WINDOW_SIZE=50`（读路径近窗容量，按读次数滚动）
@@ -57,7 +59,7 @@
    git -C D:\jianlan-repos\JLAIharnessos reset --hard <旧提交SHA>
    ```
 3. **验证**：`git rev-parse HEAD` 与三端 `git ls-remote origin/mirror refs/heads/consult-agent-m86` 逐字一致后，跑一次根 tsc + `bun run scripts/ci/gen-health-profile-contract-doc.ts --check` + `profile-a` 集成批次。
-4. **开关回滚**（先于代码回滚，成本最低）：`MEDMUSE_FHIR_MAPPING` 置回 `off`、`MEDMUSE_PROFILE_ACCESS_LOG` 置回 `off`、`HEALTH_PROFILE_SOURCE` 置回 `memory`，重启 BFF。三者默认即为生产口径，回滚等于「不显式设置」。
+4. **开关回滚**（先于代码回滚，成本最低）：`MEDMUSE_FHIR_MAPPING` 置回 `off`、`MEDMUSE_PROFILE_ACCESS_LOG` 置回 `off`、`HEALTH_PROFILE_SOURCE` 置回 `memory`，重启 BFF。三者默认即为生产口径，回滚等于「不显式设置」。FHIR 网关桩（`FHIR_GATEWAY_BASE_URL` / `FHIR_GATEWAY_TOKEN`）默认未配置且默认未装配（`kind` 仍为 `memory`），回滚同样等于「不设置」。
 5. **不可回退项（改代码/改数据也无法撤回）**：
    - 已推送到 origin/mirror 的提交历史（只能 `revert` 追加，不得改写）；
    - 任何已在院内产生影响的对外通告（需人工二次通告更正）；

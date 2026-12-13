@@ -29,12 +29,13 @@ import {
   type ProfileSnapshotKey,
 } from '../../src/bff/agents/healthProfileContract.js';
 import { PROFILE_DIMENSIONS } from '../../src/bff/agents/healthProfile.js';
-import { listProfileLabels, PROFILE_LABEL_REGISTRY_VERSION } from '../../src/bff/agents/healthProfileLabels.js';
+import { buildProfileLabelRegistryExport, PROFILE_LABEL_REGISTRY_VERSION, type ProfileLabelRegistryExport } from '../../src/bff/agents/healthProfileLabels.js';
 import {
   PROFILE_NEAR_LIMIT_RATIO,
   PROFILE_READ_DEFAULTS,
   PROFILE_READ_FAILURE_REASONS,
   PROFILE_READ_STATS_KEYS,
+  PROFILE_READ_TIMEOUT_MAX_MS,
   type ProfileReadFailureReason,
   type ProfileReadStatsKey,
 } from '../../src/bff/agents/healthProfileSource.js';
@@ -147,9 +148,33 @@ function table(headers: readonly string[], rows: readonly (readonly string[])[])
   return [head, sep, body].join('\n');
 }
 
+/** §5 标签 registry 段：**只吃** `buildProfileLabelRegistryExport()` 的派生结果（可注入标签做反证） */
+export function renderLabelRegistrySection(registry: ProfileLabelRegistryExport): string[] {
+  const byDimension = Object.entries(registry.byDimension)
+    .map(([dimension, count]) => `${dimension}=${count}`)
+    .join(' / ');
+  return [
+    table(
+      ['键', '维度', '展示名', '状态', '敏感', '二次授权', '派生字段', '口径摘要'],
+      registry.labels.map((l) => [
+        `\`${l.key}\``,
+        `\`${l.dimension}\``,
+        l.displayName,
+        `\`${l.status}\``,
+        l.sensitive ? '是' : '否',
+        l.requiresSecondaryAuth ? '是（仅标记，不参与鉴权）' : '否',
+        l.sourceFields.map((f) => `\`${f}\``).join('、'),
+        l.definition.replace(/\|/g, '\\|'),
+      ]),
+    ),
+    `以上 ${registry.count} 行由服务端 registry 派生出口 \`buildProfileLabelRegistryExport()\` 生成（按维度 ${byDimension}；按状态 defined=${registry.byStatus.defined} / reserved=${registry.byStatus.reserved} / deprecated=${registry.byStatus.deprecated}）——新增标签只要登记进 registry，本表与所有服务端标签输出自动跟上，不存在第二份硬编码清单。`,
+  ];
+}
+
 /** 生成文档全文（纯函数：同输入必同输出，无时间戳、无环境依赖） */
 export function renderHealthProfileContractDoc(): string {
-  const labels = listProfileLabels();
+  const labelRegistry = buildProfileLabelRegistryExport();
+  const labels = labelRegistry.labels;
   const lines: string[] = [];
 
   lines.push('# 健康画像契约（自动生成片段）');
@@ -203,22 +228,12 @@ export function renderHealthProfileContractDoc(): string {
   lines.push('');
   lines.push(`默认上限：\`PROFILE_READ_TIMEOUT_MS=${PROFILE_READ_DEFAULTS.timeoutMs}\`、\`PROFILE_READ_MAX_ROWS=${PROFILE_READ_DEFAULTS.maxRows}\`；取值非法（空串 / 0 / 负数 / 小数 / 非数字）一律回落默认，超限一律 \`TRUNCATED\` 而非静默截断。`);
   lines.push('');
+  lines.push(`超时硬上限：\`PROFILE_READ_TIMEOUT_MS\` 超过 \`${PROFILE_READ_TIMEOUT_MAX_MS}\`（ms）按非法取值处理回落默认——任何实现都不得把单次画像读取拖到 30s 以上。`);
+  lines.push('');
 
   lines.push(`## 5. 标签 v1 registry（${labels.length} 键）`);
   lines.push('');
-  lines.push(table(
-    ['键', '维度', '展示名', '状态', '敏感', '二次授权', '派生字段', '口径摘要'],
-    labels.map((l) => [
-      `\`${l.key}\``,
-      `\`${l.dimension}\``,
-      l.displayName,
-      `\`${l.status}\``,
-      l.sensitive ? '是' : '否',
-      l.requiresSecondaryAuth ? '是（仅标记，不参与鉴权）' : '否',
-      l.sourceFields.map((f) => `\`${f}\``).join('、'),
-      l.definition.replace(/\|/g, '\\|'),
-    ]),
-  ));
+  lines.push(...renderLabelRegistrySection(labelRegistry));
   lines.push('');
   lines.push(`标签迁移失败码（${Object.keys(MIGRATION_CODE_NOTES).length}）：`);
   lines.push('');
@@ -267,7 +282,7 @@ export function renderHealthProfileContractDoc(): string {
   lines.push('');
   lines.push(
     `接近上限阈值：\`PROFILE_NEAR_LIMIT_RATIO=${PROFILE_NEAR_LIMIT_RATIO}\`（判定为整数比较 \`rows*10 >= maxRows*8\`，无浮点误差；\`maxRows<=0\` 时恒 false）。` +
-      `上限与超时默认值：\`PROFILE_READ_MAX_ROWS=${PROFILE_READ_DEFAULTS.maxRows}\`、\`PROFILE_READ_TIMEOUT_MS=${PROFILE_READ_DEFAULTS.timeoutMs}\`（非法取值一律回落默认）。`,
+      `上限与超时默认值：\`PROFILE_READ_MAX_ROWS=${PROFILE_READ_DEFAULTS.maxRows}\`、\`PROFILE_READ_TIMEOUT_MS=${PROFILE_READ_DEFAULTS.timeoutMs}\`（非法取值一律回落默认；超时另有硬上限 \`${PROFILE_READ_TIMEOUT_MAX_MS}\`ms，超过同样回落默认）。`,
   );
   lines.push('');
   lines.push(

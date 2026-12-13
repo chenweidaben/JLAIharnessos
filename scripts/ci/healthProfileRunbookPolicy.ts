@@ -24,6 +24,8 @@ export const RUNBOOK_PATH = 'docs/ops/health-profile-runbook.md';
 /** 画像域「开关唯一出口」所在文件（新增开关只应出现在这些文件里） */
 export const PROFILE_ENV_SOURCES = [
   'src/bff/agents/healthProfileSource.ts',
+  // S31-C1：FHIR 网关桩的两个开关（FHIR_GATEWAY_BASE_URL / FHIR_GATEWAY_TOKEN）只在此文件读取
+  'src/bff/agents/healthProfileSourcePort.ts',
   'src/bff/agents/healthProfileEnforce.ts',
   'src/bff/agents/profileAccessLog.ts',
   'src/bff/agents/profileReadMetrics.ts',

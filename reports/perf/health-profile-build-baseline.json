@@ -1,0 +1,45 @@
+{
+  "version": "s31-v1",
+  "generatedAt": "2026-12-13T15:12:52.678Z",
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "cpuModel": "13th Gen Intel(R) Core(TM) i5-13400",
+    "cpuCount": 16,
+    "runtime": "bun 1.2.0"
+  },
+  "runner": "scripts/perf/healthProfileBuildBench.ts",
+  "rounds": {
+    "warmup": 8,
+    "measure": 60
+  },
+  "scale": {
+    "observations": 500,
+    "conditions": 100,
+    "medications": 50
+  },
+  "datasets": {
+    "frozen": {
+      "entries": 8,
+      "rounds": 60,
+      "p50ms": 0.044,
+      "p95ms": 0.109,
+      "minMs": 0.026,
+      "maxMs": 3.07
+    },
+    "synthetic": {
+      "entries": 651,
+      "rounds": 60,
+      "p50ms": 3.863,
+      "p95ms": 8.178,
+      "minMs": 0.914,
+      "maxMs": 9.716
+    }
+  },
+  "regression": {
+    "factor": 3,
+    "minSlackMs": 1,
+    "rationaleFile": "reports/perf/health-profile-build-baseline.md"
+  },
+  "thresholdBasis": "取 3×：本机 JS 引擎 JIT 抖动、系统负载与不同机器单核性能差异通常在 2× 以内（同一输入、同一函数、无 IO），而算法级回退（O(n²) 重排、逐条 JSON 深拷贝、正则回溯）实测通常是 5–10× 起。3× 既能容忍硬件差异，又能抓住数量级回归；阈值只允许在「证明基线机本身变慢/变快」时按新实测调整，且必须同时更新本段依据。"
+}
