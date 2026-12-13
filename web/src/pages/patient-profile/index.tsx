@@ -11,9 +11,17 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Input, Space, Typography } from 'antd';
 
-import { loadProfileReadMetrics, type ProfileMetricsLoadResult } from '@/api/healthProfile';
+import {
+  loadProfileFhirTransport,
+  loadProfileReadMetrics,
+  loadProfileSourceDescriptor,
+  type ProfileMetricsLoadResult,
+  type ProfileSourceLoadResult,
+  type ProfileTransportLoadResult,
+} from '@/api/healthProfile';
 import HealthProfilePanel from '@/components/healthProfile/HealthProfilePanel';
 import ProfileReadHealthCard from '@/components/healthProfile/ProfileReadHealthCard';
+import ProfileSourceTransportCard from '@/components/healthProfile/ProfileSourceTransportCard';
 
 const { Title, Text } = Typography;
 
@@ -28,6 +36,9 @@ export default function PatientProfilePage() {
   // S30-C3：读路径健康度只加载一次（服务端聚合，页面不做轮询与重算）
   const [metrics, setMetrics] = useState<ProfileMetricsLoadResult | null>(null);
   const [metricsLoading, setMetricsLoading] = useState(true);
+  // S35-C1：数据源 descriptor 与传输可观测（同一次加载，页面不轮询、不重算）
+  const [source, setSource] = useState<ProfileSourceLoadResult | null>(null);
+  const [transport, setTransport] = useState<ProfileTransportLoadResult | null>(null);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -36,6 +47,14 @@ export default function PatientProfilePage() {
       if (!alive) return;
       setMetrics(result);
       setMetricsLoading(false);
+    });
+    loadProfileSourceDescriptor(ac.signal).then((result) => {
+      if (!alive) return;
+      setSource(result);
+    });
+    loadProfileFhirTransport(ac.signal).then((result) => {
+      if (!alive) return;
+      setTransport(result);
     });
     return () => {
       alive = false;
@@ -80,6 +99,7 @@ export default function PatientProfilePage() {
             {error === null ? null : <Text type="danger">{error}</Text>}
           </Space>
         </Card>
+        <ProfileSourceTransportCard source={source} transport={transport} loading={source === null || transport === null} />
         <ProfileReadHealthCard result={metrics} loading={metricsLoading} />
       </div>
     );
@@ -95,6 +115,7 @@ export default function PatientProfilePage() {
           患者引用：{patientRef} · 数据来源与合规口径由服务端返回，前端零重算
         </Text>
       </Space>
+      <ProfileSourceTransportCard source={source} transport={transport} loading={source === null || transport === null} />
       <ProfileReadHealthCard result={metrics} loading={metricsLoading} />
       <HealthProfilePanel patientRef={patientRef} />
     </div>

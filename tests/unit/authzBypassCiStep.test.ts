@@ -59,14 +59,27 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const pythonGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/authz-bypass-scan.ts --only=python');
     expect(pythonGate?.job).toBe('python-test');
     expect(pythonGate?.mustPrecede).toEqual(['cd services-python && pytest tests/ -v']);
+
+    // S35-C3（第 5 条）：切换演练必须是真实 step，且在 `bun run test:unit` 之前
+    expect(runs).toContain('bun run scripts/ci/healthProfileSwitchDrill.ts');
+    expect(GATE_STEPS.length).toBe(5);
+    const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
+    expect(drill?.job).toBe('unit-test');
+    expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
   });
 
   it('唯一性按 run 行整行相等判定：带参数的同源 step 不得被误算成重复', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 四条门禁全部定位成功（unit-test 两条 + integration-test 一条 + python-test 一条）
-    expect(result.positions.map((p) => p.rule.job)).toEqual(['unit-test', 'unit-test', 'integration-test', 'python-test']);
+    // 五条门禁全部定位成功（unit-test 三条 + integration-test 一条 + python-test 一条）
+    expect(result.positions.map((p) => p.rule.job)).toEqual([
+      'unit-test',
+      'unit-test',
+      'integration-test',
+      'python-test',
+      'unit-test',
+    ]);
   });
 
   it('位置断言：每一对（gate step, 其后步骤）在作业内的下标严格递增', () => {
@@ -144,5 +157,30 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const docDuplicatedResult = checkCiGateText(docDuplicated);
     expect(docDuplicatedResult.ok).toBe(false);
     expect(docDuplicatedResult.problems.join('\n')).toContain('必须恰好 1 次');
+
+    // 反证 8（S35-C3）：删掉切换演练 step —— 存在性必须报错（硬门禁不得悄悄消失）
+    const drillRemoved = REAL_CI.replace(
+      /\n {6}#[^\n]*\n(?: {6}#[^\n]*\n)* {6}- name: 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）\n {8}run: bun run scripts\/ci\/healthProfileSwitchDrill\.ts\n/,
+      '\n',
+    );
+    const drillRemovedResult = checkCiGateText(drillRemoved);
+    expect(drillRemovedResult.ok).toBe(false);
+    expect(drillRemovedResult.problems.join('\n')).toContain('healthProfileSwitchDrill.ts');
+
+    // 反证 9（S35-C3）：给演练 step 加 continue-on-error / || true —— 吞掉失败必须失败
+    const drillTolerated = REAL_CI.replace(
+      '- name: 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）\n        run: bun run scripts/ci/healthProfileSwitchDrill.ts',
+      '- name: 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）\n        continue-on-error: true\n        run: bun run scripts/ci/healthProfileSwitchDrill.ts',
+    );
+    expect(checkCiGateText(drillTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const drillOred = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfileSwitchDrill.ts',
+      'run: bun run scripts/ci/healthProfileSwitchDrill.ts || true',
+    );
+    const drillOredResult = checkCiGateText(drillOred);
+    // 夹带 `|| true` 后 run 行不再整行相等：唯一性 + 存在性双红（失败仍被拦下，不会被吞掉）
+    expect(drillOredResult.ok).toBe(false);
+    expect(drillOredResult.problems.join('\n')).toContain('必须恰好 1 次');
   });
 });

@@ -172,6 +172,95 @@ export async function loadProfileReadMetrics(signal?: AbortSignal): Promise<Prof
 }
 
 // ---------------------------------------------------------------------------
+// S35-C1：数据源 descriptor / FHIR 传输可观测（运维可见性，前端只展示、不重算）
+// ---------------------------------------------------------------------------
+
+/** 数据源类别（与后端 `ProfileSourceKind` + `'fhir-gateway'` + `'unknown'` 逐字对齐） */
+export type ProfileSourceKindView = 'memory' | 'test-db-readonly' | 'fhir-gateway' | 'unknown';
+
+/** 传输方式（与后端 `HealthProfileTransport` 逐字对齐） */
+export type ProfileSourceTransportView = 'none' | 'pg-readonly' | 'http-fhir';
+
+/** 认证方式（与后端 `HealthProfileAuthMode` 逐字对齐） */
+export type ProfileSourceAuthModeView = 'none' | 'bearer-token';
+
+/**
+ * `GET /api/v1/patient-profile/source` 的只读视图。
+ * `baseOrigin` 由服务端裁成 `protocol//host:port`（无 userinfo/查询/片段/路径）；
+ * `tokenPresent` 只报「有没有」，本类型里没有、也不允许出现令牌原文任何位置。
+ */
+export interface ProfileSourceDescriptorView {
+  kind: ProfileSourceKindView;
+  transport: ProfileSourceTransportView;
+  authMode: ProfileSourceAuthModeView;
+  configured: boolean;
+  servingReads: boolean;
+  timeoutMs: number;
+  maxRows: number;
+  limitsEnforced: boolean;
+  writePolicy: 'read-only';
+  baseOrigin: string | null;
+  tokenPresent: boolean;
+  /** 配置不可用时的稳定机器码（不含任何配置原文） */
+  reasonCode: string | null;
+}
+
+/** 传输层不可用原因（与后端 `FHIR_TRANSPORT_UNAVAILABLE_REASONS` 逐字对齐） */
+export type ProfileFhirTransportUnavailableReason = 'transport-not-assembled' | 'no-transport-samples';
+
+/** 传输计数窗口：所有数字都是传输层真实累加值，前端原样展示、不求和、不补零 */
+export interface ProfileFhirTransportWindow {
+  requests: number;
+  hops: number;
+  status429: number;
+  status5xx: number;
+  timeouts: number;
+  redirectRejected: number;
+  bodyTooLarge: number;
+  responseBytes: number;
+  lastErrorCode: string | null;
+  lastRequestAt: string | null;
+}
+
+/** `GET /api/v1/patient-profile/transport` 的报告（不可用时 window 恒为 null） */
+export interface ProfileFhirTransportReport {
+  available: boolean;
+  reason: ProfileFhirTransportUnavailableReason | null;
+  window: ProfileFhirTransportWindow | null;
+}
+
+export type ProfileSourceLoadResult = { ok: true; report: ProfileSourceDescriptorView } | ProfileFailure;
+export type ProfileTransportLoadResult = { ok: true; report: ProfileFhirTransportReport } | ProfileFailure;
+
+/** 数据源 descriptor 端点（权限同 `patient_profile:read`） */
+export function getProfileSourceDescriptor(signal?: AbortSignal): Promise<ProfileSourceDescriptorView> {
+  return get<ProfileSourceDescriptorView>('/api/v1/patient-profile/source', undefined, signal);
+}
+
+/** FHIR 传输可观测端点（权限同 `patient_profile:read`） */
+export function getProfileFhirTransport(signal?: AbortSignal): Promise<ProfileFhirTransportReport> {
+  return get<ProfileFhirTransportReport>('/api/v1/patient-profile/transport', undefined, signal);
+}
+
+/** 数据源 descriptor 的唯一加载入口：失败按画像同一套失败语义归类，调用方不得渲染假零。 */
+export async function loadProfileSourceDescriptor(signal?: AbortSignal): Promise<ProfileSourceLoadResult> {
+  try {
+    return { ok: true, report: await getProfileSourceDescriptor(signal) };
+  } catch (err) {
+    return profileFailureFromError(err);
+  }
+}
+
+/** 传输可观测的唯一加载入口：失败同上，不得把不可用渲染成 0 计数。 */
+export async function loadProfileFhirTransport(signal?: AbortSignal): Promise<ProfileTransportLoadResult> {
+  try {
+    return { ok: true, report: await getProfileFhirTransport(signal) };
+  } catch (err) {
+    return profileFailureFromError(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // S26-C1：错误语义映射（禁空对象兜底）
 // ---------------------------------------------------------------------------
 

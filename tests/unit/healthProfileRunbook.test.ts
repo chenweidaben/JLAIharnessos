@@ -16,11 +16,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  checkOpsEndpointTriageText,
   checkRunbook,
   checkRunbookText,
   checkSwitchChecklistText,
   collectProfileEnvNames,
   ENV_MATRIX_SECTION,
+  OPS_ENDPOINT_TRIAGE_ITEMS,
+  OPS_ENDPOINT_TRIAGE_SECTION,
+  parseNumberedItems,
   parseRunbookEnvNames,
   parseSwitchChecklistItems,
   RUNBOOK_PATH,
@@ -225,6 +229,81 @@ describe('S32-C3 数据源切换 checklist · 6 项齐备与双向棘轮', () =>
     expect(doc).toContain('长度 ≥ 16 字符');
     expect(doc).toContain('构造期自检 fail-closed');
     expect(doc).toContain('`FHIR_GATEWAY_TOKEN_MIN_LENGTH=16`');
+  });
+});
+
+describe('S35-C2 `/source` 与 `/transport` 值班处置 · 节与码表齐备（双向棘轮）', () => {
+  it('节存在且 5 项逐字等于规范清单', () => {
+    const doc = readRunbook();
+    expect(doc).toContain(OPS_ENDPOINT_TRIAGE_SECTION);
+    expect(OPS_ENDPOINT_TRIAGE_ITEMS.length).toBe(5);
+    expect(parseNumberedItems(doc, OPS_ENDPOINT_TRIAGE_SECTION)).toEqual([...OPS_ENDPOINT_TRIAGE_ITEMS]);
+    expect(checkOpsEndpointTriageText(doc)).toEqual([]);
+    // 已并入总棘轮
+    expect(checkRunbook(REPO_ROOT).problems).toEqual([]);
+  });
+
+  it('reason 码表覆盖真实原因码：直连三类 + FHIR 配置全码 + 装配等价码', () => {
+    const doc = readRunbook();
+    for (const code of [
+      'TEST_DATABASE_URL_MISSING',
+      'FORBIDDEN_DATABASE',
+      'INVALID_CONNECTION_STRING',
+      'base-url-missing',
+      'token-missing',
+      'base-url-scheme-not-https-or-loopback',
+      'base-url-has-userinfo',
+      'base-url-has-query',
+      'base-url-has-fragment',
+      'base-url-has-double-slash',
+      'base-url-unparsable',
+      'token-too-short-min-16',
+      'SOURCE_NOT_CONFIGURED',
+    ]) {
+      expect(doc).toContain(`\`${code}\``);
+    }
+    expect(doc).toContain('| `reasonCode` | 含义 | 谁看 | 做什么 |');
+  });
+
+  it('写明审计口径（患者维度不适用）与「禁止外发」红线', () => {
+    const doc = readRunbook();
+    expect(doc).toContain('`not-applicable`');
+    expect(doc).toContain('`endpoint:<path>`');
+    expect(doc).toContain('绝不伪造 patientRef');
+    expect(doc).toContain('不新增第五码');
+    expect(doc).toContain('禁止把 `baseOrigin` 或令牌状态发到外部群');
+    expect(doc).toContain('令牌原文、长度、`Authorization` 头在任何场景都不得出现');
+  });
+
+  it('反证：删掉整个处置节 → 红', () => {
+    const drifted = readRunbook().replace(`${OPS_ENDPOINT_TRIAGE_SECTION}\n`, '');
+    const result = checkRunbookText(drifted, REPO_ROOT);
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain(`缺少「${OPS_ENDPOINT_TRIAGE_SECTION}」节`);
+  });
+
+  it('反证：删掉「禁止外发」一项 → 红（红线项不得被稀释）', () => {
+    const drifted = readRunbook()
+      .split('\n')
+      .filter((line) => !line.startsWith('5. **禁止把 `baseOrigin`'))
+      .join('\n');
+    expect(checkOpsEndpointTriageText(drifted).join('\n')).toContain('运维端点处置缺少项：禁止把 `baseOrigin` 或令牌状态发到外部群');
+  });
+
+  it('反证：私自加第 6 项 → 红（口径变更必须走代码与测试）', () => {
+    const drifted = readRunbook().replace(
+      `${OPS_ENDPOINT_TRIAGE_SECTION}`,
+      `${OPS_ENDPOINT_TRIAGE_SECTION}\n\n6. **顺手加的一项**：不是规范清单。`,
+    );
+    expect(checkOpsEndpointTriageText(drifted).join('\n')).toContain('未登记项：顺手加的一项');
+  });
+
+  it('反证：重复登记同一项 → 红', () => {
+    const drifted = readRunbook().replace(
+      '3. **`/transport` 先分清三态**',
+      '3. **`/transport` 先分清三态**\n3. **`/transport` 先分清三态**',
+    );
+    expect(checkOpsEndpointTriageText(drifted).join('\n')).toContain('重复项');
   });
 });
 

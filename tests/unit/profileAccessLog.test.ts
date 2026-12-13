@@ -15,12 +15,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  PROFILE_ACCESS_ENDPOINT_SOURCE_PREFIX,
   PROFILE_ACCESS_EVENT_FIELDS,
   PROFILE_ACCESS_LOG_MODES,
   PROFILE_ACCESS_OUTCOMES,
+  PROFILE_ACCESS_PATIENT_SCOPE_NOT_APPLICABLE,
+  buildProfileAccessEndpointEvent,
   buildProfileAccessEvent,
   emitProfileAccessEvent,
   hashPatientRef,
+  isNonPatientScopeEvent,
   renderProfileAccessLine,
   resolveProfileAccessLogMode,
   type ProfileAccessSink,
@@ -163,6 +167,106 @@ describe('S27-C3 开关门：off 时零输出', () => {
     expect(emitProfileAccessEvent('on', event, sink)).toBe(true);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toBe(renderProfileAccessLine(event));
+  });
+});
+
+describe('S35-C2 非患者维度事件：/source 与 /transport 不伪造 patientRef', () => {
+  function endpointEvent() {
+    return buildProfileAccessEndpointEvent({
+      endpointPath: '/api/v1/patient-profile/source',
+      actorId: 'u-ops-01',
+      permissionCode: 'patient_profile:read',
+      outcome: 'OK',
+      occurredAt: '2026-12-14T05:10:00.000Z',
+      mappingMode: 'off',
+      labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+    });
+  }
+
+  it('字段集与患者维度事件逐字相同（一字不改、仍然 11 键且冻结）', () => {
+    const event = endpointEvent();
+    expect(Object.keys(event)).toEqual([...PROFILE_ACCESS_EVENT_FIELDS]);
+    expect(Object.isFrozen(event)).toBe(true);
+  });
+
+  it('三个患者字段写显式 not-applicable，source 写 endpoint:<path>，绝不塞假哈希', () => {
+    const event = endpointEvent();
+    expect(event.patientRefHash).toBe(PROFILE_ACCESS_PATIENT_SCOPE_NOT_APPLICABLE);
+    expect(event.hashAlgorithm).toBe(PROFILE_ACCESS_PATIENT_SCOPE_NOT_APPLICABLE);
+    expect(event.asOf).toBe(PROFILE_ACCESS_PATIENT_SCOPE_NOT_APPLICABLE);
+    expect(event.source).toBe(`${PROFILE_ACCESS_ENDPOINT_SOURCE_PREFIX}/api/v1/patient-profile/source`);
+    // 反证：不得伪装成 sha256 哈希（那等于凭空造一个「患者」）
+    expect(event.patientRefHash).not.toMatch(/^sha256:/);
+    expect(isNonPatientScopeEvent(event)).toBe(true);
+  });
+
+  it('患者维度事件不会被误判为非患者维度（hashAlgorithm 仍为 sha256）', () => {
+    expect(isNonPatientScopeEvent(sampleEvent())).toBe(false);
+    expect(sampleEvent().hashAlgorithm).toBe('sha256');
+  });
+
+  it('单行输出键序固定、可解析，且不含任何直接标识符', () => {
+    const line = renderProfileAccessLine(endpointEvent());
+    expect(line.includes('\n')).toBe(false);
+    const parsed = JSON.parse(line) as Record<string, unknown>;
+    expect(Object.keys(parsed)).toEqual([...PROFILE_ACCESS_EVENT_FIELDS]);
+    expect(parsed.patientRefHash).toBe('not-applicable');
+    expect(parsed.outcome).toBe('OK');
+    expect(parsed.permissionCode).toBe('patient_profile:read');
+    for (const direct of ['Patient/', 'p-rich', '张三', '13800000000', 'Bearer']) {
+      expect(line.includes(direct)).toBe(false);
+    }
+  });
+
+  it('非法输入一律抛错：路径不以 / 开头 / 带查询串 / 空权限码 / 未登记结果码', () => {
+    expect(() =>
+      buildProfileAccessEndpointEvent({
+        endpointPath: 'api/v1/patient-profile/source',
+        actorId: null,
+        permissionCode: 'patient_profile:read',
+        outcome: 'OK',
+        occurredAt: '2026-12-14T05:10:00.000Z',
+        mappingMode: 'off',
+        labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+      }),
+    ).toThrow(/endpointPath/);
+    expect(() =>
+      buildProfileAccessEndpointEvent({
+        endpointPath: '/api/v1/patient-profile/source?token=leak',
+        actorId: null,
+        permissionCode: 'patient_profile:read',
+        outcome: 'OK',
+        occurredAt: '2026-12-14T05:10:00.000Z',
+        mappingMode: 'off',
+        labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+      }),
+    ).toThrow(/endpointPath/);
+    expect(() =>
+      buildProfileAccessEndpointEvent({
+        endpointPath: '/api/v1/patient-profile/transport',
+        actorId: null,
+        permissionCode: '  ',
+        outcome: 'OK',
+        occurredAt: '2026-12-14T05:10:00.000Z',
+        mappingMode: 'off',
+        labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+      }),
+    ).toThrow(/permissionCode/);
+    expect(() =>
+      buildProfileAccessEndpointEvent({
+        endpointPath: '/api/v1/patient-profile/transport',
+        actorId: null,
+        permissionCode: 'patient_profile:read',
+        outcome: 'UNKNOWN' as never,
+        occurredAt: '2026-12-14T05:10:00.000Z',
+        mappingMode: 'off',
+        labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+      }),
+    ).toThrow(/结果码/);
+  });
+
+  it('结果码字典复用既有四码，未新增第五码', () => {
+    expect([...PROFILE_ACCESS_OUTCOMES]).toEqual(['OK', 'PERMISSION_DENIED', 'BAD_REQUEST', 'INTERNAL_ERROR']);
   });
 });
 

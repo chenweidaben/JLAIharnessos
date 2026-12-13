@@ -18,6 +18,7 @@ import { buildHealthProfile } from '../agents/healthProfile.js';
 import { resolveFhirMappingMode } from '../agents/healthProfileEnforce.js';
 import { assertSnapshotMatchesContract, buildProfileContractEnvelope } from '../agents/healthProfileContract.js';
 import {
+  buildProfileAccessEndpointEvent,
   buildProfileAccessEvent,
   emitProfileAccessEvent,
   type ProfileAccessOutcome,
@@ -102,6 +103,33 @@ function recordProfileAccess(
     asOf: input.asOf,
     source: input.source,
     mappingMode: input.mappingMode,
+    labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+  });
+  emitProfileAccessEvent(mode, event, DEFAULT_PROFILE_ACCESS_SINK);
+}
+
+/** /source 与 /transport 的端点标识（S35-C2；审计 `source` 字段写 `endpoint:<path>`） */
+const SOURCE_ENDPOINT_PATH = '/api/v1/patient-profile/source';
+const TRANSPORT_ENDPOINT_PATH = '/api/v1/patient-profile/transport';
+
+/**
+ * S35-C2：运维只读端点的访问审计（患者维度**不适用**）。
+ *
+ * 与患者维度事件共用同一套固定字段与结果码字典（`OK` / `PERMISSION_DENIED` /
+ * `BAD_REQUEST` / `INTERNAL_ERROR`），但 `patientRefHash` 等三个患者字段写显式
+ * `not-applicable`，**绝不伪造 patientRef**；开关仍只认 `MEDMUSE_PROFILE_ACCESS_LOG=on`，
+ * off 时零输出（连事件都不构造）。不写库、不写 `audit.*`。
+ */
+function recordEndpointAccess(c: Ctx, endpointPath: string, outcome: ProfileAccessOutcome): void {
+  const mode = resolveProfileAccessLogMode();
+  if (mode !== 'on') return;
+  const event = buildProfileAccessEndpointEvent({
+    endpointPath,
+    actorId: c.user?.id ?? null,
+    permissionCode: HEALTH_PROFILE_PERMISSIONS.READ,
+    outcome,
+    occurredAt: new Date().toISOString(),
+    mappingMode: resolveFhirMappingMode(),
     labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
   });
   emitProfileAccessEvent(mode, event, DEFAULT_PROFILE_ACCESS_SINK);
@@ -201,27 +229,34 @@ export const healthProfileContractRoutes: RouteDef[] = [
    * S34-C1：数据源 descriptor 只读端点（独立端点，理由见 `healthProfileSourceDescriptor.ts` 头注释）。
    * 恒定 200；配置不可用时 `configured=false` + 稳定 `reasonCode`，绝不回显 token / 连接串原文。
    * 必须注册在 `:patientRef` 之前（静态路径优先，否则会被当成患者引用）。
+   * S35-C2：`MEDMUSE_PROFILE_ACCESS_LOG=on` 时记一条患者维度「不适用」的访问事件（不伪造 patientRef）。
    */
   {
     method: 'GET',
-    path: '/api/v1/patient-profile/source',
+    path: SOURCE_ENDPOINT_PATH,
     auth: true,
     handle: (c: Ctx): Response => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
-      if (denied) return denied;
-      return json(
-        ok(
-          describeProfileSource({
-            source: process.env.HEALTH_PROFILE_SOURCE,
-            testDatabaseUrl: process.env.TEST_DATABASE_URL,
-            envFileText: loadEnvFileText(),
-            fhirBaseUrl: process.env.FHIR_GATEWAY_BASE_URL,
-            fhirToken: process.env.FHIR_GATEWAY_TOKEN,
-          }),
-          'ok',
-          c.traceId,
-        ),
-      );
+      if (denied) {
+        recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return denied;
+      }
+      let report: ReturnType<typeof describeProfileSource>;
+      try {
+        report = describeProfileSource({
+          source: process.env.HEALTH_PROFILE_SOURCE,
+          testDatabaseUrl: process.env.TEST_DATABASE_URL,
+          envFileText: loadEnvFileText(),
+          fhirBaseUrl: process.env.FHIR_GATEWAY_BASE_URL,
+          fhirToken: process.env.FHIR_GATEWAY_TOKEN,
+        });
+      } catch {
+        // 只回固定文案 + 结果码，绝不把任何配置原文（连接串 / 令牌 / 环境变量值）带进响应
+        recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'INTERNAL_ERROR');
+        return json(fail(ErrorCode.INTERNAL_ERROR, '数据源 descriptor 生成失败（详见服务端日志）', c.traceId), 500);
+      }
+      recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'OK');
+      return json(ok(report, 'ok', c.traceId));
     },
   },
   /**
@@ -230,12 +265,17 @@ export const healthProfileContractRoutes: RouteDef[] = [
    */
   {
     method: 'GET',
-    path: '/api/v1/patient-profile/transport',
+    path: TRANSPORT_ENDPOINT_PATH,
     auth: true,
     handle: (c: Ctx): Response => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
-      if (denied) return denied;
-      return json(ok(getFhirTransportReport(), 'ok', c.traceId));
+      if (denied) {
+        recordEndpointAccess(c, TRANSPORT_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return denied;
+      }
+      const report = getFhirTransportReport();
+      recordEndpointAccess(c, TRANSPORT_ENDPOINT_PATH, 'OK');
+      return json(ok(report, 'ok', c.traceId));
     },
   },
   /**

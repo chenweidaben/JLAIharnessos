@@ -73,6 +73,14 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/authz-bypass-scan.ts --only=python',
     mustPrecede: ['cd services-python && pytest tests/ -v'],
   },
+  {
+    // S35-C3（第 5 条）：切换演练是「切换数据源前必过证据」，必须是真实 step —— 任一项 FAIL 即 exit=1，
+    // 且必须排在单测之前（演练坏掉不该等单测跑完 6 分钟才知道）。
+    job: 'unit-test',
+    name: '数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）',
+    run: 'bun run scripts/ci/healthProfileSwitchDrill.ts',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

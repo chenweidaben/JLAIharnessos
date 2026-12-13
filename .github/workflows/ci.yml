@@ -111,6 +111,12 @@ jobs:
       # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）；规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护。
       - name: 画像契约文档同源门禁（生成器 --check，漂移即失败）
         run: bun run scripts/ci/gen-health-profile-contract-doc.ts --check
+      # S35-C3：数据源切换演练纳入硬门禁 —— loopback mock 下逐项跑「切换前必须过的 6 项」并打印 PASS/FAIL 表，
+      # 任一项 FAIL 即 exit=1；失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 演练期间真实外网 0 次（探针断言 host 仅 127.0.0.1），不连 PG、不落 .env。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 5 条，run 行整行相等）。
+      - name: 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）
+        run: bun run scripts/ci/healthProfileSwitchDrill.ts
       - name: 运行后端单元测试
         run: bun run test:unit
 

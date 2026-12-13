@@ -31,6 +31,7 @@ import {
   recordFhirTransportResponse,
   resetFhirTransportMetrics,
 } from '../../src/bff/agents/healthProfileFhirTransportMetrics';
+import { PROFILE_ACCESS_EVENT_FIELDS } from '../../src/bff/agents/profileAccessLog';
 import { ErrorCode, fail, json } from '../../src/bff/types';
 import { RICH_BUNDLE } from '../fixtures/healthProfileRichBundle';
 
@@ -644,6 +645,127 @@ describe('S34-C2 传输层可观测端点 /api/v1/patient-profile/transport', ()
     const body = (await res.json()) as Envelope<unknown>;
     expect(Object.keys(body.data as Record<string, unknown>)).not.toContain('snapshot');
     expect(Object.keys(body.data as Record<string, unknown>)).toContain('available');
+  });
+});
+
+/** S35-C2：两个运维只读端点的访问审计（默认 off 零输出；on 一行结构化 JSON；患者维度「不适用」） */
+describe('S35-C2 /source 与 /transport 访问审计（MEDMUSE_PROFILE_ACCESS_LOG）', () => {
+  const ENV_KEYS = ['MEDMUSE_PROFILE_ACCESS_LOG', 'MEDMUSE_FHIR_MAPPING', 'HEALTH_PROFILE_SOURCE', 'FHIR_GATEWAY_BASE_URL', 'FHIR_GATEWAY_TOKEN'] as const;
+  const realInfo = console.info;
+
+  /** 采集 console.info（默认 sink 只写进程日志），并保证还原 */
+  function captureLines(): { lines: string[]; restore: () => void } {
+    const lines: string[] = [];
+    console.info = (...args: unknown[]): void => {
+      lines.push(args.map((arg) => String(arg)).join(' '));
+    };
+    return { lines, restore: (): void => { console.info = realInfo; } };
+  }
+
+  async function withEnv<T>(values: Partial<Record<(typeof ENV_KEYS)[number], string>>, fn: () => Promise<T>): Promise<T> {
+    const saved = new Map<string, string | undefined>();
+    for (const key of ENV_KEYS) {
+      saved.set(key, process.env[key]);
+      delete process.env[key];
+    }
+    for (const [key, value] of Object.entries(values)) process.env[key] = value;
+    try {
+      return await fn();
+    } finally {
+      for (const key of ENV_KEYS) {
+        const previous = saved.get(key);
+        if (previous === undefined) delete process.env[key];
+        else process.env[key] = previous;
+      }
+    }
+  }
+
+  it('默认 off：两个端点都不产生任何审计行（连事件都不构造）', async () => {
+    const { lines, restore } = captureLines();
+    try {
+      await withEnv({}, async () => {
+        expect((await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']))).status).toBe(200);
+        expect((await get('/api/v1/patient-profile/transport', token(['doctor'], ['patient_profile:read']))).status).toBe(200);
+      });
+    } finally {
+      restore();
+    }
+    expect(lines).toHaveLength(0);
+  });
+
+  it('on + 200：/source 恰写一行，患者字段为 not-applicable、source 为 endpoint:<path>、不伪造 patientRef', async () => {
+    const { lines, restore } = captureLines();
+    try {
+      await withEnv({ MEDMUSE_PROFILE_ACCESS_LOG: 'on' }, async () => {
+        expect((await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']))).status).toBe(200);
+      });
+    } finally {
+      restore();
+    }
+
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(Object.keys(parsed)).toEqual([...PROFILE_ACCESS_EVENT_FIELDS]);
+    expect(parsed.event).toBe('profile_access');
+    expect(parsed.patientRefHash).toBe('not-applicable');
+    expect(parsed.hashAlgorithm).toBe('not-applicable');
+    expect(parsed.asOf).toBe('not-applicable');
+    expect(parsed.source).toBe('endpoint:/api/v1/patient-profile/source');
+    expect(parsed.outcome).toBe('OK');
+    expect(parsed.permissionCode).toBe('patient_profile:read');
+    expect(parsed.actorId).toBe('doc-s26');
+    expect(parsed.mappingMode).toBe('off');
+    // 反证：事件里没有 patientRef 字段，也没有任何假哈希
+    expect(Object.keys(parsed)).not.toContain('patientRef');
+    expect(String(parsed.patientRefHash)).not.toMatch(/^sha256:/);
+  });
+
+  it('on + 403：/transport 记 PERMISSION_DENIED（结果码复用既有字典），路径写实到端点', async () => {
+    const { lines, restore } = captureLines();
+    try {
+      await withEnv({ MEDMUSE_PROFILE_ACCESS_LOG: 'on' }, async () => {
+        expect((await get('/api/v1/patient-profile/transport', token(['doctor'], []))).status).toBe(403);
+      });
+    } finally {
+      restore();
+    }
+
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.outcome).toBe('PERMISSION_DENIED');
+    expect(parsed.source).toBe('endpoint:/api/v1/patient-profile/transport');
+    expect(parsed.patientRefHash).toBe('not-applicable');
+  });
+
+  it('on 但未认证（401）：请求在鉴权中间件即被挡，审计不落（不把未进入处理链的访问记成已审计）', async () => {
+    const { lines, restore } = captureLines();
+    try {
+      await withEnv({ MEDMUSE_PROFILE_ACCESS_LOG: 'on' }, async () => {
+        expect((await get('/api/v1/patient-profile/source')).status).toBe(401);
+      });
+    } finally {
+      restore();
+    }
+    expect(lines).toHaveLength(0);
+  });
+
+  it('审计行不含连接串 / 令牌 / 任何环境变量原文', async () => {
+    const secret = 'token-0123456789abcdef';
+    const { lines, restore } = captureLines();
+    try {
+      await withEnv(
+        { MEDMUSE_PROFILE_ACCESS_LOG: 'on', HEALTH_PROFILE_SOURCE: 'fhir-gateway', FHIR_GATEWAY_BASE_URL: 'https://fhir.example.internal/r4', FHIR_GATEWAY_TOKEN: secret },
+        async () => {
+          expect((await get('/api/v1/patient-profile/source', token(['doctor'], ['patient_profile:read']))).status).toBe(200);
+        },
+      );
+    } finally {
+      restore();
+    }
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).not.toContain(secret);
+    expect(lines[0]).not.toContain('fhir.example.internal');
+    expect(lines[0]).not.toContain('Bearer');
   });
 });
 

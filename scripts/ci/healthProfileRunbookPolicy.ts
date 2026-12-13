@@ -56,10 +56,10 @@ export const SWITCH_CHECKLIST_ITEMS = [
   '回滚到 memory 一行装配',
 ] as const;
 
-/** 抽取 checklist 节里编号项的名称（`1. **xxx**：…`） */
-export function parseSwitchChecklistItems(text: string): string[] {
+/** 抽取某个节里编号项的名称（`1. **xxx**：…`），遇到下一个 `## ` 标题即停 */
+export function parseNumberedItems(text: string, section: string): string[] {
   const lines = text.split('\n');
-  const start = lines.findIndex((line) => line.startsWith(SWITCH_CHECKLIST_SECTION));
+  const start = lines.findIndex((line) => line.startsWith(section));
   if (start < 0) return [];
   const items: string[] = [];
   const itemRow = /^\d+\. \*\*(.+?)\*\*/;
@@ -70,6 +70,45 @@ export function parseSwitchChecklistItems(text: string): string[] {
     if (match !== null) items.push(match[1]);
   }
   return items;
+}
+
+/** 抽取 checklist 节里编号项的名称（`1. **xxx**：…`） */
+export function parseSwitchChecklistItems(text: string): string[] {
+  return parseNumberedItems(text, SWITCH_CHECKLIST_SECTION);
+}
+
+/**
+ * 运维端点值班处置节（S35-C2）：`/source` 与 `/transport` 的「看什么、找谁、禁止什么」。
+ * 双向棘轮：节缺失、5 项缺任一项、私自增项、重复项都失败（与 switch checklist 同一套判定口径）。
+ */
+export const OPS_ENDPOINT_TRIAGE_SECTION = '## `/source` 与 `/transport` 值班处置';
+
+export const OPS_ENDPOINT_TRIAGE_ITEMS = [
+  '`/source` 先看 `kind` 与 `configured`',
+  '`/source` 的 reason 码表逐条对照',
+  '`/transport` 先分清三态',
+  '`/transport` 有样本时看哪几个数',
+  '禁止把 `baseOrigin` 或令牌状态发到外部群',
+] as const;
+
+/** 运维端点处置节的双向校验（纯函数，便于反证） */
+export function checkOpsEndpointTriageText(text: string): string[] {
+  const problems: string[] = [];
+  if (!text.includes(OPS_ENDPOINT_TRIAGE_SECTION)) {
+    return [`runbook 缺少「${OPS_ENDPOINT_TRIAGE_SECTION}」节（/source 与 /transport 值班处置必须成节，删节即视为守护失效）`];
+  }
+  const items = parseNumberedItems(text, OPS_ENDPOINT_TRIAGE_SECTION);
+  if (items.length === 0) problems.push(`「${OPS_ENDPOINT_TRIAGE_SECTION}」节没有任何编号项`);
+  for (const expected of OPS_ENDPOINT_TRIAGE_ITEMS) {
+    if (!items.includes(expected)) problems.push(`运维端点处置缺少项：${expected}`);
+  }
+  for (const item of items) {
+    if (!(OPS_ENDPOINT_TRIAGE_ITEMS as readonly string[]).includes(item)) {
+      problems.push(`运维端点处置出现未登记项：${item}（口径变更必须同步改 OPS_ENDPOINT_TRIAGE_ITEMS 与测试）`);
+    }
+  }
+  if (new Set(items).size !== items.length) problems.push('运维端点处置存在重复项');
+  return problems;
 }
 
 /** checklist 双向校验（纯函数，便于反证） */
@@ -159,6 +198,9 @@ export function checkRunbookText(text: string, repoRoot: string): RunbookCheckRe
 
   // S32-C3：切换数据源前的 6 项 checklist 也纳入同一棘轮（删节 / 缺项 / 增项都失败）
   problems.push(...checkSwitchChecklistText(text));
+
+  // S35-C2：/source 与 /transport 值班处置节同属本棘轮（删节 / 缺项 / 增项 / 重复都失败）
+  problems.push(...checkOpsEndpointTriageText(text));
 
   return { ok: problems.length === 0, problems, codeEnvNames, documentedEnvNames };
 }

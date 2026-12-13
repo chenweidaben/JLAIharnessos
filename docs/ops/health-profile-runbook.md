@@ -1,6 +1,6 @@
 # 健康画像域 · 运维手册（runbook）
 
-> 适用范围：`GET /api/v1/patient-profile/{patientRef}`、`/api/v1/patient-profile/contract`、`/api/v1/patient-profile/metrics` 三个端点，以及其只读数据源（`healthProfileSource.ts`）与读路径可观测（`profileReadMetrics.ts`）。
+> 适用范围：`GET /api/v1/patient-profile/{patientRef}`、`/api/v1/patient-profile/contract`、`/api/v1/patient-profile/metrics`、`/api/v1/patient-profile/source`、`/api/v1/patient-profile/transport` 五个端点，以及其只读数据源（`healthProfileSource.ts`）、读路径可观测（`profileReadMetrics.ts`）、传输可观测（`healthProfileFhirTransportMetrics.ts`）与访问审计口径（`profileAccessLog.ts`）。
 > 权限口径：三者统一收在单一权限码 `patient_profile:read`（临床角色默认**不含**该码，`PROFILE_READ_DEFAULT_ROLES` 为空数组，必须显式授权）。
 > 本手册的「开关与环境变量矩阵」由 `tests/unit/healthProfileRunbook.test.ts` 双向棘轮守护：手册写了代码里没有的开关会红，代码新增开关而手册未登记也会红。
 
@@ -13,7 +13,7 @@
 | `PROFILE_READ_TIMEOUT_MS` | `3000` | 正整数且 ≤ `30000`（硬上限）才生效；空串 / 0 / 负数 / 小数 / 非数字 / **超过 30000** 一律回落默认（不放大上限） | 单次读取整体超时；超时即 `TIMEOUT`（HTTP 503）并主动释放执行器 |
 | `PROFILE_READ_MAX_ROWS` | `500` | 正整数才生效；非法值回落默认 | 单条查询行数上限；超过即 `TRUNCATED`（HTTP 500，拒绝返回截断结果） |
 | `MEDMUSE_FHIR_MAPPING` | `off` | 逐字 `enforce`（大小写不敏感）才开启强制映射校验；其余取值（含拼写错误、空串）一律 `off` | `enforce` 时按 FHIR R4 映射并产出 `UNSUPPORTED_RESOURCE`/`INVALID_FIELD` 等原因码；`off` 时为原样口径 |
-| `MEDMUSE_PROFILE_ACCESS_LOG` | `off` | 逐字 `on`（大小写不敏感）才开启；其余取值一律 `off` | `on` 时每次访问向进程日志写一行 `profile_access` JSON（患者引用只以 `sha256:` 哈希出现，不含原文/姓名/证件号/电话/生日）；**不写 `audit.*`** |
+| `MEDMUSE_PROFILE_ACCESS_LOG` | `off` | 逐字 `on`（大小写不敏感）才开启；其余取值一律 `off` | `on` 时每次访问向进程日志写一行 `profile_access` JSON（患者引用只以 `sha256:` 哈希出现，不含原文/姓名/证件号/电话/生日）；`/source` 与 `/transport` 等患者维度不适用的端点，三个患者字段写显式 `not-applicable`、`source` 写 `endpoint:<path>`，**不伪造 patientRef**；**不写 `audit.*`** |
 | `FHIR_GATEWAY_BASE_URL` | 空（未配置） | 仅在 FHIR 网关端口（`kind=fhir-gateway`）被装配时才读取；只允许 `https://`，或 `http://` + loopback 主机（`127.0.0.1` / `localhost` / `[::1]`）；禁 userinfo、禁查询串、禁片段；路径尾斜杠归一且不得出现 `//`；与 `FHIR_GATEWAY_TOKEN` **同时**合法才算已配置（构造期自检 fail-closed） | **默认未装配、`configured=false`、路由仍走 `memory`**（S32-C1）。装配且已配置后走真实 HTTP 传输：只 `GET /Patient/{patientRef}/$everything?asOf=`，`redirect:'error'` 禁跟随、只接受 `application/fhir+json`、响应体上限 8MiB、`next` 分页跳数上限 3（同源 + 防循环）、单次请求超时同 `PROFILE_READ_TIMEOUT_MS`；配置非法一律抛 `SOURCE_NOT_CONFIGURED`（`CONNECTION`/503）且**不装配、不请求**；**任何情况下零真实外发**（测试只打 loopback） |
 | `FHIR_GATEWAY_TOKEN` | 空（未配置） | 同上；非空且长度 ≥ 16 字符（只判长度，不校验内容，不落明文） | 只用于 `Authorization: Bearer` 请求头；启动 descriptor 日志里固定掩码为 `***`，日志与错误消息只呈现 `Bearer ***` 或 `GET <origin+path>`（**永不出现令牌原文或长度**）。不得写入日志/简报/工单；轮换按「改开关」流程，改后重启 BFF |
 
@@ -51,6 +51,32 @@
 | `GET /api/v1/patient-profile/contract` | 契约信封（12 键/9 键与 `mappingMode`/`labelRegistryVersion`） | — |
 
 
+
+## `/source` 与 `/transport` 值班处置
+
+> 两个端点都只读、都只要 `patient_profile:read`；`MEDMUSE_PROFILE_ACCESS_LOG=on` 时每次访问写一行 `profile_access`
+> （患者维度**不适用**：`patientRefHash` / `hashAlgorithm` / `asOf` 三个字段写显式 `not-applicable`，`source` 写 `endpoint:<path>`，
+> 绝不伪造 patientRef；结果码仍复用既有 `OK` / `PERMISSION_DENIED` / `BAD_REQUEST` / `INTERNAL_ERROR`，不新增第五码）。
+> 本节由 `scripts/ci/healthProfileRunbookPolicy.ts` 的 `OPS_ENDPOINT_TRIAGE_ITEMS` 双向棘轮守护：删节、缺项、私增项、重复项都失败。
+
+1. **`/source` 先看 `kind` 与 `configured`**：`kind=memory` 是默认生产口径（内存演示源、零 IO）；`test-db-readonly` 才是测试库只读源；`fhir-gateway` 目前仍 `servingReads=false`（未装配）。`configured=false` 一定伴随 `reasonCode`，**先按下面的码表定位，不要先看 `baseOrigin`**。
+2. **`/source` 的 reason 码表逐条对照**：
+
+| `reasonCode` | 含义 | 谁看 | 做什么 |
+| --- | --- | --- | --- |
+| `null`（且 `configured=true`） | 配置齐全 | 值班 | 正常；继续看 `servingReads` 与 `limitsEnforced` |
+| `TEST_DATABASE_URL_MISSING` | 直连只读源缺连接串 | 值班 + DBA | 按矩阵设 `TEST_DATABASE_URL`（库名只能是 `jl_s10_it`），改后重启 BFF |
+| `FORBIDDEN_DATABASE` | 连接串指向 `jlmedaios` 或其它禁库 | 值班 | 改回 `jl_s10_it`；**禁止**为「让页面变绿」而绕过 fail-closed |
+| `INVALID_CONNECTION_STRING` | 连接串非法或 `kind` 未登记 | 值班 + 后端 | 核对 `HEALTH_PROFILE_SOURCE` 拼写与连接串格式，改后重启 BFF |
+| `base-url-missing` / `token-missing` | FHIR 网关两项未配齐 | 值班 | 两项必须**同时**合法才算配置齐全，缺一项即 `configured=false` |
+| `base-url-scheme-not-https-or-loopback` | 基址不是 https，也不是 loopback 的 http | 值班 + 安全 | 改成 `https://…` 或 `http://127.0.0.1…`；禁止明文 http 出网 |
+| `base-url-has-userinfo` / `base-url-has-query` / `base-url-has-fragment` / `base-url-has-double-slash` / `base-url-unparsable` | 基址形态非法 | 值班 + 安全 | 基址只允许 `协议//host:path`，不带凭据/查询/片段；改后重启 BFF |
+| `token-too-short-min-16` | 令牌长度 < 16 | 值班 | 按轮换流程换新令牌（长度 ≥ 16），改后重启 BFF；**不要**把令牌贴进工单或群 |
+| `SOURCE_NOT_CONFIGURED` | 装配期自检失败的等价结论 | 后端值班 | 按上面最贴近的一条处置；该码即「没装配、也没发请求」 |
+
+3. **`/transport` 先分清三态**：`reason=transport-not-assembled`（未装配，`window=null`）属正常默认态，**不是故障**；`reason=no-transport-samples`（已装配但零请求）同样正常，等首个样本即可；只有 `available=true` 才有计数。三态都不允许被读成「0 次请求 = 一切正常」。
+4. **`/transport` 有样本时看哪几个数**：先用 `requests`（真实请求数，含分页后续页）与 `hops`（后续页跳数）区分总量与翻页；异常集中看 `status429`（上游限流，核对 `Retry-After`）、`status5xx`（上游故障）、`timeouts`（超时，核对 `PROFILE_READ_TIMEOUT_MS`）、`redirectRejected`（3xx 被判错，查网关是否在重定向）、`bodyTooLarge`（越过 8MiB 上限）；`lastErrorCode` 与读失败原因码同源。
+5. **禁止把 `baseOrigin` 或令牌状态发到外部群**：`baseOrigin` 只是排障用的 origin，`tokenPresent` 只是「有没有」布尔，两者都属内部运维信息，**不得**发到客户群、外部工单或截图里；令牌原文、长度、`Authorization` 头在任何场景都不得出现。
 
 ## 六类读失败原因码 · 处置动作表
 
@@ -103,3 +129,4 @@
 3. `GET /api/v1/patient-profile/contract` → 期望 200，核对 `mappingMode` 是否为预期的 `off`/`enforce`、`labelRegistryVersion` 是否 `v1`。
 4. 抽一次真实读取 `GET /api/v1/patient-profile/{patientRef}` → 成功时核对 `read.nearLimit`（true 表示接近上限，需关注 `rows/maxRows`）；失败时按 503/500 语义向业务方转述，不转述内部错误码细节。
 5. 确认开关未被意外改动：`MEDMUSE_FHIR_MAPPING`、`MEDMUSE_PROFILE_ACCESS_LOG` 应均为 `off`；跑 `bun run scripts/ci/gen-health-profile-contract-doc.ts --check` 与 `bun test tests/unit/healthProfileRunbook.test.ts`，两者必须 PASS。
+6. 再看一眼 `GET /api/v1/patient-profile/source` 与 `GET /api/v1/patient-profile/transport`：`kind` 是否仍为预期的 `memory`、`configured` 与 `reasonCode` 是否互斥成立、`/transport` 是否落在预期三态之一；处置动作按上文「`/source` 与 `/transport` 值班处置」节执行。
