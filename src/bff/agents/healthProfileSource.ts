@@ -27,25 +27,32 @@ import postgres from 'postgres';
 
 export type ProfileSourceKind = 'memory' | 'test-db-readonly';
 
-export type HealthProfileSourceErrorCode =
-  | 'TEST_DATABASE_URL_MISSING'
-  | 'INVALID_CONNECTION_STRING'
-  | 'FORBIDDEN_DATABASE'
-  | 'TEST_DATABASE_MUST_BE_JL_S10_IT'
-  | 'NON_LOOPBACK_HOST'
-  | 'ENV_IDENTICAL_TO_TEST_URL'
-  | 'WRITE_STATEMENT_BLOCKED'
-  | 'WRITE_STATEMENT_RECORDED'
+/**
+ * 错误码运行时枚举（S33-C3）：类型与数组同源，供三侧贯通棘轮（后端枚举 → 路由码 → 前端文案）
+ * 逐项比对。新增码必须同时加进数组，否则前端覆盖棘轮无法定位。
+ */
+export const HEALTH_PROFILE_SOURCE_ERROR_CODES = [
+  'TEST_DATABASE_URL_MISSING',
+  'INVALID_CONNECTION_STRING',
+  'FORBIDDEN_DATABASE',
+  'TEST_DATABASE_MUST_BE_JL_S10_IT',
+  'NON_LOOPBACK_HOST',
+  'ENV_IDENTICAL_TO_TEST_URL',
+  'WRITE_STATEMENT_BLOCKED',
+  'WRITE_STATEMENT_RECORDED',
   // S28-C1 读取期失败隔离（超时 / 连接 / 查询 / 行数上限 / 关闭异常）
-  | 'PROFILE_READ_TIMEOUT'
-  | 'PROFILE_READ_CONNECTION'
-  | 'PROFILE_READ_QUERY'
-  | 'PROFILE_READ_LIMIT_EXCEEDED'
-  | 'PROFILE_READ_CLOSE'
-  | 'PROFILE_READ_SOURCE_CLOSED'
-  // S31-C1 可插拔端口：FHIR 网关桩（未配置 / 未实现均显式抛错，不发起任何网络请求）
-  | 'SOURCE_NOT_CONFIGURED'
-  | 'SOURCE_NOT_IMPLEMENTED';
+  'PROFILE_READ_TIMEOUT',
+  'PROFILE_READ_CONNECTION',
+  'PROFILE_READ_QUERY',
+  'PROFILE_READ_LIMIT_EXCEEDED',
+  'PROFILE_READ_CLOSE',
+  'PROFILE_READ_SOURCE_CLOSED',
+  // S31-C1 可插拔端口：FHIR 网关（未配置 / 历史未实现码）
+  'SOURCE_NOT_CONFIGURED',
+  'SOURCE_NOT_IMPLEMENTED',
+] as const;
+
+export type HealthProfileSourceErrorCode = (typeof HEALTH_PROFILE_SOURCE_ERROR_CODES)[number];
 
 export class HealthProfileSourceError extends Error {
   readonly code: HealthProfileSourceErrorCode;

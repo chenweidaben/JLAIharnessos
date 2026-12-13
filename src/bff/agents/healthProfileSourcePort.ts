@@ -189,8 +189,114 @@ export interface FhirGatewayRequestPlan {
 }
 
 /**
- * FHIR 网关实现：S31 交付「契约 + 桩」，S32-C1 补上**可测的 HTTP 传输层**。
- * - 未配置（缺 baseUrl/令牌或 baseUrl 非 http(s)）→ `configured=false`，read() 抛 `SOURCE_NOT_CONFIGURED`，**零请求**；
+ * S33-C2 配置启动自检（纯函数，**永不回显令牌明文/长度**）：
+ *  - 协议：`https://` 任意主机；`http://` 仅 loopback（127.0.0.1 / localhost / ::1）；
+ *  - 禁止 userinfo（`user:pass@`）、禁止查询串与片段（避免把令牌/参数写进基址）；
+ *  - 尾斜杠归一：去掉全部尾部 `/`，且归一后路径不得出现 `//`（拼接请求路径时才不会出现双斜杠）；
+ *  - 令牌：非空且长度 ≥ `FHIR_GATEWAY_TOKEN_MIN_LENGTH`（**只判长度，不判内容、不落明文**）。
+ * 返回的 `problems` 只含机器可读原因串，绝不含 baseUrl 原文中的凭据或令牌。
+ */
+export const FHIR_GATEWAY_TOKEN_MIN_LENGTH = 16;
+
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+
+export const FHIR_GATEWAY_CONFIG_PROBLEMS = {
+  baseMissing: 'base-url-missing',
+  baseUnparsable: 'base-url-unparsable',
+  scheme: 'base-url-scheme-not-https-or-loopback',
+  userinfo: 'base-url-has-userinfo',
+  query: 'base-url-has-query',
+  fragment: 'base-url-has-fragment',
+  doubleSlash: 'base-url-has-double-slash',
+  tokenMissing: 'token-missing',
+  tokenTooShort: `token-too-short-min-${FHIR_GATEWAY_TOKEN_MIN_LENGTH}`,
+} as const;
+
+export interface FhirGatewayConfigCheck {
+  readonly ok: boolean;
+  /** 归一后的基址（尾斜杠已去掉；不可解析时为空串） */
+  readonly baseUrl: string;
+  readonly problems: readonly string[];
+}
+
+export function checkFhirGatewayConfig(baseUrlRaw: string | null | undefined, tokenRaw: string | null | undefined): FhirGatewayConfigCheck {
+  const problems: string[] = [];
+  const rawBase = (baseUrlRaw ?? '').trim();
+  let baseUrl = '';
+  if (rawBase === '') {
+    problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.baseMissing);
+  } else {
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(rawBase);
+    } catch {
+      problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.baseUnparsable);
+    }
+    if (parsed !== null) {
+      const loopback = LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+      const schemeOk = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && loopback);
+      if (!schemeOk) problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.scheme);
+      if (parsed.username !== '' || parsed.password !== '') problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.userinfo);
+      if (parsed.search !== '') problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.query);
+      if (parsed.hash !== '') problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.fragment);
+      const path = parsed.pathname.replace(/\/+$/, '');
+      if (path.includes('//')) problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.doubleSlash);
+      baseUrl = `${parsed.origin}${path}`;
+    }
+  }
+
+  const token = (tokenRaw ?? '').trim();
+  if (token === '') problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.tokenMissing);
+  else if (token.length < FHIR_GATEWAY_TOKEN_MIN_LENGTH) problems.push(FHIR_GATEWAY_CONFIG_PROBLEMS.tokenTooShort);
+
+  return { ok: problems.length === 0, baseUrl: problems.length === 0 ? baseUrl : '', problems };
+}
+
+export interface FhirGatewayStartupLog {
+  readonly event: 'health_profile_fhir_gateway_startup';
+  readonly configured: boolean;
+  /** 归一后的基址（不含 userinfo/查询串；未配置为 null） */
+  readonly baseUrl: string | null;
+  /** 令牌永远只以 `***` 出现（绝不落明文、不落长度） */
+  readonly tokenMasked: string | null;
+  readonly timeoutMs: number;
+  readonly maxRows: number;
+  readonly problems: readonly string[];
+}
+
+/** 启动自检的结构化日志对象（纯函数；`logFhirGatewayStartup` 负责打印） */
+export function describeFhirGatewayStartup(options: FhirGatewayOptions = {}): FhirGatewayStartupLog {
+  const limits = assertTimeoutBound(options.limits ?? resolveProfileReadLimits());
+  const check = checkFhirGatewayConfig(options.baseUrl ?? null, options.token ?? null);
+  const tokenPresent = (options.token ?? '').trim() !== '';
+  return {
+    event: 'health_profile_fhir_gateway_startup',
+    configured: check.ok,
+    baseUrl: check.ok ? check.baseUrl : null,
+    tokenMasked: tokenPresent ? '***' : null,
+    timeoutMs: limits.timeoutMs,
+    maxRows: limits.maxRows,
+    problems: check.problems,
+  };
+}
+
+/**
+ * 打印启动自检日志（默认走 `console.info`，可注入 sink 做测试）。
+ * 日志只含 `***` 与机器可读问题码：任何令牌子串都不会出现在输出里。
+ */
+export function logFhirGatewayStartup(
+  options: FhirGatewayOptions = {},
+  log: (line: string) => void = (line) => console.info(line),
+): FhirGatewayStartupLog {
+  const entry = describeFhirGatewayStartup(options);
+  log(JSON.stringify(entry));
+  return entry;
+}
+
+
+/**
+ * FHIR 网关实现：S31 交付「契约 + 桩」，S32-C1 补上**可测的 HTTP 传输层**，S33-C2 补**配置启动自检**。
+ * - 未配置/配置不合法（baseUrl 非 https 且非 loopback、含 userinfo/查询串/片段、令牌 <16）→ `configured=false`，read() 抛 `SOURCE_NOT_CONFIGURED`，**零请求**；
  * - 已配置 → 走 `GET /Patient/{patientRef}/$everything?asOf=`，严守「只 GET / 禁重定向 / 只吃
  *   `application/fhir+json` / 响应体上限 / 分页跳数上限 / 令牌不进错误」；**默认装配仍是 memory**，本类不会被路由实例化。
  */
@@ -203,16 +309,14 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
 
   constructor(options: FhirGatewayOptions = {}) {
     const limits = assertTimeoutBound(options.limits ?? resolveProfileReadLimits());
-    const rawBase = (options.baseUrl ?? '').trim().replace(/\/+$/, '');
-    const token = (options.token ?? '').trim();
-    const baseOk = /^https?:\/\/[^\s]+$/i.test(rawBase);
-    this.baseUrl = rawBase;
-    this.token = token;
+    const check = checkFhirGatewayConfig(options.baseUrl ?? null, options.token ?? null);
+    this.baseUrl = check.baseUrl;
+    this.token = (options.token ?? '').trim();
     this.transport = options.transport ?? createFetchFhirTransport();
     this.maxPaginationHops = options.maxPaginationHops ?? FHIR_HTTP_MAX_PAGINATION_HOPS;
     this.descriptor = {
       kind: 'fhir-gateway',
-      configured: baseOk && token !== '',
+      configured: check.ok,
       transport: 'http-fhir',
       authMode: 'bearer-token',
       timeoutMs: limits.timeoutMs,
@@ -252,7 +356,7 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
     if (!this.descriptor.configured) {
       throw new HealthProfileSourceError(
         'SOURCE_NOT_CONFIGURED',
-        'FHIR 网关未配置：需同时提供 FHIR_GATEWAY_BASE_URL（http/https）与 FHIR_GATEWAY_TOKEN；未配置时不发起任何网络请求',
+        'FHIR 网关未配置或配置不合法：FHIR_GATEWAY_BASE_URL 必须为 https:// 或 loopback http://（127.0.0.1/localhost，禁 userinfo/查询串/片段），且 FHIR_GATEWAY_TOKEN 长度 ≥16；未配置时不发起任何网络请求',
       );
     }
 
@@ -348,7 +452,8 @@ function asEntryList(value: unknown): Record<string, unknown>[] {
 }
 
 /** 从 Bundle.link[rel=next] 取下一页地址（缺失/非法一律 null，不猜） */
-function extractNextLink(bundle: Record<string, unknown>, currentUrl: string): string | null {  const links = Array.isArray(bundle.link) ? bundle.link : [];
+function extractNextLink(bundle: Record<string, unknown>, currentUrl: string): string | null {
+  const links = Array.isArray(bundle.link) ? bundle.link : [];
   for (const link of links) {
     if (typeof link !== 'object' || link === null) continue;
     const record = link as Record<string, unknown>;
@@ -398,11 +503,17 @@ export function resolveHealthProfileSourcePort(env: HealthProfilePortEnv): Healt
     return asHealthProfileSourcePort(env.source, env.limits);
   }
   if (kind === 'fhir-gateway') {
-    return new FhirGatewayHealthProfileSource({
-      baseUrl: env.fhirBaseUrl ?? process.env.FHIR_GATEWAY_BASE_URL ?? null,
-      token: env.fhirToken ?? process.env.FHIR_GATEWAY_TOKEN ?? null,
-      limits: env.limits,
-    });
+    const baseUrl = env.fhirBaseUrl ?? process.env.FHIR_GATEWAY_BASE_URL ?? null;
+    const token = env.fhirToken ?? process.env.FHIR_GATEWAY_TOKEN ?? null;
+    // S33-C2：配置自检 fail-closed —— 非法配置在装配期即抛错，不返回「看起来能用」的端口
+    const check = checkFhirGatewayConfig(baseUrl, token);
+    if (!check.ok) {
+      throw new HealthProfileSourceError(
+        'SOURCE_NOT_CONFIGURED',
+        `FHIR 网关配置不合法，拒绝装配：${check.problems.join('; ')}（不发起任何请求）`,
+      );
+    }
+    return new FhirGatewayHealthProfileSource({ baseUrl: check.baseUrl, token, limits: env.limits });
   }
   throw new HealthProfileSourceError('INVALID_CONNECTION_STRING', `未知端口 kind="${env.kind}"；只支持 memory / test-db-readonly / fhir-gateway`);
 }

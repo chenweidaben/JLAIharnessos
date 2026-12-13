@@ -14,14 +14,16 @@
 | `PROFILE_READ_MAX_ROWS` | `500` | 正整数才生效；非法值回落默认 | 单条查询行数上限；超过即 `TRUNCATED`（HTTP 500，拒绝返回截断结果） |
 | `MEDMUSE_FHIR_MAPPING` | `off` | 逐字 `enforce`（大小写不敏感）才开启强制映射校验；其余取值（含拼写错误、空串）一律 `off` | `enforce` 时按 FHIR R4 映射并产出 `UNSUPPORTED_RESOURCE`/`INVALID_FIELD` 等原因码；`off` 时为原样口径 |
 | `MEDMUSE_PROFILE_ACCESS_LOG` | `off` | 逐字 `on`（大小写不敏感）才开启；其余取值一律 `off` | `on` 时每次访问向进程日志写一行 `profile_access` JSON（患者引用只以 `sha256:` 哈希出现，不含原文/姓名/证件号/电话/生日）；**不写 `audit.*`** |
-| `FHIR_GATEWAY_BASE_URL` | 空（未配置） | 仅在 FHIR 网关端口（`kind=fhir-gateway`）被装配时才读取；须 `http://` 或 `https://` 开头，且与 `FHIR_GATEWAY_TOKEN` **同时**非空才算已配置 | **默认未装配、`configured=false`、路由仍走 `memory`**（S32-C1）。装配且已配置后走真实 HTTP 传输：只 `GET /Patient/{patientRef}/$everything?asOf=`，`redirect:'error'` 禁跟随、只接受 `application/fhir+json`、响应体上限 8MiB、`next` 分页跳数上限 3（同源 + 防循环）、单次请求超时同 `PROFILE_READ_TIMEOUT_MS`；未配置抛 `SOURCE_NOT_CONFIGURED`（`CONNECTION`/503），**任何情况下零真实外发**（测试只打 loopback） |
-| `FHIR_GATEWAY_TOKEN` | 空（未配置） | 同上 | 只用于 `Authorization: Bearer` 请求头；日志与错误消息只呈现 `Bearer ***` 或 `GET <origin+path>`（**永不出现令牌原文**）。不得写入日志/简报/工单；轮换按「改开关」流程，改后重启 BFF |
+| `FHIR_GATEWAY_BASE_URL` | 空（未配置） | 仅在 FHIR 网关端口（`kind=fhir-gateway`）被装配时才读取；只允许 `https://`，或 `http://` + loopback 主机（`127.0.0.1` / `localhost` / `[::1]`）；禁 userinfo、禁查询串、禁片段；路径尾斜杠归一且不得出现 `//`；与 `FHIR_GATEWAY_TOKEN` **同时**合法才算已配置（构造期自检 fail-closed） | **默认未装配、`configured=false`、路由仍走 `memory`**（S32-C1）。装配且已配置后走真实 HTTP 传输：只 `GET /Patient/{patientRef}/$everything?asOf=`，`redirect:'error'` 禁跟随、只接受 `application/fhir+json`、响应体上限 8MiB、`next` 分页跳数上限 3（同源 + 防循环）、单次请求超时同 `PROFILE_READ_TIMEOUT_MS`；配置非法一律抛 `SOURCE_NOT_CONFIGURED`（`CONNECTION`/503）且**不装配、不请求**；**任何情况下零真实外发**（测试只打 loopback） |
+| `FHIR_GATEWAY_TOKEN` | 空（未配置） | 同上；非空且长度 ≥ 16 字符（只判长度，不校验内容，不落明文） | 只用于 `Authorization: Bearer` 请求头；启动 descriptor 日志里固定掩码为 `***`，日志与错误消息只呈现 `Bearer ***` 或 `GET <origin+path>`（**永不出现令牌原文或长度**）。不得写入日志/简报/工单；轮换按「改开关」流程，改后重启 BFF |
 
 矩阵之外的编译期常量（改这些要发版，不是改环境变量）：
 - `PROFILE_READ_METRICS_WINDOW_SIZE=50`（读路径近窗容量，按读次数滚动）
 - `PROFILE_NEAR_LIMIT_RATIO=0.8`（`read.nearLimit` 阈值，服务端整数比较 `rows*10 >= maxRows*8`，前端不重算）
 - `PROFILE_CONTRACT_VERSION=v1`、`PROFILE_LABEL_REGISTRY_VERSION=v1`
 - `FHIR_HTTP_MAX_BODY_BYTES=8MiB`、`FHIR_HTTP_MAX_PAGINATION_HOPS=3`、`FHIR_HTTP_ALLOWED_METHODS=['GET']`（FHIR 传输层硬约束，S32-C1）
+- `FHIR_GATEWAY_TOKEN_MIN_LENGTH=16`、`LOOPBACK_HOSTS=['127.0.0.1','localhost','::1','[::1]']`（FHIR 网关配置自检口径，S33-C2）
+- 错误码三侧对应表：`docs/api/health-profile-error-codes.generated.md`（后端枚举 → 路由码 → 前端文案；生成/校验 `bun run scripts/ci/healthProfileErrorCodeMatrix.ts --write|--check`，禁止手改，S33-C3）
 
 ## 切换数据源前必须过的 6 项
 

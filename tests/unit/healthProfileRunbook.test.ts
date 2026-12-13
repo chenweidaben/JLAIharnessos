@@ -216,4 +216,15 @@ describe('S32-C3 数据源切换 checklist · 6 项齐备与双向棘轮', () =>
     expect(doc).toContain('分页跳数上限 3');
     expect(doc).not.toContain('已启用');
   });
+
+  it('FHIR 两行带 S33-C2 配置自检口径：https 或 loopback、token ≥16、禁 userinfo/查询/片段、尾斜杠归一', () => {
+    const doc = readRunbook();
+    expect(doc).toContain('只允许 `https://`，或 `http://` + loopback 主机');
+    expect(doc).toContain('禁 userinfo、禁查询串、禁片段');
+    expect(doc).toContain('路径尾斜杠归一且不得出现 `//`');
+    expect(doc).toContain('长度 ≥ 16 字符');
+    expect(doc).toContain('构造期自检 fail-closed');
+    expect(doc).toContain('`FHIR_GATEWAY_TOKEN_MIN_LENGTH=16`');
+  });
 });
+
