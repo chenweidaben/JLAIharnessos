@@ -5,9 +5,9 @@
  * （`resolveHealthProfileSourcePort` 的 kind），而不是重构。本模块**不选型、不预设**：
  *  - `memory` → 零 IO 演示源（`MemoryHealthProfileSource` 适配）；
  *  - `test-db-readonly` → 只读库源（`TestDbReadOnlyHealthProfileSource` 适配，铁律不变）；
- *  - `fhir-gateway` → HTTP 契约**桩**：只声明方法/路径/超时/鉴权头占位与错误码映射，
- *    **零网络调用**；未配置抛 `SOURCE_NOT_CONFIGURED`，已配置但仍抛 `SOURCE_NOT_IMPLEMENTED`
- *    （传输层等拍板后再写，避免半成品偷偷发请求）。
+ *  - `fhir-gateway` → HTTP 实现（S31 交付契约+桩，S32-C1 补上真实传输层 `healthProfileFhirTransport`）：
+ *    只 GET、禁重定向、只吃 `application/fhir+json`、响应体上限、分页跳数上限、令牌不进错误；
+ *    未配置抛 `SOURCE_NOT_CONFIGURED`（零请求），**默认不装配**（kind 默认 memory），路由行为不变。
  *
  * 共同不变量（`tests/unit/healthProfileSourcePort.test.ts` 对三个实现逐一断言）：
  *  1) fail-closed：配置非法/缺失一律显式抛错，绝不静默降级成「看起来能用」的数据源；
@@ -19,6 +19,16 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import {
+  createFetchFhirTransport,
+  FHIR_HTTP_ACCEPT,
+  FHIR_HTTP_MAX_PAGINATION_HOPS,
+  FHIR_HTTP_STATUS_TO_CODE,
+  type FhirHttpTransport,
+  isSameOrigin,
+  mapFhirHttpStatus,
+  sanitizeUrlForMessage,
+} from './healthProfileFhirTransport.js';
 import {
   type HealthProfileBundleRead,
   type HealthProfileSource,
@@ -151,28 +161,24 @@ export const FHIR_GATEWAY_HTTP_CONTRACT = {
   allowedMethods: ['GET'] as const,
 } as const;
 
-/** 网关 HTTP 状态 → 既有错误码（**错误分类一致**不变量的唯一出口） */
-export const FHIR_GATEWAY_STATUS_TO_CODE: Readonly<Record<number, HealthProfileSourceErrorCode>> = {
-  400: 'PROFILE_READ_QUERY',
-  401: 'SOURCE_NOT_CONFIGURED',
-  403: 'SOURCE_NOT_CONFIGURED',
-  404: 'PROFILE_READ_QUERY',
-  408: 'PROFILE_READ_TIMEOUT',
-  429: 'PROFILE_READ_CONNECTION',
-  500: 'PROFILE_READ_CONNECTION',
-  502: 'PROFILE_READ_CONNECTION',
-  503: 'PROFILE_READ_CONNECTION',
-  504: 'PROFILE_READ_CONNECTION',
-};
+/** 网关 HTTP 状态 → 既有错误码（**错误分类一致**不变量的唯一出口；S32-C1 起与传输层同一张表） */
+export const FHIR_GATEWAY_STATUS_TO_CODE: Readonly<Record<number, HealthProfileSourceErrorCode>> = FHIR_HTTP_STATUS_TO_CODE;
 
 export function mapFhirGatewayStatus(status: number): HealthProfileSourceErrorCode {
-  return FHIR_GATEWAY_STATUS_TO_CODE[status] ?? 'PROFILE_READ_QUERY';
+  return mapFhirHttpStatus(status);
 }
 
 export interface FhirGatewayOptions {
   readonly baseUrl?: string | null;
   readonly token?: string | null;
   readonly limits?: ProfileReadLimits;
+  /**
+   * 注入 HTTP 传输（单测指向 loopback mock / 探-headed 探针）；缺省用真实 `fetch` 实现。
+   * 仍不改变「默认未配置即零外发」：未配置时 read() 在构造请求前就抛 `SOURCE_NOT_CONFIGURED`。
+   */
+  readonly transport?: FhirHttpTransport;
+  /** 分页 `next` 最大跟随跳数（默认 3） */
+  readonly maxPaginationHops?: number;
 }
 
 export interface FhirGatewayRequestPlan {
@@ -183,14 +189,17 @@ export interface FhirGatewayRequestPlan {
 }
 
 /**
- * FHIR 网关实现（**桩**）：只产出「请求计划」，绝不发请求。
- * - 未配置（缺 baseUrl/令牌或 baseUrl 非 http(s)）→ 构造期 `configured=false`，read() 抛 `SOURCE_NOT_CONFIGURED`；
- * - 已配置 → read() 抛 `SOURCE_NOT_IMPLEMENTED`，并在消息里给出应发请求的方法/路径（不含令牌）。
+ * FHIR 网关实现：S31 交付「契约 + 桩」，S32-C1 补上**可测的 HTTP 传输层**。
+ * - 未配置（缺 baseUrl/令牌或 baseUrl 非 http(s)）→ `configured=false`，read() 抛 `SOURCE_NOT_CONFIGURED`，**零请求**；
+ * - 已配置 → 走 `GET /Patient/{patientRef}/$everything?asOf=`，严守「只 GET / 禁重定向 / 只吃
+ *   `application/fhir+json` / 响应体上限 / 分页跳数上限 / 令牌不进错误」；**默认装配仍是 memory**，本类不会被路由实例化。
  */
 export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
   readonly descriptor: HealthProfileSourceDescriptor;
   private readonly baseUrl: string;
   private readonly token: string;
+  private readonly transport: FhirHttpTransport;
+  private readonly maxPaginationHops: number;
 
   constructor(options: FhirGatewayOptions = {}) {
     const limits = assertTimeoutBound(options.limits ?? resolveProfileReadLimits());
@@ -199,6 +208,8 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
     const baseOk = /^https?:\/\/[^\s]+$/i.test(rawBase);
     this.baseUrl = rawBase;
     this.token = token;
+    this.transport = options.transport ?? createFetchFhirTransport();
+    this.maxPaginationHops = options.maxPaginationHops ?? FHIR_HTTP_MAX_PAGINATION_HOPS;
     this.descriptor = {
       kind: 'fhir-gateway',
       configured: baseOk && token !== '',
@@ -227,21 +238,130 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
     };
   }
 
+  /** 真实请求头：令牌只在这里出现一次，永不进入错误消息/日志 */
+  private authorizedHeaders(): Record<string, string> {
+    return {
+      Accept: FHIR_HTTP_ACCEPT,
+      Authorization: `${FHIR_GATEWAY_HTTP_CONTRACT.authScheme} ${this.token}`,
+    };
+  }
+
   async read(patientRef: string, asOf: string): Promise<HealthProfileBundleRead> {
     assertPortPatientRef(patientRef);
     assertPortAsOf(asOf);
     if (!this.descriptor.configured) {
       throw new HealthProfileSourceError(
         'SOURCE_NOT_CONFIGURED',
-        'FHIR 网关未配置：需同时提供 FHIR_GATEWAY_BASE_URL（http/https）与 FHIR_GATEWAY_TOKEN；本桩不发起任何网络请求',
+        'FHIR 网关未配置：需同时提供 FHIR_GATEWAY_BASE_URL（http/https）与 FHIR_GATEWAY_TOKEN；未配置时不发起任何网络请求',
       );
     }
+
     const plan = this.buildRequestPlan(patientRef, asOf);
-    throw new HealthProfileSourceError(
-      'SOURCE_NOT_IMPLEMENTED',
-      `FHIR 网关传输层尚未实现（桩实现零网络调用）：${plan.method} ${plan.url} 超时 ${plan.timeoutMs}ms`,
-    );
+    const headers = this.authorizedHeaders();
+    const visited = new Set<string>();
+    const entries: unknown[] = [];
+    let nextUrl: string | null = plan.url;
+    let pageIndex = 0;
+
+    while (nextUrl !== null) {
+      if (pageIndex > this.maxPaginationHops) {
+        throw new HealthProfileSourceError(
+          'PROFILE_READ_LIMIT_EXCEEDED',
+          `FHIR 网关分页超过 ${this.maxPaginationHops} 跳上限（已取 ${pageIndex} 页）：${sanitizeUrlForMessage(plan.url)}`,
+        );
+      }
+      if (visited.has(nextUrl)) {
+        throw new HealthProfileSourceError('PROFILE_READ_QUERY', `FHIR 网关分页出现循环（next 指回已取页）：${sanitizeUrlForMessage(nextUrl)}`);
+      }
+      if (!isSameOrigin(nextUrl, plan.url)) {
+        throw new HealthProfileSourceError(
+          'PROFILE_READ_QUERY',
+          `FHIR 网关分页 next 指向其它 origin，拒绝跟随：${sanitizeUrlForMessage(nextUrl)}`,
+        );
+      }
+      visited.add(nextUrl);
+
+      const response = await this.transport.get({
+        method: 'GET',
+        url: nextUrl,
+        headers,
+        timeoutMs: this.descriptor.timeoutMs,
+        hopIndex: pageIndex,
+      });
+
+      if (response.status < 200 || response.status >= 300) {
+        const code = mapFhirGatewayStatus(response.status);
+        const retry = response.retryAfterMs === null ? '' : `，Retry-After ${Math.ceil(response.retryAfterMs / 1000)}s 后可重试`;
+        throw new HealthProfileSourceError(
+          code,
+          `FHIR 网关返回 HTTP ${response.status}：GET ${sanitizeUrlForMessage(nextUrl)}${retry}`,
+        );
+      }
+      if (response.contentType !== FHIR_HTTP_ACCEPT) {
+        throw new HealthProfileSourceError(
+          'PROFILE_READ_QUERY',
+          `FHIR 网关响应类型必须是 ${FHIR_HTTP_ACCEPT}，收到 ${response.contentType ?? '(none)'}：${sanitizeUrlForMessage(nextUrl)}`,
+        );
+      }
+
+      let page: unknown;
+      try {
+        page = JSON.parse(response.bodyText);
+      } catch {
+        throw new HealthProfileSourceError('PROFILE_READ_QUERY', `FHIR 网关响应不是合法 JSON：${sanitizeUrlForMessage(nextUrl)}`);
+      }
+      const bundle = asBundleRecord(page);
+      if (bundle === null) {
+        throw new HealthProfileSourceError('PROFILE_READ_QUERY', `FHIR 网关响应不是 FHIR Bundle：${sanitizeUrlForMessage(nextUrl)}`);
+      }
+      const pageEntries = asEntryList(bundle.entry);
+      entries.push(...pageEntries);
+      nextUrl = extractNextLink(bundle, nextUrl);
+      pageIndex += 1;
+    }
+
+    return {
+      kind: 'fhir-gateway',
+      bundle: { resourceType: 'Bundle', type: 'collection', entry: entries },
+      statements: [],
+      realDataSourceConnected: false,
+      stats: null,
+    };
   }
+}
+
+function asBundleRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  return record.resourceType === 'Bundle' ? record : null;
+}
+
+/**
+ * Bundle.entry 收敛为「对象数组」：剥掉 null / 标量 / 嵌套数组等脏形状。
+ * 分页合并时逐页过滤，避免把非工具能识别的条目带进构建层（也让类型不再是 any[]）。
+ */
+function asEntryList(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is Record<string, unknown> => typeof item === 'object' && item !== null && !Array.isArray(item),
+  );
+}
+
+/** 从 Bundle.link[rel=next] 取下一页地址（缺失/非法一律 null，不猜） */
+function extractNextLink(bundle: Record<string, unknown>, currentUrl: string): string | null {  const links = Array.isArray(bundle.link) ? bundle.link : [];
+  for (const link of links) {
+    if (typeof link !== 'object' || link === null) continue;
+    const record = link as Record<string, unknown>;
+    if (record.relation !== 'next') continue;
+    const raw = typeof record.url === 'string' ? record.url.trim() : '';
+    if (raw === '') continue;
+    try {
+      return new URL(raw, currentUrl).toString();
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------

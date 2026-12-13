@@ -1,12 +1,14 @@
 {
   "version": "s31-v1",
-  "generatedAt": "2026-12-13T15:12:52.678Z",
-  "machine": {
-    "platform": "win32",
-    "release": "10.0.26300",
+  "capturedAt": "2026-12-13T15:12:52.678Z",
+  "platform": {
+    "os": "win32",
+    "arch": "x64",
     "cpuModel": "13th Gen Intel(R) Core(TM) i5-13400",
     "cpuCount": 16,
-    "runtime": "bun 1.2.0"
+    "runtime": "bun 1.2.0",
+    "bunVersion": "1.2.0",
+    "kernelRelease": "10.0.26300"
   },
   "runner": "scripts/perf/healthProfileBuildBench.ts",
   "rounds": {

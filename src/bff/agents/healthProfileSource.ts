@@ -77,7 +77,8 @@ export const PROFILE_READ_STATS_KEYS = ['rows', 'maxRows', 'nearLimit'] as const
 export type ProfileReadStatsKey = (typeof PROFILE_READ_STATS_KEYS)[number];
 
 /** 数据库里的画像 Bundle（本阶段只约定「取整包」这一种最小读取能力） */export interface HealthProfileBundleRead {
-  readonly kind: ProfileSourceKind;
+  /** 取数通道：memory / test-db-readonly / fhir-gateway（S32-C1 起网关走真实传输） */
+  readonly kind: ProfileSourceKind | 'fhir-gateway';
   /** FHIR R4 Bundle 等价结构（内存对象，不落库、不回写） */
   readonly bundle: Record<string, unknown>;
   /** 本次读取实际发出的语句（只读审计用；内存源为空数组） */
@@ -214,7 +215,8 @@ export function classifyProfileReadFailure(error: unknown): ProfileReadFailure {
       case 'SOURCE_NOT_CONFIGURED':
         return { reason: 'CONNECTION', code: error.code, httpStatus: 503, businessCode: 'SERVICE_NOT_READY', detail: '画像 FHIR 网关未配置（缺 baseUrl 或令牌）' };
       case 'SOURCE_NOT_IMPLEMENTED':
-        return { reason: 'QUERY', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: '画像 FHIR 网关传输层尚未实现（桩实现零网络调用）' };
+        // S32-C1 起网关已走真实传输，此码保留为历史兼容码（不再由网关抛出），语义仍归内部错误
+        return { reason: 'QUERY', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: '画像 FHIR 网关历史未实现码（S32-C1 起不再抛出）' };
       default:
         return { reason: 'QUERY', code: error.code, httpStatus: 500, businessCode: 'INTERNAL_ERROR', detail: message };
     }

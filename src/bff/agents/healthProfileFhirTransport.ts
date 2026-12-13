@@ -1,0 +1,227 @@
+/**
+ * 健康画像域 · FHIR 网关 HTTP 传输层（S32-C1：把 S31 的桩做成**可测的实现**，但仍不选型、不启用）
+ *
+ * 与 S31 桩的关系：
+ *  - S31 只声明了 HTTP 契约（方法/路径/查询/鉴权头占位/状态码映射），`read()` 一律抛 `SOURCE_NOT_IMPLEMENTED`；
+ *  - 本模块补上真实传输：`fetch` + `AbortController`，请求/响应全程可注入（单测用 loopback mock，零真实出网）。
+ *
+ * 硬约束（每条都有单测守着，不是注释承诺）：
+ *  1) **只允许 GET**：传输层入口只暴露 `get()`，且内部再断言 `method === 'GET'`；
+ *  2) **禁止重定向**：`redirect: 'error'`，并且对 3xx 响应直接判错（双保险，防止 mock/代理层放行）；
+ *  3) **只接受 `application/fhir+json`**：content-type 不匹配即判错（不解析「看起来像 JSON」的 HTML 错误页）；
+ *  4) **`Authorization` 永不进日志/错误 detail**：错误消息只带 method + URL（已去噪）+ 状态码，不带任何请求头；
+ *  5) **响应体大小上限**：流式累计字节，超限立即 cancel 并判错（不把整包读进内存再判断）；
+ *  6) **分页 `next` 跟随次数上限**：默认最多 3 跳（共 4 个请求），且 next 必须与 baseUrl 同源，
+ *     重复 URL 视为循环（防无限翻页与 SSRF 到任意主机）；
+ *  7) **超时**：AbortController + 定时器，超时抛 `PROFILE_READ_TIMEOUT`（503），定时器必定清理。
+ *
+ * 本模块**不**决定「接不接 FHIR 网关」：装配仍由 `resolveHealthProfileSourcePort` 的 kind 决定，
+ * 默认 `memory`；`configured=false` 时端口仍抛 `SOURCE_NOT_CONFIGURED`，一个请求都不会发。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import { HealthProfileSourceError, type HealthProfileSourceErrorCode } from './healthProfileSource.js';
+
+/** 允许的请求方法（唯一） */
+export const FHIR_HTTP_ALLOWED_METHODS = ['GET'] as const;
+
+/** 响应体默认上限：8 MiB（单个患者整包远超即说明取数范围错了，应缩小而不是继续读） */
+export const FHIR_HTTP_MAX_BODY_BYTES = 8 * 1024 * 1024;
+
+/** 分页 `next` 默认最大跟随跳数（3 跳 = 最多 4 个请求） */
+export const FHIR_HTTP_MAX_PAGINATION_HOPS = 3;
+
+/** 只接受的响应类型 */
+export const FHIR_HTTP_ACCEPT = 'application/fhir+json';
+
+export interface FhirHttpRequest {
+  readonly method: 'GET';
+  readonly url: string;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly timeoutMs: number;
+  /** 仅用于诊断的调用序号（0 = 首页），不参与任何判定 */
+  readonly hopIndex: number;
+}
+
+export interface FhirHttpResponse {
+  readonly status: number;
+  readonly contentType: string | null;
+  readonly bodyText: string;
+  /** 429/503 的 `Retry-After` 解析结果（秒或 HTTP-date → 毫秒；缺失/非法为 null） */
+  readonly retryAfterMs: number | null;
+  readonly finalUrl: string;
+}
+
+export interface FhirHttpTransport {
+  get(request: FhirHttpRequest): Promise<FhirHttpResponse>;
+}
+
+/** 解析 `Retry-After`：支持「秒数」与「HTTP-date」两种合法形式，其余一律 null（不猜） */
+export function parseRetryAfter(raw: string | null, nowMs: number = Date.now()): number | null {
+  if (raw === null) return null;
+  const value = raw.trim();
+  if (value === '') return null;
+  if (/^\d+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds) && seconds >= 0 ? seconds * 1000 : null;
+  }
+  const at = Date.parse(value);
+  if (Number.isNaN(at)) return null;
+  const delta = at - nowMs;
+  return delta >= 0 ? delta : 0;
+}
+
+/** 只保留 origin+path（去掉 query/fragment 与任何凭据），错误/日志里只用这个形态 */
+export function sanitizeUrlForMessage(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return '(unparsable-url)';
+  }
+}
+
+/** 同源判定：分页 next 不得指向别的 origin（防被上游牵着去打内网/外网其它主机） */
+export function isSameOrigin(candidate: string, base: string): boolean {
+  try {
+    return new URL(candidate).origin === new URL(base).origin;
+  } catch {
+    return false;
+  }
+}
+
+export interface FetchTransportOptions {
+  /** 注入 fetch（单测指向 loopback mock / 探针）；默认全局 fetch */
+  readonly fetchImpl?: typeof fetch;
+  readonly maxBodyBytes?: number;
+}
+
+/**
+ * 基于 `fetch` 的传输实现。
+ * 注意：`Authorization` 只作为请求头出现，**从不**拼进错误消息、也不返回给调用方。
+ */
+export function createFetchFhirTransport(options: FetchTransportOptions = {}): FhirHttpTransport {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const maxBodyBytes = options.maxBodyBytes ?? FHIR_HTTP_MAX_BODY_BYTES;
+
+  return {
+    async get(request: FhirHttpRequest): Promise<FhirHttpResponse> {
+      if (request.method !== 'GET') {
+        // 类型上已限定为 GET；这里再兜一层，防止 any 绕过
+        throw new HealthProfileSourceError('PROFILE_READ_QUERY', 'FHIR 传输层只允许 GET');
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), request.timeoutMs);
+      try {
+        const response = await fetchImpl(request.url, {
+          method: 'GET',
+          headers: { ...request.headers },
+          redirect: 'error',
+          signal: controller.signal,
+        });
+
+        const contentTypeHeader = response.headers.get('content-type');
+        const retryAfterRaw = response.headers.get('retry-after');
+
+        // 3xx：即便 redirect:'error' 被底层放行，也一律判错
+        if (response.status >= 300 && response.status < 400) {
+          throw new HealthProfileSourceError(
+            'PROFILE_READ_QUERY',
+            `FHIR 网关返回重定向（HTTP ${response.status}）：${sanitizeUrlForMessage(request.url)}（已禁止跟随）`,
+          );
+        }
+
+        const bodyText = await readBodyWithCap(response, maxBodyBytes, request.url);
+
+        return {
+          status: response.status,
+          contentType: contentTypeHeader === null ? null : contentTypeHeader.split(';')[0].trim().toLowerCase(),
+          bodyText,
+          retryAfterMs: parseRetryAfter(retryAfterRaw),
+          finalUrl: response.url === '' ? request.url : response.url,
+        };
+      } catch (error) {
+        if (error instanceof HealthProfileSourceError) throw error;
+        if (controller.signal.aborted) {
+          throw new HealthProfileSourceError(
+            'PROFILE_READ_TIMEOUT',
+            `FHIR 网关请求超过 ${request.timeoutMs}ms 未返回：GET ${sanitizeUrlForMessage(request.url)}`,
+          );
+        }
+        // 传输层异常一律收敛成连接类错误；消息只保留 URL（不含任何请求头）
+        throw new HealthProfileSourceError(
+          'PROFILE_READ_CONNECTION',
+          `FHIR 网关请求失败：GET ${sanitizeUrlForMessage(request.url)}（${describeError(error)}）`,
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  };
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) return error.name === '' ? 'unknown-error' : error.name;
+  return 'non-error-throw';
+}
+
+/** 流式读取并累计字节；超上限立即 cancel，不把整包读进内存 */
+async function readBodyWithCap(response: Response, maxBytes: number, url: string): Promise<string> {
+  const declared = response.headers.get('content-length');
+  if (declared !== null && Number(declared) > maxBytes) {
+    throw new HealthProfileSourceError(
+      'PROFILE_READ_LIMIT_EXCEEDED',
+      `FHIR 网关响应体声明 ${declared} 字节，超过上限 ${maxBytes}：${sanitizeUrlForMessage(url)}`,
+    );
+  }
+  if (response.body === null) return '';
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value === undefined) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HealthProfileSourceError(
+          'PROFILE_READ_LIMIT_EXCEEDED',
+          `FHIR 网关响应体超过上限 ${maxBytes} 字节，已中止读取：${sanitizeUrlForMessage(url)}`,
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder('utf-8').decode(merged);
+}
+
+/** 状态码 → 错误码（S32-C1 补齐 409；429 由调用方带 Retry-After 说明） */
+export const FHIR_HTTP_STATUS_TO_CODE: Readonly<Record<number, HealthProfileSourceErrorCode>> = {
+  400: 'PROFILE_READ_QUERY',
+  401: 'SOURCE_NOT_CONFIGURED',
+  403: 'SOURCE_NOT_CONFIGURED',
+  404: 'PROFILE_READ_QUERY',
+  409: 'PROFILE_READ_QUERY',
+  408: 'PROFILE_READ_TIMEOUT',
+  429: 'PROFILE_READ_CONNECTION',
+  500: 'PROFILE_READ_CONNECTION',
+  502: 'PROFILE_READ_CONNECTION',
+  503: 'PROFILE_READ_CONNECTION',
+  504: 'PROFILE_READ_CONNECTION',
+};
+
+export function mapFhirHttpStatus(status: number): HealthProfileSourceErrorCode {
+  return FHIR_HTTP_STATUS_TO_CODE[status] ?? 'PROFILE_READ_QUERY';
+}

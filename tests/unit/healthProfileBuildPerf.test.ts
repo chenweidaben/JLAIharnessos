@@ -19,10 +19,15 @@ import { join } from 'node:path';
 import { buildHealthProfile } from '../../src/bff/agents/healthProfile';
 import { RICH_AS_OF, RICH_BUNDLE } from '../../tests/fixtures/healthProfileRichBundle';
 import {
+  assertBaselineFileShape,
+  assertBaselinePlatform,
   BASELINE_PATH,
+  BASELINE_SCHEMA_KEYS,
   BENCH_ROUNDS,
   buildSyntheticBundle,
+  currentPlatform,
   percentile,
+  PLATFORM_FIELDS,
   regressionLimit,
   REGRESSION_FACTOR,
   REGRESSION_MIN_SLACK_MS,
@@ -110,6 +115,79 @@ describe('S31-C2 画像构建基准 · 输入形状与阈值依据（任何环�
     expect(percentile([], 50)).toBe(0);
     expect(regressionLimit(0.1, 3, 1)).toBe(1.1);
     expect(regressionLimit(4, 3, 1)).toBe(12);
+  });
+});
+
+describe('S32-C2 基线平台维度与 schema 棘轮（任何环境都跑）', () => {
+  it('基线自带 platform 全部字段与 capturedAt，且通过 schema 棘轮', () => {
+    expect(Object.keys(BASELINE).sort()).toEqual([...BASELINE_SCHEMA_KEYS].sort());
+    for (const field of PLATFORM_FIELDS) expect(field in BASELINE.platform).toBe(true);
+    expect(BASELINE.platform.os).toBe('win32');
+    expect(BASELINE.platform.arch).toBe('x64');
+    expect(BASELINE.platform.bunVersion).toMatch(/^\d+\.\d+\.\d+/);
+    expect(BASELINE.platform.cpuCount).toBeGreaterThan(0);
+    expect(BASELINE.capturedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(Number.isNaN(Date.parse(BASELINE.capturedAt))).toBe(false);
+    expect(() => assertBaselineFileShape(BASELINE)).not.toThrow();
+  });
+
+  it('schema 棘轮是确定性反证：缺平台字段 / 多键 / 坏 capturedAt / 阈值常量不一致都必抛', () => {
+    const clone = (): Record<string, unknown> => JSON.parse(JSON.stringify(BASELINE)) as Record<string, unknown>;
+
+    const missingField = clone();
+    delete (missingField.platform as Record<string, unknown>).bunVersion;
+    expect(() => assertBaselineFileShape(missingField)).toThrow(/platform\.bunVersion 缺失/);
+
+    const extraKey = clone();
+    extraKey.machine = { platform: 'win32' };
+    expect(() => assertBaselineFileShape(extraKey)).toThrow(/顶层键漂移/);
+
+    const badCaptured = clone();
+    badCaptured.capturedAt = '2026-12-13 15:12:52';
+    expect(() => assertBaselineFileShape(badCaptured)).toThrow(/capturedAt/);
+
+    const weakened = clone();
+    (weakened.regression as Record<string, unknown>).factor = 10;
+    expect(() => assertBaselineFileShape(weakened)).toThrow(/regression\.factor/);
+
+    const thinBasis = clone();
+    thinBasis.thresholdBasis = '';
+    expect(() => assertBaselineFileShape(thinBasis)).toThrow(/thresholdBasis/);
+
+    expect(() => assertBaselineFileShape(null)).toThrow(/不是 JSON 对象/);
+  });
+
+  it('跨平台护栏：os/arch 不同即拒绝套用基线（Windows 数字不得判 Linux）', () => {
+    expect(() => assertBaselinePlatform(BASELINE, { os: 'win32', arch: 'x64' })).not.toThrow();
+    expect(() => assertBaselinePlatform(BASELINE, { os: 'linux', arch: 'x64' })).toThrow(/跨平台不可直接套用/);
+    expect(() => assertBaselinePlatform(BASELINE, { os: 'win32', arch: 'arm64' })).toThrow(/跨平台不可直接套用/);
+    expect(() => assertBaselinePlatform(BASELINE, { os: 'linux', arch: 'arm64' })).toThrow(/重新执行 --write/);
+  });
+
+  it('采集侧元数据齐全：runBench 也带 platform/capturedAt（写基线前即可校验）', () => {
+    const report = runBench('tests/unit/healthProfileBuildPerf.test.ts');
+    expect(report.capturedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(Number.isNaN(Date.parse(report.capturedAt))).toBe(false);
+    expect(report.platform).toEqual(currentPlatform());
+    for (const field of PLATFORM_FIELDS) expect(field in report.platform).toBe(true);
+  });
+
+  it('CI 跳过计时 ≠ 阈值失效：阈值常量、规则与依据文档在 CI 同样硬断言', () => {
+    // 说明：CI=1 时跳过的是「本机毫秒数测量」，不是「阈值本身」。
+    // 这一组断言在任何环境都跑；若有人为了让 CI 变绿去放宽倍数/宽限，这里先红。
+    expect(REGRESSION_FACTOR).toBe(3);
+    expect(REGRESSION_MIN_SLACK_MS).toBe(1);
+    expect(BASELINE.regression.factor).toBe(REGRESSION_FACTOR);
+    expect(BASELINE.regression.minSlackMs).toBe(REGRESSION_MIN_SLACK_MS);
+    const limit50ms = regressionLimit(BASELINE.datasets.synthetic.p50ms, REGRESSION_FACTOR, REGRESSION_MIN_SLACK_MS);
+    const limit95ms = regressionLimit(BASELINE.datasets.synthetic.p95ms, REGRESSION_FACTOR, REGRESSION_MIN_SLACK_MS);
+    // 阈值必须是「严格大于基线」的有限值：若被改成 1× 且宽限 0，则等于基线本身，失去守护
+    expect(limit50ms).toBeGreaterThan(BASELINE.datasets.synthetic.p50ms);
+    expect(limit95ms).toBeGreaterThan(BASELINE.datasets.synthetic.p95ms);
+    const doc = readFileSync(join(REPO_ROOT, BASIS_DOC), 'utf8');
+    expect(doc).toContain('Linux');
+    expect(doc).toContain('--write');
+    expect(doc).toContain(`capturedAt`);
   });
 });
 

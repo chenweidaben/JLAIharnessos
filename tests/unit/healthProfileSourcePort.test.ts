@@ -7,7 +7,7 @@
  *  3) 超时上限：`descriptor.timeoutMs ∈ (0, PROFILE_READ_TIMEOUT_MAX_MS]`，越界即回落默认；
  *  4) 错误分类一致：任何失败都是 `HealthProfileSourceError` 且 `classifyProfileReadFailure`
  *     能归入既有六类原因码（不新增「未分类」通道）。
- * 另有零网络探针：FHIR 桩在未配置/已配置两种情形下 read() 均**不得**触发 fetch。
+ * 另有零外发探针（S32-C1）：未配置 read() 不发任何请求；已配置时只走注入的传输通道，全局 `fetch` 0 次。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
@@ -68,11 +68,45 @@ function testDbPort(): HealthProfileSourcePort {
   return asHealthProfileSourcePort(source, SAFE_LIMITS);
 }
 
-function fhirPort(configured: boolean): HealthProfileSourcePort {
+/** 记录型传输：默认回一页空 Bundle（不触网）；可注入失败 */
+interface RecordingTransport {
+  calls: { url: string; method: string; headers: Record<string, string> }[];
+  get(request: { method: 'GET'; url: string; headers: Readonly<Record<string, string>>; timeoutMs: number; hopIndex: number }): Promise<{
+    status: number;
+    contentType: string | null;
+    bodyText: string;
+    retryAfterMs: number | null;
+    finalUrl: string;
+  }>;
+}
+
+function recordingTransport(
+  respond?: () => { status: number; contentType?: string | null; bodyText?: string; retryAfterMs?: number | null },
+): RecordingTransport {
+  const transport: RecordingTransport = {
+    calls: [],
+    async get(request) {
+      transport.calls.push({ url: request.url, method: request.method, headers: { ...request.headers } });
+      const reply = respond === undefined
+        ? { status: 200, contentType: 'application/fhir+json', bodyText: JSON.stringify({ resourceType: 'Bundle', type: 'collection', entry: [] }) }
+        : respond();
+      return {
+        status: reply.status,
+        contentType: reply.contentType === undefined ? 'application/fhir+json' : reply.contentType,
+        bodyText: reply.bodyText ?? '',
+        retryAfterMs: reply.retryAfterMs ?? null,
+        finalUrl: request.url,
+      };
+    },
+  };
+  return transport;
+}
+
+function fhirPort(configured: boolean, transport: RecordingTransport = recordingTransport()): HealthProfileSourcePort {
   return new FhirGatewayHealthProfileSource(
     configured
-      ? { baseUrl: 'https://fhir.example.internal/r4', token: 'placeholder-token', limits: SAFE_LIMITS }
-      : { limits: SAFE_LIMITS },
+      ? { baseUrl: 'https://fhir.example.internal/r4', token: 'placeholder-token', limits: SAFE_LIMITS, transport }
+      : { limits: SAFE_LIMITS, transport },
   );
 }
 
@@ -81,8 +115,8 @@ function allPorts(): { name: string; port: HealthProfileSourcePort }[] {
   return [
     { name: 'memory', port: memoryPort() },
     { name: 'test-db-readonly', port: testDbPort() },
-    { name: 'fhir-gateway（未配置桩）', port: fhirPort(false) },
-    { name: 'fhir-gateway（已配置桩）', port: fhirPort(true) },
+    { name: 'fhir-gateway（未配置）', port: fhirPort(false) },
+    { name: 'fhir-gateway（已配置·注入传输）', port: fhirPort(true) },
   ];
 }
 
@@ -169,6 +203,10 @@ describe('S31-C1 端口契约 · 共同不变量', () => {
   it('realDataSourceConnected 恒 false（本轮不得声称已接真实临床数据）', async () => {
     expect((await memoryPort().read('p-basic', AS_OF)).realDataSourceConnected).toBe(false);
     expect((await testDbPort().read('p-basic', AS_OF)).realDataSourceConnected).toBe(false);
+    const gateway = await fhirPort(true).read('p-basic', AS_OF);
+    expect(gateway.kind).toBe('fhir-gateway');
+    expect(gateway.realDataSourceConnected).toBe(false);
+    expect(gateway.statements).toEqual([]);
   });
 });
 
@@ -200,22 +238,54 @@ describe('S31-C1 端口契约 · fail-closed 与错误分类一致', () => {
     expect(PROFILE_READ_FAILURE_REASONS).toContain(failure.reason);
   });
 
-  it('FHIR 桩：已配置 → SOURCE_NOT_IMPLEMENTED（500/内部错误），消息含请求方法/路径但不含令牌', async () => {
-    const port = fhirPort(true);
+  it('FHIR 已配置 + 注入传输：走注入通道成功返回 Bundle（kind=fhir-gateway），令牌只出现在请求头', async () => {
+    const transport = recordingTransport();
+    const port = fhirPort(true, transport);
+    const read = await port.read('p-basic', AS_OF);
+    expect(read.kind).toBe('fhir-gateway');
+    expect((read.bundle.entry as unknown[]).length).toBe(0);
+    expect(transport.calls.length).toBe(1);
+    expect(transport.calls[0].method).toBe('GET');
+    expect(transport.calls[0].url).toContain('/Patient/p-basic/$everything?asOf=');
+    expect(transport.calls[0].headers.Authorization).toBe('Bearer placeholder-token');
+
+    // 令牌只在请求头：任何错误消息/描述里都不得出现
+    const failing = fhirPort(true, recordingTransport(() => ({ status: 500, bodyText: '' })));
     let caught: unknown;
     try {
-      await port.read('p-basic', AS_OF);
+      await failing.read('p-basic', AS_OF);
     } catch (err) {
       caught = err;
     }
     expect(isPortFailure(caught)).toBe(true);
-    const failure = classifyProfileReadFailure(caught);
-    expect(failure.reason).toBe('QUERY');
-    expect(failure.httpStatus).toBe(500);
-    const message = String(caught);
-    expect(message).toContain('GET https://fhir.example.internal/r4/Patient/p-basic/$everything');
-    expect(message).toContain('SOURCE_NOT_IMPLEMENTED');
-    expect(message).not.toContain('placeholder-token');
+    expect(String(caught)).toContain('HTTP 500');
+    expect(String(caught)).not.toContain('placeholder-token');
+  });
+
+  it('FHIR 已配置：传输抛出的错误原样收敛（超时→TIMEOUT/503、非 fhir+json→QUERY/500）', async () => {
+    const timeoutTransport = recordingTransport(() => ({ status: 200, contentType: 'application/fhir+json', bodyText: '' }));
+    timeoutTransport.get = async () => {
+      throw new HealthProfileSourceError('PROFILE_READ_TIMEOUT', 'mock 超时');
+    };
+    const timedOut = fhirPort(true, timeoutTransport);
+    let caughtTimeout: unknown;
+    try {
+      await timedOut.read('p-basic', AS_OF);
+    } catch (err) {
+      caughtTimeout = err;
+    }
+    expect(classifyProfileReadFailure(caughtTimeout)).toMatchObject({ reason: 'TIMEOUT', httpStatus: 503 });
+
+    const htmlTransport = recordingTransport(() => ({ status: 200, contentType: 'text/html', bodyText: '<html>' }));
+    const wrongType = fhirPort(true, htmlTransport);
+    let caughtType: unknown;
+    try {
+      await wrongType.read('p-basic', AS_OF);
+    } catch (err) {
+      caughtType = err;
+    }
+    expect(classifyProfileReadFailure(caughtType)).toMatchObject({ reason: 'QUERY', httpStatus: 500 });
+    expect(String(caughtType)).toContain('application/fhir+json');
   });
 
   it('HTTP 状态映射表：每个状态都归入既有六类原因码（无「未分类」通道）', () => {
@@ -230,6 +300,7 @@ describe('S31-C1 端口契约 · fail-closed 与错误分类一致', () => {
     expect(mapFhirGatewayStatus(504)).toBe('PROFILE_READ_CONNECTION');
     expect(mapFhirGatewayStatus(408)).toBe('PROFILE_READ_TIMEOUT');
     expect(mapFhirGatewayStatus(401)).toBe('SOURCE_NOT_CONFIGURED');
+    expect(mapFhirGatewayStatus(409)).toBe('PROFILE_READ_QUERY');
   });
 
   it('入参校验：非法 patientRef / 非 ISO asOf 一律显式抛错（不把脏参数带进数据源）', async () => {
@@ -252,13 +323,14 @@ describe('S31-C1 端口契约 · fail-closed 与错误分类一致', () => {
   });
 });
 
-describe('S31-C1 端口契约 · 零网络探针（FHIR 桩绝不发请求）', () => {
-  it('未配置与已配置两种情形下 read() 都不触发 fetch', async () => {
+describe('S32-C1 端口契约 · 零外发探针（默认未配置 + 注入传输两条路径都不碰全局 fetch）', () => {
+  it('未配置 read() 抛 SOURCE_NOT_CONFIGURED；已配置但注入传输时只走注入通道，global fetch 0 次', async () => {
     installFetchProbe();
     const unconfigured = fhirPort(false);
-    const configured = fhirPort(true);
     await expect(unconfigured.read('p-basic', AS_OF)).rejects.toThrow(/SOURCE_NOT_CONFIGURED/);
-    await expect(configured.read('p-basic', AS_OF)).rejects.toThrow(/SOURCE_NOT_IMPLEMENTED/);
+    const configured = fhirPort(true);
+    const read = await configured.read('p-basic', AS_OF);
+    expect(read.kind).toBe('fhir-gateway');
     expect(fetchCalls).toEqual([]);
   });
 
@@ -280,4 +352,5 @@ describe('S31-C1 端口契约 · 零网络探针（FHIR 桩绝不发请求）', 
     expect(fetchCalls).toEqual([]);
   });
 });
+
 

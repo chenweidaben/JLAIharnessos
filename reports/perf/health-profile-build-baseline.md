@@ -1,7 +1,47 @@
 # 画像构建微基准基线（`buildHealthProfile`）
 
-> 基线版本：`s31-v1` ｜ 基线机：13th Gen Intel(R) Core(TM) i5-13400（16 线程），Windows `10.0.26300`，`bun 1.2.0`
+> 基线版本：`s31-v1` ｜ 采集时刻 `capturedAt`：`2026-12-13T15:12:52.678Z` ｜ 基线机：13th Gen Intel(R) Core(TM) i5-13400（16 线程），Windows `10.0.26300` / `x64`，`bun 1.2.0`
 > 数据文件：[`health-profile-build-baseline.json`](./health-profile-build-baseline.json) ｜ 采集脚本：`scripts/perf/healthProfileBuildBench.ts`
+
+## 平台维度（S32-C2 新增，数字只在同平台之间可比）
+
+基线文件现在自带 `platform` 与 `capturedAt`，缺一项 schema 棘轮即判失败：
+
+| 字段 | 本基线值 | 为什么必须有 |
+| --- | --- | --- |
+| `platform.os` | `win32` | 操作系统调度/内存管理差异直接影响单线程循环耗时 |
+| `platform.arch` | `x64` | 同 os 下 arm64 与 x64 单核性能不可互换 |
+| `platform.cpuModel` | 13th Gen Intel(R) Core(TM) i5-13400 | 不同代际 CPU 同频性能可差 1.5–2× |
+| `platform.cpuCount` | 16 | JIT 编译线程数受核数影响 |
+| `platform.runtime` / `bunVersion` | `bun 1.2.0` | 运行时升级本身就会改变基线（V8/JSC 版本差异） |
+| `platform.kernelRelease` | `10.0.26300` | 内核版本变化可能改变定时器精度（Windows 上是 NT 版本号） |
+| `capturedAt` | `2026-12-13T15:12:52.678Z` | 同一台机器在不同负载季采集的数字也不应混用 |
+
+护栏行为（`--assert` 在比对阈值**之前**执行）：
+
+1. `assertBaselineFileShape()`：顶层键必须严格等于 `version / capturedAt / platform / runner / rounds / scale / datasets / regression / thresholdBasis`，多一键少一键都抛错；`platform` 七个字段齐全；`capturedAt` 必须是 ISO-8601 UTC；`regression.factor` / `minSlackMs` 必须与代码常量逐字一致。
+2. `assertBaselinePlatform()`：基线平台与当前机器 `os/arch` 不同即抛错并提示重采——**Windows 开发机的毫秒数不得用来判 Linux CI**。
+
+### 在 Linux 上重采（CI 加速器 / 容器）的步骤
+
+新平台的数字必须在该平台重新采，不能沿用本文件：
+
+```bash
+# 1) 确认运行时版本（与 platform.runtime 必须一致，否则先统一 bun 版本）
+bun --version
+
+# 2) 机器空载后采集（8 轮预热 + 60 轮计时，约 10 秒）
+bun run scripts/perf/healthProfileBuildBench.ts
+
+# 3) 确认数值合理（与本地同量级；若差 5× 以上先排查 CPU 配额/降频/容器 cgroup 限制），
+#    然后用基线路径重写（会同时写入 platform.os=linux 与新的 capturedAt）
+bun run scripts/perf/healthProfileBuildBench.ts --write
+
+# 4) 立刻自检：schema + 平台护栏 + 阈值比对三关必须同时过
+bun run scripts/perf/healthProfileBuildBench.ts --assert
+```
+
+> 重采后必须同步更新本文件「基线数值」表与「为什么是这个倍数」一段；只改 JSON 不改文档视为未完成（单测 `healthProfileBuildPerf.test.ts` 会红）。跨平台替换基线属于「基线口径变更」，需在当轮巡检简报中登记。
 
 ## 为什么做这件事
 
@@ -52,7 +92,8 @@ bun run scripts/perf/healthProfileBuildBench.ts --write
 
 ## CI 与本地
 
-- 单测 `tests/unit/healthProfileBuildPerf.test.ts` 在 `CI=1`（或 `CI=true`）时 **skip**：共享 CI 机器性能不可控，用它判红会变成噪声源。用户口径「基准在 CI 可跳过但本地可复现」即此实现。
+- 单测 `tests/unit/healthProfileBuildPerf.test.ts` 在 `CI=1`（或 `CI=true`）时 **skip 的只是计时类用例**：共享 CI 机器性能不可控，用它判红会变成噪声源。用户口径「基准在 CI 可跳过但本地可复现」即此实现。
+- **跳过计时 ≠ 阈值失效**：schema 棘轮、平台字段、`REGRESSION_FACTOR=3` / `REGRESSION_MIN_SLACK_MS=1` 与「阈值必须严格大于基线」的断言在任何环境都跑；谁为了让 CI 变绿去放宽倍数或宽限，先在这里红。
 - 本地（含本机每小时巡检）**默认执行**：跑一次双数据集的 P50/P95 实测并与基线比对，超阈值即失败。
 - 附加守护（不依赖计时，CI 同样生效）：合成包规模必须仍是 500/100/50；同一输入两次构建结果必须逐字相等（防止「靠少算/丢掉条目换速度」）。
 

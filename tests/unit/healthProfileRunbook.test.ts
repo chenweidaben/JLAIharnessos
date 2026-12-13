@@ -18,10 +18,14 @@ import { join } from 'node:path';
 import {
   checkRunbook,
   checkRunbookText,
+  checkSwitchChecklistText,
   collectProfileEnvNames,
   ENV_MATRIX_SECTION,
   parseRunbookEnvNames,
+  parseSwitchChecklistItems,
   RUNBOOK_PATH,
+  SWITCH_CHECKLIST_ITEMS,
+  SWITCH_CHECKLIST_SECTION,
 } from '../../scripts/ci/healthProfileRunbookPolicy';
 import { PROFILE_READ_FAILURE_REASONS, PROFILE_READ_TIMEOUT_MAX_MS } from '../../src/bff/agents/healthProfileSource';
 
@@ -140,5 +144,76 @@ describe('S30-C2 画像域运维手册 · 开关登记双向棘轮', () => {
       'PROFILE_READ_TIMEOUT_MS',
       'TEST_DATABASE_URL',
     ]);
+  });
+});
+
+describe('S32-C3 数据源切换 checklist · 6 项齐备与双向棘轮', () => {
+  it('runbook 含「切换数据源前必须过的 6 项」节，且 6 项逐字等于规范清单', () => {
+    const doc = readRunbook();
+    expect(doc).toContain(SWITCH_CHECKLIST_SECTION);
+    expect(SWITCH_CHECKLIST_ITEMS.length).toBe(6);
+    expect(parseSwitchChecklistItems(doc)).toEqual([...SWITCH_CHECKLIST_ITEMS]);
+    expect(checkSwitchChecklistText(doc)).toEqual([]);
+    // 已并入总棘轮：总校验同时覆盖开关矩阵与 checklist
+    expect(checkRunbook(REPO_ROOT).problems).toEqual([]);
+  });
+
+  it('每项都带「证据命令」而不是只有口号（六项各自点名可复跑的命令/用例）', () => {
+    const doc = readRunbook();
+    const section = doc.slice(doc.indexOf(SWITCH_CHECKLIST_SECTION));
+    for (const evidence of [
+      'bun test tests/unit/healthProfileSourcePort.test.ts',
+      'assertNoWriteStatements',
+      'FHIR_HTTP_MAX_BODY_BYTES=8MiB',
+      'healthProfileFhirTransport.test.ts',
+      'Retry-After',
+      'HEALTH_PROFILE_SOURCE` 置回 `memory`',
+    ]) {
+      expect(section).toContain(evidence);
+    }
+  });
+
+  it('反证：删掉整个 checklist 节 → 红（删节即视为守护失效）', () => {
+    const drifted = readRunbook().replace(`${SWITCH_CHECKLIST_SECTION}\n`, '');
+    const result = checkRunbookText(drifted, REPO_ROOT);
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain('缺少「## 切换数据源前必须过的 6 项」节');
+  });
+
+  it('反证：删掉其中一项 → 红（必须逐项点名）', () => {
+    const drifted = readRunbook()
+      .split('\n')
+      .filter((line) => !line.startsWith('4. **探针零外发**'))
+      .join('\n');
+    expect(checkSwitchChecklistText(drifted).join('\n')).toContain('切换 checklist 缺少项：探针零外发');
+  });
+
+  it('反证：私自加第 7 项 → 红（清单口径变更必须走代码与测试）', () => {
+    const drifted = readRunbook().replace(
+      `${SWITCH_CHECKLIST_SECTION}`,
+      `${SWITCH_CHECKLIST_SECTION}\n\n0. **顺手加的第 7 项**：不是规范清单。`,
+    );
+    // 该项会出现在节首、被解析为未登记项
+    expect(checkSwitchChecklistText(drifted).join('\n')).toContain('未登记项：顺手加的第 7 项');
+  });
+
+  it('反证：重复登记同一项 → 红', () => {
+    const drifted = readRunbook().replace(
+      '6. **回滚到 memory 一行装配**',
+      '6. **回滚到 memory 一行装配**\n6. **回滚到 memory 一行装配**',
+    );
+    expect(checkSwitchChecklistText(drifted).join('\n')).toContain('重复项');
+  });
+
+  it('FHIR 两行不再声称「桩 / SOURCE_NOT_IMPLEMENTED / 零网络」，改为真实传输但仍未装配的口径', () => {
+    const doc = readRunbook();
+    expect(doc).not.toContain('SOURCE_NOT_IMPLEMENTED');
+    expect(doc).not.toContain('本阶段为**桩**');
+    expect(doc).toContain('默认未装配、`configured=false`、路由仍走 `memory`');
+    expect(doc).toContain('`redirect:\'error\'` 禁跟随');
+    expect(doc).toContain('application/fhir+json');
+    expect(doc).toContain('响应体上限 8MiB');
+    expect(doc).toContain('分页跳数上限 3');
+    expect(doc).not.toContain('已启用');
   });
 });

@@ -14,13 +14,28 @@
 | `PROFILE_READ_MAX_ROWS` | `500` | 正整数才生效；非法值回落默认 | 单条查询行数上限；超过即 `TRUNCATED`（HTTP 500，拒绝返回截断结果） |
 | `MEDMUSE_FHIR_MAPPING` | `off` | 逐字 `enforce`（大小写不敏感）才开启强制映射校验；其余取值（含拼写错误、空串）一律 `off` | `enforce` 时按 FHIR R4 映射并产出 `UNSUPPORTED_RESOURCE`/`INVALID_FIELD` 等原因码；`off` 时为原样口径 |
 | `MEDMUSE_PROFILE_ACCESS_LOG` | `off` | 逐字 `on`（大小写不敏感）才开启；其余取值一律 `off` | `on` 时每次访问向进程日志写一行 `profile_access` JSON（患者引用只以 `sha256:` 哈希出现，不含原文/姓名/证件号/电话/生日）；**不写 `audit.*`** |
-| `FHIR_GATEWAY_BASE_URL` | 空（未配置） | 仅在 FHIR 网关端口（`kind=fhir-gateway`，**默认未装配**）被使用时才读取；须 `http://` 或 `https://` 开头，且与 `FHIR_GATEWAY_TOKEN` **同时**非空才算已配置 | 本阶段为**桩**：即使已配置也只产出请求计划（`GET /Patient/{patientRef}/$everything?asOf=`）并抛 `SOURCE_NOT_IMPLEMENTED`，**零网络调用**；未配置抛 `SOURCE_NOT_CONFIGURED`（归入 `CONNECTION`/503） |
-| `FHIR_GATEWAY_TOKEN` | 空（未配置） | 同上；令牌只用于 `Authorization: Bearer` 头占位，日志/异常消息里一律呈现为 `Bearer ***` | 不得写入日志/简报/工单；轮换按「改开关」流程，改后重启 BFF |
+| `FHIR_GATEWAY_BASE_URL` | 空（未配置） | 仅在 FHIR 网关端口（`kind=fhir-gateway`）被装配时才读取；须 `http://` 或 `https://` 开头，且与 `FHIR_GATEWAY_TOKEN` **同时**非空才算已配置 | **默认未装配、`configured=false`、路由仍走 `memory`**（S32-C1）。装配且已配置后走真实 HTTP 传输：只 `GET /Patient/{patientRef}/$everything?asOf=`，`redirect:'error'` 禁跟随、只接受 `application/fhir+json`、响应体上限 8MiB、`next` 分页跳数上限 3（同源 + 防循环）、单次请求超时同 `PROFILE_READ_TIMEOUT_MS`；未配置抛 `SOURCE_NOT_CONFIGURED`（`CONNECTION`/503），**任何情况下零真实外发**（测试只打 loopback） |
+| `FHIR_GATEWAY_TOKEN` | 空（未配置） | 同上 | 只用于 `Authorization: Bearer` 请求头；日志与错误消息只呈现 `Bearer ***` 或 `GET <origin+path>`（**永不出现令牌原文**）。不得写入日志/简报/工单；轮换按「改开关」流程，改后重启 BFF |
 
 矩阵之外的编译期常量（改这些要发版，不是改环境变量）：
 - `PROFILE_READ_METRICS_WINDOW_SIZE=50`（读路径近窗容量，按读次数滚动）
 - `PROFILE_NEAR_LIMIT_RATIO=0.8`（`read.nearLimit` 阈值，服务端整数比较 `rows*10 >= maxRows*8`，前端不重算）
 - `PROFILE_CONTRACT_VERSION=v1`、`PROFILE_LABEL_REGISTRY_VERSION=v1`
+- `FHIR_HTTP_MAX_BODY_BYTES=8MiB`、`FHIR_HTTP_MAX_PAGINATION_HOPS=3`、`FHIR_HTTP_ALLOWED_METHODS=['GET']`（FHIR 传输层硬约束，S32-C1）
+
+## 切换数据源前必须过的 6 项
+
+> 只要动 `HEALTH_PROFILE_SOURCE`（或装配 `kind=fhir-gateway`），**六项逐项过，缺一项不得切**。每项都必须留下当轮可复跑的证据命令，口头确认不算。
+> 本节由 `scripts/ci/healthProfileRunbookPolicy.ts` 的 `SWITCH_CHECKLIST_ITEMS` 与 `tests/unit/healthProfileRunbook.test.ts` 双向棘轮守护：删节、缺项、私自增项都会让门禁红。
+
+1. **构造期 fail-closed 复核**：未知 `kind`、缺注入源、`TEST_DATABASE_URL` 指向 `jlmedaios`、`FHIR_GATEWAY_BASE_URL` 非法协议，都必须在**构造期**抛错而不是运行期静默降级。证据：`bun test tests/unit/healthProfileSourcePort.test.ts`（`INVALID_CONNECTION_STRING` / `FORBIDDEN_DATABASE` / `SOURCE_NOT_CONFIGURED` 三类正反例）。
+2. **只读双重证明**：直连源必须同时满足「只读事务」与「语句白名单（`assertNoWriteStatements` 无 INSERT/UPDATE/DELETE/TRUNCATE/COPY/MERGE）」；FHIR 源方法必须是 `GET`（`FHIR_HTTP_ALLOWED_METHODS=['GET']`）。证据：端口契约测试「零写入」用例 + `bun run scripts/ci/authz-bypass-scan.ts` 的画像门禁 3/3。
+3. **超时与行数上限**：`PROFILE_READ_TIMEOUT_MS` 必须 ≤ `30000`（超上限回落默认而不是放大），`PROFILE_READ_MAX_ROWS` 必须正整数；FHIR 传输层单次请求复用同一超时，并叠加 `FHIR_HTTP_MAX_BODY_BYTES=8MiB`、`FHIR_HTTP_MAX_PAGINATION_HOPS=3`。证据：本手册矩阵两行 + `healthProfileFhirTransport.test.ts` 的「分页跳数上限」「体积上限」「超时」三例。
+4. **探针零外发**：所有验证只打 `127.0.0.1` loopback mock；全局 `fetch` 探针记录 host 并断言全部为 loopback，未配置路径必须**一次请求都不发**。证据：`bun test tests/unit/healthProfileFhirTransport.test.ts tests/unit/healthProfileSourcePort.test.ts`（含 302 不跟随、跨 origin `next` 拒绝、`jlmedaios` 零访问）。
+5. **错误分类映射**：每个 HTTP 状态都必须落进既有六类原因码（400/404/409→`QUERY`、401/403→`SOURCE_NOT_CONFIGURED`、408→`TIMEOUT`、429/5xx→`CONNECTION`），429 必须解析 `Retry-After`；不得出现「未分类」通道。证据：`healthProfileFhirTransport.test.ts` 逐状态表 + 本手册「六类读失败原因码」处置表。
+6. **回滚到 memory 一行装配**：回滚不需要改代码——`HEALTH_PROFILE_SOURCE` 置回 `memory`（或直接删除该项）并重启 BFF，`kind` 即回到内存源；FHIR 网关回滚等于「不设置 `FHIR_GATEWAY_BASE_URL`/`FHIR_GATEWAY_TOKEN`」且不装配端口。证据：回滚后 `GET /api/v1/patient-profile/contract` 的 `mappingMode=off`、`labelRegistryVersion=v1`，并跑 `bun run scripts/ci/gen-health-profile-contract-doc.ts --check`。
+
+
 
 ## 六类读失败原因码 · 处置动作表
 
@@ -59,7 +74,7 @@
    git -C D:\jianlan-repos\JLAIharnessos reset --hard <旧提交SHA>
    ```
 3. **验证**：`git rev-parse HEAD` 与三端 `git ls-remote origin/mirror refs/heads/consult-agent-m86` 逐字一致后，跑一次根 tsc + `bun run scripts/ci/gen-health-profile-contract-doc.ts --check` + `profile-a` 集成批次。
-4. **开关回滚**（先于代码回滚，成本最低）：`MEDMUSE_FHIR_MAPPING` 置回 `off`、`MEDMUSE_PROFILE_ACCESS_LOG` 置回 `off`、`HEALTH_PROFILE_SOURCE` 置回 `memory`，重启 BFF。三者默认即为生产口径，回滚等于「不显式设置」。FHIR 网关桩（`FHIR_GATEWAY_BASE_URL` / `FHIR_GATEWAY_TOKEN`）默认未配置且默认未装配（`kind` 仍为 `memory`），回滚同样等于「不设置」。
+4. **开关回滚**（先于代码回滚，成本最低）：`MEDMUSE_FHIR_MAPPING` 置回 `off`、`MEDMUSE_PROFILE_ACCESS_LOG` 置回 `off`、`HEALTH_PROFILE_SOURCE` 置回 `memory`，重启 BFF。三者默认即为生产口径，回滚等于「不显式设置」。FHIR 网关（S32-C1 起传输层为真实 HTTP 实现，但仍**默认未装配**）回滚等于「不设置 `FHIR_GATEWAY_BASE_URL` / `FHIR_GATEWAY_TOKEN` 且不装配端口」，`kind` 仍为 `memory`，与切换前的行为逐字一致。
 5. **不可回退项（改代码/改数据也无法撤回）**：
    - 已推送到 origin/mirror 的提交历史（只能 `revert` 追加，不得改写）；
    - 任何已在院内产生影响的对外通告（需人工二次通告更正）；

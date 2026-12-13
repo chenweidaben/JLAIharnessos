@@ -22,7 +22,7 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { cpus, platform, release } from 'node:os';
+import { arch, cpus, platform, release } from 'node:os';
 import path from 'node:path';
 
 import { buildHealthProfile } from '../../src/bff/agents/healthProfile.js';
@@ -149,10 +149,31 @@ function timeDataset(bundle: Record<string, unknown>, asOf: string): DatasetTimi
   };
 }
 
+/**
+ * 基线文件的平台维度（S32-C2）：计时数字只在「同 os/arch/CPU/运行时」之间可比。
+ * 缺这几项时，Linux CI 或另一台机器会拿 Windows 开发机的毫秒数当基线，阈值既可能误红也可能放过。
+ */
+export interface PlatformInfo {
+  /** `node:os` 的 platform()，如 win32 / linux */
+  os: string;
+  /** CPU 架构，如 x64 / arm64 */
+  arch: string;
+  /** CPU 型号（基线机第一颗核的 model） */
+  cpuModel: string;
+  cpuCount: number;
+  /** 含版本号的运行时，如 `bun 1.2.0` */
+  runtime: string;
+  /** 仅版本号，供脚本比对 */
+  bunVersion: string;
+  /** 内核版本（Windows 上是 NT 版本号） */
+  kernelRelease: string;
+}
+
 export interface BenchReport {
   version: string;
-  generatedAt: string;
-  machine: { platform: string; release: string; cpuModel: string; cpuCount: number; runtime: string };
+  /** 采集时刻（ISO-8601 UTC）；与 platform 一起构成「这份数字从哪台机器、什么时候来的」 */
+  capturedAt: string;
+  platform: PlatformInfo;
   runner: string;
   rounds: typeof BENCH_ROUNDS;
   scale: typeof SYNTHETIC_SCALE;
@@ -160,18 +181,138 @@ export interface BenchReport {
   regression: { factor: number; minSlackMs: number; rationaleFile: string };
 }
 
-export function runBench(hrtimeBudgetHint = ''): BenchReport {
+/** 基线文件顶层键（schema 棘轮：多一键/少一键都视为格式漂移，必须同步改代码与文档） */
+export const BASELINE_SCHEMA_KEYS = [
+  'version',
+  'capturedAt',
+  'platform',
+  'runner',
+  'rounds',
+  'scale',
+  'datasets',
+  'regression',
+  'thresholdBasis',
+] as const;
+
+/** 平台维度必填字段（schema 棘轮：缺任一即失败，防止「半套元数据」混进来） */
+export const PLATFORM_FIELDS = ['os', 'arch', 'cpuModel', 'cpuCount', 'runtime', 'bunVersion', 'kernelRelease'] as const;
+
+export function currentPlatform(): PlatformInfo {
   const cpuList = cpus();
+  const bunVersion = typeof Bun === 'undefined' ? 'unknown' : Bun.version;
+  return {
+    os: platform(),
+    arch: arch(),
+    cpuModel: cpuList[0]?.model ?? 'unknown',
+    cpuCount: cpuList.length,
+    runtime: `bun ${bunVersion}`,
+    bunVersion,
+    kernelRelease: release(),
+  };
+}
+
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function assertTiming(value: unknown, label: string, problems: string[]): void {
+  if (!isRecord(value)) {
+    problems.push(`${label} 不是对象`);
+    return;
+  }
+  for (const metric of ['entries', 'rounds', 'p50ms', 'p95ms', 'minMs', 'maxMs'] as const) {
+    const metricValue = value[metric];
+    if (typeof metricValue !== 'number' || !Number.isFinite(metricValue)) problems.push(`${label}.${metric} 不是有限数字`);
+  }
+  if (typeof value.p50ms === 'number' && typeof value.p95ms === 'number' && value.p95ms < value.p50ms) {
+    problems.push(`${label}.p95ms 小于 p50ms（百分位反了）`);
+  }
+}
+
+/**
+ * 基线文件 schema 棘轮（S32-C2）：键集合、平台字段、capturedAt 形态、数据集与阈值常量一致。
+ * 抛错即失败；`--assert` 在比对阈值之前先过这一关，避免「格式漂了一半仍然安静比对」。
+ */
+export function assertBaselineFileShape(value: unknown): asserts value is BaselineFile {
+  const problems: string[] = [];
+  if (!isRecord(value)) throw new Error('[perf] 基线文件不是 JSON 对象');
+  const actualKeys = Object.keys(value).sort();
+  const expectedKeys = [...BASELINE_SCHEMA_KEYS].sort();
+  if (actualKeys.join(',') !== expectedKeys.join(',')) {
+    problems.push(`顶层键漂移：实际 [${actualKeys.join(', ')}]，期望 [${expectedKeys.join(', ')}]`);
+  }
+
+  if (value.version !== BASELINE_VERSION) problems.push(`version=${String(value.version)}，期望 ${BASELINE_VERSION}`);
+  if (typeof value.capturedAt !== 'string' || !ISO_UTC.test(value.capturedAt)) {
+    problems.push('capturedAt 必须是 ISO-8601 UTC（如 2026-12-13T15:12:52.678Z）');
+  } else if (Number.isNaN(Date.parse(value.capturedAt))) {
+    problems.push('capturedAt 不可解析');
+  }
+
+  if (!isRecord(value.platform)) {
+    problems.push('platform 缺失或不是对象');
+  } else {
+    for (const field of PLATFORM_FIELDS) {
+      if (!(field in value.platform)) problems.push(`platform.${field} 缺失`);
+    }
+    const p = value.platform;
+    for (const field of ['os', 'arch', 'cpuModel', 'runtime', 'bunVersion', 'kernelRelease'] as const) {
+      if (field in p && (typeof p[field] !== 'string' || String(p[field]).trim() === '')) problems.push(`platform.${field} 必须是非空字符串`);
+    }
+    if ('cpuCount' in p && (typeof p.cpuCount !== 'number' || !Number.isInteger(p.cpuCount) || p.cpuCount <= 0)) {
+      problems.push('platform.cpuCount 必须是正整数');
+    }
+  }
+
+  assertTiming(value.datasets === undefined ? undefined : (value.datasets as Record<string, unknown>).frozen, 'datasets.frozen', problems);
+  assertTiming(value.datasets === undefined ? undefined : (value.datasets as Record<string, unknown>).synthetic, 'datasets.synthetic', problems);
+  const syntheticEntries = (value.datasets as { synthetic?: { entries?: unknown } } | undefined)?.synthetic?.entries;
+  if (syntheticEntries !== undefined && syntheticEntries !== SYNTHETIC_SCALE.observations + SYNTHETIC_SCALE.conditions + SYNTHETIC_SCALE.medications + 1) {
+    problems.push(`datasets.synthetic.entries=${String(syntheticEntries)}，期望 651（500+100+50+1）`);
+  }
+  if (value.rounds === undefined || JSON.stringify(value.rounds) !== JSON.stringify(BENCH_ROUNDS)) {
+    problems.push(`rounds 必须等于 ${JSON.stringify(BENCH_ROUNDS)}`);
+  }
+  if (value.scale === undefined || JSON.stringify(value.scale) !== JSON.stringify(SYNTHETIC_SCALE)) {
+    problems.push(`scale 必须等于 ${JSON.stringify(SYNTHETIC_SCALE)}`);
+  }
+
+  if (!isRecord(value.regression)) {
+    problems.push('regression 缺失或不是对象');
+  } else {
+    if (value.regression.factor !== REGRESSION_FACTOR) problems.push(`regression.factor 必须等于代码常量 ${REGRESSION_FACTOR}`);
+    if (value.regression.minSlackMs !== REGRESSION_MIN_SLACK_MS) problems.push(`regression.minSlackMs 必须等于代码常量 ${REGRESSION_MIN_SLACK_MS}`);
+    if (value.regression.rationaleFile !== 'reports/perf/health-profile-build-baseline.md') problems.push('regression.rationaleFile 指向的不是依据文档');
+  }
+
+  if (typeof value.thresholdBasis !== 'string' || value.thresholdBasis.trim() === '') problems.push('thresholdBasis 必须是非空字符串（阈值依据）');
+
+  if (problems.length > 0) throw new Error(`[perf] 基线文件 schema 不合规：\n - ${problems.join('\n - ')}`);
+}
+
+/**
+ * 跨平台护栏（S32-C2）：基线数字只在同 os/arch 之间可比。
+ * Windows 开发机的毫秒数不能拿去判 Linux CI；需要新平台数字时在该平台 `--write` 重采并更新依据文档。
+ */
+export function assertBaselinePlatform(baseline: BaselineFile, current: Pick<PlatformInfo, 'os' | 'arch'> = currentPlatform()): void {
+  const from = `${baseline.platform.os}/${baseline.platform.arch}`;
+  const now = `${current.os}/${current.arch}`;
+  if (from !== now) {
+    throw new Error(
+      `[perf] 基线平台 ${from} 与当前平台 ${now} 不同：跨平台不可直接套用（CPU/内存/运行时差异会让阈值失真），` +
+        `请在该平台重新执行 --write 采集并同步更新 reports/perf/health-profile-build-baseline.md`,
+    );
+  }
+}
+
+export function runBench(hrtimeBudgetHint = ''): BenchReport {
+  const platformInfo = currentPlatform();
   return {
     version: BASELINE_VERSION,
-    generatedAt: new Date().toISOString(),
-    machine: {
-      platform: platform(),
-      release: release(),
-      cpuModel: cpuList[0]?.model ?? 'unknown',
-      cpuCount: cpuList.length,
-      runtime: `bun ${typeof Bun !== 'undefined' ? Bun.version : 'unknown'}`,
-    },
+    capturedAt: new Date().toISOString(),
+    platform: platformInfo,
     runner: hrtimeBudgetHint === '' ? 'scripts/perf/healthProfileBuildBench.ts' : hrtimeBudgetHint,
     rounds: BENCH_ROUNDS,
     scale: SYNTHETIC_SCALE,
@@ -208,14 +349,18 @@ function main(argv: readonly string[]): number {
 
   if (write) {
     const file: BaselineFile = { ...report, thresholdBasis: THRESHOLD_BASIS };
+    // 写之前先过 schema 棘轮：写出去的基线必须自带平台维度与采集时刻
+    assertBaselineFileShape(file);
     const repoRoot = path.resolve(import.meta.dir, '..', '..');
     writeFileSync(path.join(repoRoot, BASELINE_PATH), `${JSON.stringify(file, null, 2)}\n`, 'utf8');
-    console.log(`[perf] WROTE ${BASELINE_PATH}`);
+    console.log(`[perf] WROTE ${BASELINE_PATH}（platform=${file.platform.os}/${file.platform.arch}，capturedAt=${file.capturedAt}）`);
   }
 
   if (assertMode) {
     const repoRoot = path.resolve(import.meta.dir, '..', '..');
-    const baseline = JSON.parse(readFileSync(path.join(repoRoot, BASELINE_PATH), 'utf8')) as BaselineFile;
+    const baseline = JSON.parse(readFileSync(path.join(repoRoot, BASELINE_PATH), 'utf8')) as unknown;
+    assertBaselineFileShape(baseline);
+    assertBaselinePlatform(baseline);
     const factor = baseline.regression.factor;
     const minSlack = baseline.regression.minSlackMs;
     const violations: string[] = [];

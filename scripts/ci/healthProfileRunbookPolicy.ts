@@ -13,6 +13,8 @@
  * 环境变量集合**从代码扫描得出**，不在此处手抄：扫描 `PROFILE_ENV_SOURCES` 里的
  * `env.NAME` / `process.env.NAME` 出现点。这样新增开关无需改本文件也不会漏网。
  *
+ * S32-C3 追加：「切换数据源前必须过的 6 项」节同属本棘轮 —— 删节、缺项、私自增项、重复项都失败。
+ *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
@@ -37,6 +39,58 @@ export const ENV_MATRIX_SECTION = '## 开关与环境变量矩阵';
 
 /** 矩阵行格式：| `ENV_NAME` | 默认值 | 生效条件 | 影响 | */
 const MATRIX_ROW = /^\| `([A-Z][A-Z0-9_]+)` \|/;
+
+/**
+ * 数据源切换 checklist 节（S32-C3）：切换 `HEALTH_PROFILE_SOURCE`（或装配 FHIR 网关）前必须逐项过。
+ * 双向棘轮：节缺失或 6 项缺任一项 → 失败；多出未登记项 → 失败（防止清单被随手改写/稀释）。
+ */
+export const SWITCH_CHECKLIST_SECTION = '## 切换数据源前必须过的 6 项';
+
+/** 6 项的规范名（runbook 里以 `1. **名称**：…` 形式出现，逐字一致） */
+export const SWITCH_CHECKLIST_ITEMS = [
+  '构造期 fail-closed 复核',
+  '只读双重证明',
+  '超时与行数上限',
+  '探针零外发',
+  '错误分类映射',
+  '回滚到 memory 一行装配',
+] as const;
+
+/** 抽取 checklist 节里编号项的名称（`1. **xxx**：…`） */
+export function parseSwitchChecklistItems(text: string): string[] {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.startsWith(SWITCH_CHECKLIST_SECTION));
+  if (start < 0) return [];
+  const items: string[] = [];
+  const itemRow = /^\d+\. \*\*(.+?)\*\*/;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.startsWith('## ')) break;
+    const match = itemRow.exec(line);
+    if (match !== null) items.push(match[1]);
+  }
+  return items;
+}
+
+/** checklist 双向校验（纯函数，便于反证） */
+export function checkSwitchChecklistText(text: string): string[] {
+  const problems: string[] = [];
+  const items = parseSwitchChecklistItems(text);
+  if (!text.includes(SWITCH_CHECKLIST_SECTION)) {
+    return [`runbook 缺少「${SWITCH_CHECKLIST_SECTION}」节（切换数据源前必须过 6 项，删节即视为守护失效）`];
+  }
+  if (items.length === 0) problems.push(`「${SWITCH_CHECKLIST_SECTION}」节没有任何编号项`);
+  for (const expected of SWITCH_CHECKLIST_ITEMS) {
+    if (!items.includes(expected)) problems.push(`切换 checklist 缺少项：${expected}`);
+  }
+  for (const item of items) {
+    if (!(SWITCH_CHECKLIST_ITEMS as readonly string[]).includes(item)) {
+      problems.push(`切换 checklist 出现未登记项：${item}（6 项口径变更必须同步改 SWITCH_CHECKLIST_ITEMS 与测试）`);
+    }
+  }
+  if (new Set(items).size !== items.length) problems.push('切换 checklist 存在重复项');
+  return problems;
+}
 
 /** 从一段代码文本里收集被读取的环境变量名 */
 export function collectEnvNamesFromSource(text: string): string[] {
@@ -102,6 +156,9 @@ export function checkRunbookText(text: string, repoRoot: string): RunbookCheckRe
   if (new Set(documentedEnvNames).size !== documentedEnvNames.length) {
     problems.push('runbook 矩阵存在重复登记行');
   }
+
+  // S32-C3：切换数据源前的 6 项 checklist 也纳入同一棘轮（删节 / 缺项 / 增项都失败）
+  problems.push(...checkSwitchChecklistText(text));
 
   return { ok: problems.length === 0, problems, codeEnvNames, documentedEnvNames };
 }
