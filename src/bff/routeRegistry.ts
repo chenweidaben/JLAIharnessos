@@ -4150,6 +4150,8 @@ import { orderCpoeRoutes } from './routes/orderCpoe'; // P0-2：医嘱 CPOE 交�
 
 // S11：证据锚定缺口复核队列 / 缺口指标（分页、科室作用域、SLA 超期筛选、告警出口）
 import { anchorReviewRoutes } from './routes/anchorReview';
+// S24：健康画像域只读快照（权限码 patient_profile:read；本轮未接真实数据源）
+import { allHealthProfileRoutes } from './routes/healthProfile';
 
 export const allRoutes: RouteDef[] = [
   ...healthRoutes,
@@ -6646,4 +6648,5 @@ export const allRoutes: RouteDef[] = [
   ...inpatientDepositSettleTradeRoutes, // P0-5：住院押金/出院结算交易（预交金缴纳/押金预警/出院结算一日清单）
   ...knowledgePromotionRoutes, // S3：知识晋升（个人→科室→医院）与链路追溯、入职基线
   ...anchorReviewRoutes, // S11：证据锚定缺口复核队列 + 缺口指标 + SLA/P0 告警出口
+  ...allHealthProfileRoutes, // S24：健康画像域只读快照 + 契约探针（真实数据源未接，默认内存源）
 ];

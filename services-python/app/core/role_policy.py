@@ -35,6 +35,11 @@ ORDER_ROLES = ("doctor", "nurse", "pharmacist")
 RESULT_ROLES = ("doctor", "technician")
 ADMIN_ROLES = (ADMIN,)
 
+# 健康画像只读快照权限码（S24-C2）：与 BFF `patient_profile:read`、Java `RolePolicy.PATIENT_PROFILE_READ` 逐字一致。
+# 临床角色默认不含（PROFILE_READ_DEFAULT_ROLES 为空），须显式授权；admin 豁免只发生在权限码判定。
+PATIENT_PROFILE_READ = "patient_profile:read"
+PROFILE_READ_DEFAULT_ROLES: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class RoleDecision:
@@ -118,6 +123,58 @@ def enforce_role(roles: Optional[Iterable[str]], required: Iterable[str], *, cod
     """FastAPI 依赖用守卫：不满足角色门禁即抛 HTTPException（默认 403）。"""
     if not decide_role_access(roles, required).allowed:
         raise HTTPException(status_code=code, detail="Forbidden: role gate denied")
+
+
+def enforce_permission(
+    roles: Optional[Iterable[str]],
+    permissions: Optional[Iterable[str]],
+    required_code: str,
+    *,
+    code: int = 403,
+) -> None:
+    """权限码守卫（S24-C2）：判定只经 ``decide_permission``，不在这里复制任何规则。
+
+    ``roles is None`` 视为未认证（由调用方映射 401，缺省 403）；权限码不满足 → 403。
+    """
+    if roles is None:
+        raise HTTPException(status_code=code, detail="Forbidden: permission gate denied")
+    if not decide_permission(roles, permissions, required_code).allowed:
+        raise HTTPException(status_code=403, detail="Forbidden: permission gate denied")
+
+
+def make_permission_dependency(
+    required_code: str,
+    roles_provider: Optional[Callable[[], Optional[Iterable[str]]]] = None,
+    permissions_provider: Optional[Callable[[], Optional[Iterable[str]]]] = None,
+    *,
+    unauthenticated_code: int = 401,
+):
+    """生成权限码 FastAPI 依赖工厂（端点级用法）。
+
+    - 只传 ``required_code``：返回守卫 ``dependency(roles, permissions)``，供上层组装/手调；
+    - 传 ``roles_provider`` / ``permissions_provider``（FastAPI 依赖函数）：返回的守卫以
+      ``Depends`` 注入，可直接挂到 ``dependencies=[Depends(gate)]``；
+    - ``roles`` 为 None 即未认证 → ``unauthenticated_code``（默认 401），区别于「已认证但无码」的 403。
+    """
+    if roles_provider is None and permissions_provider is None:
+
+        def dependency(
+            roles: Optional[Iterable[str]] = None,
+            permissions: Optional[Iterable[str]] = None,
+        ) -> None:
+            enforce_permission(roles, permissions, required_code)
+
+        return dependency
+
+    def dependency(
+        roles: Optional[Iterable[str]] = Depends(roles_provider) if roles_provider else None,
+        permissions: Optional[Iterable[str]] = Depends(permissions_provider) if permissions_provider else None,
+    ) -> None:
+        if roles is None:
+            raise HTTPException(status_code=unauthenticated_code, detail="Unauthorized: not authenticated")
+        enforce_permission(roles, permissions, required_code)
+
+    return dependency
 
 
 def make_role_dependency(required: Iterable[str], roles_provider: Optional[Callable[[], Optional[Iterable[str]]]] = None):

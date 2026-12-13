@@ -18,6 +18,7 @@ import { resolve } from 'node:path';
 import {
   checkRolePolicyInvariants,
   HELPER_CALL_BASELINE,
+  PROFILE_PERMISSION_GATES,
   scanAuthzBypass,
 } from './authzBypassPolicy.js';
 import { checkCiGateSteps } from './ciWorkflowPolicy.js';
@@ -92,5 +93,17 @@ if (only !== null && languageChecks.length === 0) {
 if (failed) {
   console.error('[authz-bypass-scan] FAIL');
   process.exit(1);
+}
+
+// S24-C2：画像权限码门禁「必须存在」检查对任何 --only 模式都生效（删掉门禁同样必须失败）
+if (result.missingGates.length > 0) {
+  for (const gate of result.missingGates) {
+    console.error(`  ✗ [profile-gate] ${gate.name} 缺失或命中不足（${gate.file}，至少 ${gate.minHits} 处）：${gate.description}`);
+  }
+  console.error('[authz-bypass-scan] FAIL（profile-gate）');
+  process.exit(1);
+}
+if (includeTs) {
+  console.info(`[authz-bypass-scan] 画像门禁：${PROFILE_PERMISSION_GATES.length - result.missingGates.length}/${PROFILE_PERMISSION_GATES.length} 齐全`);
 }
 console.info('[authz-bypass-scan] PASS');

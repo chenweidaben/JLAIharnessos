@@ -91,11 +91,19 @@ const REPORT_GROUP_DOMAINS: Record<string, ReadonlySet<string>> = {
 };
 
 /**
+ * 敏感（PHI）权限码：**不接受** report 分组通配（含 `report:*`），只能显式授予。
+ * 理由：分组通配是「报表口径」的便利码，不应成为绕过 PHI 授权的后门。
+ * S24 起：`patient_profile:read` 属于此类；新增 PHI 码必须同步登记在此。
+ */
+export const WILDCARD_EXEMPT_CODES: readonly string[] = ['patient_profile:read'];
+
+/**
  * v5.0试点扩展（P1权限码收敛）：分组码通配判定。
  * 仅当请求码以 ":read" 结尾时参与通配；精确匹配由调用方先做。
  */
 export function matchReportGroupWildcard(userPerms: string[], code: string): boolean {
   if (!code.endsWith(':read')) return false;
+  if (WILDCARD_EXEMPT_CODES.includes(code)) return false;
   const resource = code.slice(0, -':read'.length);
   const domainKey = resource.split('-')[0];
   if (!domainKey) return false;

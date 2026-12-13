@@ -102,6 +102,11 @@ export interface ConfigRule {
   inlineRe: RegExp;
   /** 唯一允许的门禁写法片段（同一行必须包含它） */
   allowedGate: string;
+  /**
+   * S24-C2：允许多种门禁写法（如 `new RoleGate(` 与 `new PermissionGate(`）。
+   * 给出时以本数组为准，`allowedGate` 仅作兼容保留。
+   */
+  allowedGates?: readonly string[];
 }
 
 /** 路由依赖规则（FastAPI 装饰器 + 角色参数） */
@@ -122,9 +127,10 @@ export const JAVA_ROLE_SCAN: LanguageScanTarget = {
   bypassRe: /(?:hasAnyRole|hasRole|hasAuthority)\s*\(\s*"|\.contains\s*\(\s*(?:"(?:ROLE_[A-Z_]+|ADMIN|admin)"|RolePolicy\.ADMIN|RolePolicy\.SUPERADMIN)\s*\)/,
   whitelist: [],
   selfCount: 0,
-  gateNames: ['new RoleGate('],
+  gateNames: ['new RoleGate(', 'new PermissionGate('],
   gateExitFiles: [],
-  gateBaseline: { callSites: 4, callFiles: 1 },
+  // S24-C2：4 条 RoleGate + 1 条 PermissionGate（patient_profile:read），显式改基线并在简报说明
+  gateBaseline: { callSites: 5, callFiles: 1 },
   // S22-C3：SecurityConfig 只允许 `.access(new RoleGate(RolePolicy.X))`。
   // 出现内联字符串权限表达式（hasRole("…") / hasAnyRole(…) / hasAuthority(…)）或
   // 不走 RoleGate 的 `.access(...)`，扫描即失败。
@@ -132,8 +138,9 @@ export const JAVA_ROLE_SCAN: LanguageScanTarget = {
     {
       name: 'spring-config-role-gate',
       files: ['services-java/jlmedaios-monolith/src/main/java/com/jlmedaios/monolith/common/SecurityConfig.java'],
-      inlineRe: /\.access\s*(?:\(\s*)?(?![^)]*new\s+RoleGate\s*\()|\.(?:hasRole|hasAnyRole|hasAuthority)\s*\(/,
+      inlineRe: /\.access\s*(?:\(\s*)?(?![^)]*new\s+(?:RoleGate|PermissionGate)\s*\()|\.(?:hasRole|hasAnyRole|hasAuthority)\s*\(/,
       allowedGate: 'new RoleGate(',
+      allowedGates: ['new RoleGate(', 'new PermissionGate('],
     },
   ],
 };
@@ -167,6 +174,68 @@ export const PYTHON_ROLE_SCAN: LanguageScanTarget = {
 };
 
 export const LANGUAGE_ROLE_SCANS: readonly LanguageScanTarget[] = [JAVA_ROLE_SCAN, PYTHON_ROLE_SCAN];
+
+/* -------------------------------------------------------------------------
+ * S24-C2：健康画像权限码门禁的「必须存在」棘轮
+ *
+ * 只扫描「有没有违规写法」还不够——把门禁整行删掉同样能通过旧规则。
+ * 因此对 `patient_profile:read` 三侧链路声明「必须存在的门禁片段」：
+ * 任何一侧删掉/改弱门禁，扫描直接失败（真实反证见 tests/unit/healthProfileGate.test.ts）。
+ * ---------------------------------------------------------------------- */
+export interface RequiredGate {
+  /** 规则名（违规文本里出现） */
+  name: string;
+  /** 相对 repoRoot 的文件 */
+  file: string;
+  /** 必须命中的门禁片段 */
+  mustMatch: RegExp;
+  /** 最少命中次数（同一文件需要多处门禁时用） */
+  minHits: number;
+  description: string;
+}
+
+export const PROFILE_PERMISSION_GATES: readonly RequiredGate[] = [
+  {
+    name: 'profile-gate-ts-route',
+    file: 'src/bff/routes/healthProfile.ts',
+    mustMatch: /requirePermissionCode\(\s*c\s*,\s*HEALTH_PROFILE_PERMISSIONS\.READ\s*\)/g,
+    minHits: 2,
+    description: 'TS：画像快照与契约探针两条路由都必须挂 requirePermissionCode(HEALTH_PROFILE_PERMISSIONS.READ)',
+  },
+  {
+    name: 'profile-gate-java-security',
+    file: 'services-java/jlmedaios-monolith/src/main/java/com/jlmedaios/monolith/common/SecurityConfig.java',
+    mustMatch: /requestMatchers\(\s*"\/api\/patient-profile\/\*\*"\s*\)\s*\.access\(\s*new\s+PermissionGate\(\s*RolePolicy\.PATIENT_PROFILE_READ\s*\)\s*\)/g,
+    minHits: 1,
+    description: 'Java：/api/patient-profile/** 必须走 PermissionGate(RolePolicy.PATIENT_PROFILE_READ)',
+  },
+  {
+    name: 'profile-gate-python-dep',
+    file: 'services-python/app/core/role_policy.py',
+    mustMatch: /PATIENT_PROFILE_READ\s*=\s*"patient_profile:read"|def make_permission_dependency\(/g,
+    minHits: 2,
+    description: 'Python：权限码常量 + 权限依赖工厂必须在 role_policy 单一出口内',
+  },
+];
+
+/** 检查「必须存在的门禁」；返回缺失/命中不足的条目 */
+export function checkRequiredGates(
+  repoRoot: string,
+  gates: readonly RequiredGate[] = PROFILE_PERMISSION_GATES,
+): RequiredGate[] {
+  const missing: RequiredGate[] = [];
+  for (const gate of gates) {
+    const abs = join(repoRoot, gate.file);
+    if (!existsSync(abs)) {
+      missing.push(gate);
+      continue;
+    }
+    const content = readFileSync(abs, 'utf8');
+    const hits = (content.match(new RegExp(gate.mustMatch.source, 'g')) ?? []).length;
+    if (hits < gate.minHits) missing.push(gate);
+  }
+  return missing;
+}
 
 /** 各语言扫描结果 */
 export interface LanguageScanResult {
@@ -209,6 +278,8 @@ export interface AuthzBypassScanResult {
   exportViolations: BypassHit[];
   /** Java / Python 侧扫描结果（S20-C1） */
   languages: LanguageScanResult[];
+  /** S24-C2：必须存在但缺失/命中不足的门禁（空 = 三侧门禁齐全） */
+  missingGates: RequiredGate[];
   ok: boolean;
   summary: string;
 }
@@ -284,7 +355,9 @@ export function scanLanguageTarget(repoRoot: string, target: LanguageScanTarget)
       for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i];
         if (!rule.inlineRe.test(line)) continue;
-        const gateOk = rule.allowedGate !== '' && line.includes(rule.allowedGate);
+        // S24-C2：allowedGates 优先；老规则仍用单值 allowedGate
+        const gateList = rule.allowedGates ?? [rule.allowedGate];
+        const gateOk = gateList.some((gate) => gate !== '' && line.includes(gate));
         if (gateOk) continue;
         offenders.push({ file: rel, line: i + 1, text: `[${rule.name}] ${line.trim()}` });
       }
@@ -381,19 +454,22 @@ export function scanAuthzBypass(repoRoot: string): AuthzBypassScanResult {
   }
 
   const languages = LANGUAGE_ROLE_SCANS.map((target) => scanLanguageTarget(repoRoot, target));
+  const missingGates = checkRequiredGates(repoRoot);
 
   const ok = offenders.size === 0
     && authzSelfBypass === AUTHZ_SELF_BYPASS_COUNT
     && exportViolations.length === 0
     && callSites.length === HELPER_CALL_BASELINE.callSites
     && callFileSet.size === HELPER_CALL_BASELINE.callFiles
-    && languages.every((lang) => lang.ok);
+    && languages.every((lang) => lang.ok)
+    && missingGates.length === 0;
 
   const summary = [
     `内联旁路违规=${hits.length}（文件 ${offenders.size}）`,
     `authz 自身=${authzSelfBypass}/${AUTHZ_SELF_BYPASS_COUNT}`,
     `helper 调用点=${callSites.length}/${HELPER_CALL_BASELINE.callSites}（文件 ${callFileSet.size}/${HELPER_CALL_BASELINE.callFiles}）`,
     `导出面违规=${exportViolations.length}`,
+    `画像门禁缺失=${missingGates.length}/${PROFILE_PERMISSION_GATES.length}`,
     ...languages.map((lang) => lang.summary),
   ].join('，');
 
@@ -405,6 +481,7 @@ export function scanAuthzBypass(repoRoot: string): AuthzBypassScanResult {
     callFiles: callFileSet.size,
     exportViolations,
     languages,
+    missingGates,
     ok,
     summary,
   };

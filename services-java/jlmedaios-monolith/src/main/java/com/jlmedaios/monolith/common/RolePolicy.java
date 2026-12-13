@@ -37,6 +37,19 @@ public final class RolePolicy {
     /** 管理入口是"要求 admin 角色"的门禁，不是豁免。 */
     public static final List<String> ADMIN_ROLES = List.of(ADMIN);
 
+    /**
+     * 健康画像只读快照权限码（S24-C2）：与 BFF `HEALTH_PROFILE_PERMISSIONS.READ`
+     * 和 Python `PATIENT_PROFILE_READ` 逐字一致。
+     *
+     * <p>临床角色默认不含该码（{@link #PROFILE_READ_DEFAULT_ROLES} 为空），须显式授权；
+     * admin 只能经权限码判定（{@link #decidePermission} 的 basis='admin'）进入，
+     * 不能靠角色门禁绕过。</p>
+     */
+    public static final String PATIENT_PROFILE_READ = "patient_profile:read";
+
+    /** 默认自动授予画像读权限的角色清单（空：临床角色默认不含）。 */
+    public static final List<String> PROFILE_READ_DEFAULT_ROLES = List.of();
+
     private RolePolicy() {
     }
 

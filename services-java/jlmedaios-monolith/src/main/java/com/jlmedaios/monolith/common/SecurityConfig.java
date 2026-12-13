@@ -52,6 +52,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/order/**").access(new RoleGate(RolePolicy.ORDER_ROLES))
                 .requestMatchers("/api/result/**").access(new RoleGate(RolePolicy.RESULT_ROLES))
                 .requestMatchers("/api/admin/**").access(new RoleGate(RolePolicy.ADMIN_ROLES))
+                // 健康画像只读快照：权限码门禁（admin 豁免只发生在权限码判定，角色门禁仍零豁免）
+                .requestMatchers("/api/patient-profile/**").access(new PermissionGate(RolePolicy.PATIENT_PROFILE_READ))
 
                 // 其余 /api/** 已认证即可
                 .requestMatchers("/api/**").authenticated()

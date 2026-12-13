@@ -73,7 +73,16 @@ export const INTEGRATION_BATCHES: readonly IntegrationBatch[] = [
     exclusive: true,
     files: ['tests/integration/anchor-ops-e2e.test.ts'],
   },
+  {
+    name: 'profile-a',
+    title: 'S24 健康画像域只读数据源与权限面（jl_s10_it 只读，独占）',
+    exclusive: true,
+    files: ['tests/integration/profile-e2e.test.ts'],
+  },
 ];
+
+/** 受登记完整性棘轮约束的集成文件前缀（每个文件必须恰好登记一次） */
+export const REGISTRY_FILE_PREFIXES: readonly string[] = ['anchor-', 'profile-'];
 
 export class IntegrationBatchError extends Error {
   constructor(message: string) {
@@ -98,12 +107,12 @@ export function registeredFiles(): string[] {
   return INTEGRATION_BATCHES.flatMap((b) => [...b.files]);
 }
 
-/** 磁盘上真实存在的 anchor-*.test.ts（用于「登记完整性」校验） */
+/** 磁盘上真实存在的受管控集成测试文件（用于「登记完整性」校验） */
 export function discoverAnchorTestFiles(repoRoot: string): string[] {
   const dir = join(repoRoot, INTEGRATION_DIR);
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
-    .filter((f) => f.startsWith('anchor-') && f.endsWith('.test.ts'))
+    .filter((f) => REGISTRY_FILE_PREFIXES.some((prefix) => f.startsWith(prefix)) && f.endsWith('.test.ts'))
     .sort()
     .map((f) => `${INTEGRATION_DIR}/${f}`);
 }

@@ -239,3 +239,29 @@ export type AnchorReviewPermissionCode =
 /** 全部已登记的复核队列权限码（便于种子 / 自检遍历） */
 export const ALL_ANCHOR_REVIEW_PERMISSION_CODES: readonly string[] =
   Object.values(ANCHOR_REVIEW_PERMISSIONS);
+
+/* =========================================================================
+ * 健康画像域权限码（S24-C2）
+ *
+ *  - patient_profile:read   查看患者维度只读派生画像快照
+ *
+ * 口径（与设计文档 §7 对齐）：
+ *  - 临床角色**默认不含**该码（`PROFILE_READ_DEFAULT_ROLES` 为空），须显式授权；
+ *  - 该码不参与 report 分组通配（资源名 `patient_profile` 不在任何分组域集合内），
+ *    只能靠显式授权或 admin 权限码豁免；
+ *  - admin 豁免**只发生在权限码判定**（`decidePermission` 的 basis='admin'），
+ *    角色门禁仍然零豁免。
+ * ========================================================================= */
+export const HEALTH_PROFILE_PERMISSIONS = {
+  READ: 'patient_profile:read',
+} as const;
+
+export type HealthProfilePermissionCode =
+  (typeof HEALTH_PROFILE_PERMISSIONS)[keyof typeof HEALTH_PROFILE_PERMISSIONS];
+
+/** 全部已登记的健康画像权限码 */
+export const ALL_HEALTH_PROFILE_PERMISSION_CODES: readonly string[] =
+  Object.values(HEALTH_PROFILE_PERMISSIONS);
+
+/** 默认自动授予该码的角色清单（**空**：临床角色默认不含，必须显式授权） */
+export const PROFILE_READ_DEFAULT_ROLES: readonly string[] = [];
