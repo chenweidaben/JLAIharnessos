@@ -124,6 +124,10 @@ export interface ProfileReadBreakerSnapshot {
   readonly openedAt: string | null;
   /** 半开探测是否在途（0/1；恒 ≤ 1） */
   readonly probesInFlight: number;
+  /** S38-C2：累计打开次数（每次 closed→open、half-open→open 各 +1；off 时恒 0） */
+  readonly openCount: number;
+  /** S38-C2：半开探测成功并闭合的累计次数（off 时恒 0） */
+  readonly halfOpenSuccessCount: number;
 }
 
 export interface ProfileReadBreakerTicket {
@@ -160,6 +164,9 @@ export class ProfileReadBreaker {
   private consecutiveFailures = 0;
   private openedAtMs: number | null = null;
   private probesInFlight = 0;
+  /** S38-C2 累计计数：只增不减、进程重启归零（内存态；不写库、不写 audit.*） */
+  private openCount = 0;
+  private halfOpenSuccessCount = 0;
 
   constructor(config: ProfileReadBreakerConfig = resolveProfileReadBreakerConfig(), clock: () => number = Date.now) {
     this.enabled = config.enabled;
@@ -178,6 +185,8 @@ export class ProfileReadBreaker {
       consecutiveFailures: this.consecutiveFailures,
       openedAt: this.openedAtMs === null ? null : new Date(this.openedAtMs).toISOString(),
       probesInFlight: this.probesInFlight,
+      openCount: this.openCount,
+      halfOpenSuccessCount: this.halfOpenSuccessCount,
     };
   }
 
@@ -217,6 +226,7 @@ export class ProfileReadBreaker {
       this.state = 'closed';
       this.openedAtMs = null;
       this.probesInFlight = 0;
+      this.halfOpenSuccessCount += 1;
     }
   }
 
@@ -229,11 +239,13 @@ export class ProfileReadBreaker {
       this.state = 'open';
       this.openedAtMs = this.clock();
       this.probesInFlight = 0;
+      this.openCount += 1;
       return;
     }
     if (this.state === 'closed' && this.consecutiveFailures >= this.failureThreshold) {
       this.state = 'open';
       this.openedAtMs = this.clock();
+      this.openCount += 1;
     }
   }
 }
@@ -251,12 +263,19 @@ export function _resetDefaultProfileReadBreakerForTest(): void {
   defaultBreaker = null;
 }
 
-/** `/transport` 视图：只暴露两个键（布尔 + 打开时刻），不暴露阈值/计数明细之外的任何配置原文 */
-export function getDefaultProfileReadBreakerView(): { breakerOpen: boolean; breakerOpenedAt: string | null } {
+/** `/transport` 视图（S38-C2 追加两键）：布尔/时刻/累计计数；不暴露阈值以外的配置原文 */
+export function getDefaultProfileReadBreakerView(): {
+  breakerOpen: boolean;
+  breakerOpenedAt: string | null;
+  breakerOpenCount: number;
+  breakerHalfOpenSuccess: number;
+} {
   const snapshot = getDefaultProfileReadBreaker().snapshot();
   return {
     breakerOpen: snapshot.state === 'open' || snapshot.state === 'half-open',
     breakerOpenedAt: snapshot.openedAt,
+    breakerOpenCount: snapshot.openCount,
+    breakerHalfOpenSuccess: snapshot.halfOpenSuccessCount,
   };
 }
 

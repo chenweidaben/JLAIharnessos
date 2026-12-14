@@ -51,6 +51,10 @@ export interface FhirTransportReport {
   readonly breakerOpen: boolean;
   /** 熔断打开时刻（ISO）；未打开/已闭合/未启用为 null */
   readonly breakerOpenedAt: string | null;
+  /** S38-C2：熔断累计打开次数（进程内内存态；off 时恒 0） */
+  readonly breakerOpenCount: number;
+  /** S38-C2：半开探测成功并闭合的累计次数（off 时恒 0） */
+  readonly breakerHalfOpenSuccess: number;
 }
 
 /**
@@ -63,6 +67,8 @@ export const FHIR_TRANSPORT_REPORT_KEYS = [
   'window',
   'breakerOpen',
   'breakerOpenedAt',
+  'breakerOpenCount',
+  'breakerHalfOpenSuccess',
 ] as const;
 export type FhirTransportReportKey = (typeof FHIR_TRANSPORT_REPORT_KEYS)[number];
 
@@ -72,6 +78,8 @@ const _FHIR_TRANSPORT_REPORT_KEY_GUARD: Record<keyof FhirTransportReport, FhirTr
   window: 'window',
   breakerOpen: 'breakerOpen',
   breakerOpenedAt: 'breakerOpenedAt',
+  breakerOpenCount: 'breakerOpenCount',
+  breakerHalfOpenSuccess: 'breakerHalfOpenSuccess',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_GUARD;
 
@@ -81,6 +89,8 @@ const _FHIR_TRANSPORT_REPORT_KEY_REVERSE: Record<FhirTransportReportKey, keyof F
   window: 'window',
   breakerOpen: 'breakerOpen',
   breakerOpenedAt: 'breakerOpenedAt',
+  breakerOpenCount: 'breakerOpenCount',
+  breakerHalfOpenSuccess: 'breakerHalfOpenSuccess',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_REVERSE;
 
@@ -201,10 +211,14 @@ export function recordFhirTransportFailure(kind: FhirTransportFailureKind, error
 
 export function getFhirTransportReport(): FhirTransportReport {
   const breaker = getDefaultProfileReadBreakerView();
-  const withBreaker = (report: Omit<FhirTransportReport, 'breakerOpen' | 'breakerOpenedAt'>): FhirTransportReport => ({
+  const withBreaker = (
+    report: Omit<FhirTransportReport, 'breakerOpen' | 'breakerOpenedAt' | 'breakerOpenCount' | 'breakerHalfOpenSuccess'>,
+  ): FhirTransportReport => ({
     ...report,
     breakerOpen: breaker.breakerOpen,
     breakerOpenedAt: breaker.breakerOpenedAt,
+    breakerOpenCount: breaker.breakerOpenCount,
+    breakerHalfOpenSuccess: breaker.breakerHalfOpenSuccess,
   });
   if (!assembled) return withBreaker({ available: false, reason: 'transport-not-assembled', window: null });
   if (window.requests === 0) return withBreaker({ available: false, reason: 'no-transport-samples', window: null });

@@ -225,7 +225,7 @@ reasonCode 码表（13 个，与 runbook 值班处置节同口径）：
 
 ## 10. 传输层可观测端点（`GET /api/v1/patient-profile/transport`，S36-C3 追加）
 
-report 顶层键（5 个，顺序即契约）：
+report 顶层键（7 个，顺序即契约）：
 
 | # | 键 | 说明 |
 | --- | --- | --- |
@@ -234,6 +234,8 @@ report 顶层键（5 个，顺序即契约）：
 | 3 | `window` | 近窗传输计数；不可用时为 null（绝不补零） |
 | 4 | `breakerOpen` | 读路径熔断是否打开（含半开探测期）；与 window 三态**解耦**，无样本时也可读 |
 | 5 | `breakerOpenedAt` | 熔断打开时刻（ISO-8601）；未打开/已闭合/未启用为 null |
+| 6 | `breakerOpenCount` | S38-C2 追加：熔断累计打开次数（closed→open、half-open→open 各 +1；off 时恒 0，进程重启清零） |
+| 7 | `breakerHalfOpenSuccess` | S38-C2 追加：半开探测成功并闭合的累计次数（off 时恒 0；与 breakerOpenCount 分开计数，不互相推算） |
 
 window 键（10 个，顺序即契约）：
 
@@ -262,6 +264,8 @@ window 键（10 个，顺序即契约）：
 - `status429` / `status5xx` / `timeouts` / `redirectRejected` / `bodyTooLarge` 分别对应上游限流、5xx、超时、重定向判错、响应体超限，互不合并；
 - `lastErrorCode` 只回后端错误码，不回原始异常文本；`lastRequestAt` 无请求时为 `null`；
 - 并发闸拒绝（`[BUSY]`）**不计入**任何传输计数：请求根本没发出，`requests` 不得被 busy 污染。
+- `breakerOpenCount` / `breakerHalfOpenSuccess` 与 `window` 三态**解耦**：它们是进程内累计值（off 时恒 0，这是实测 0），
+  无样本时同样可读；进程重启归零，不持久化、不写 `audit.*`。
 
 ## 11. 读路径有界并发闸（S36-C1，追加）
 

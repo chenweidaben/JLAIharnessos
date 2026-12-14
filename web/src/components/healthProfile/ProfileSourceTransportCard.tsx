@@ -226,8 +226,22 @@ function TransportSegment({ result }: { result: ProfileTransportLoadResult }) {
           {window.lastRequestAt === null ? '尚无记录' : formatTime(window.lastRequestAt)}
         </Text>
       </Space>
+      {(report.breakerOpenCount > 0 || report.breakerHalfOpenSuccess > 0) && (
+        <Space size={16} wrap data-testid="profile-transport-breaker-counts">
+          {report.breakerOpenCount > 0 && (
+            <Text data-testid="profile-transport-breaker-open-count">
+              熔断累计打开 <Text strong>{report.breakerOpenCount}</Text> 次
+            </Text>
+          )}
+          {report.breakerHalfOpenSuccess > 0 && (
+            <Text data-testid="profile-transport-breaker-half-open-success">
+              半开探测成功 <Text strong>{report.breakerHalfOpenSuccess}</Text> 次
+            </Text>
+          )}
+        </Space>
+      )}
       <Text type="secondary">
-        口径：十个计数均由传输层真实路径累加（分页后续页计入 hops 与 requests），前端只展示、不求和、不换算；进程重启后清零（内存态），不做持久化。
+        口径：十个传输计数均由传输层真实路径累加（分页后续页计入 hops 与 requests），前端只展示、不求和、不换算；进程重启后清零（内存态），不做持久化。熔断累计两项仅在真实发生后追加展示，未启用/未发生时整行不渲染，不用 0 占位。
       </Text>
     </Space>
   );

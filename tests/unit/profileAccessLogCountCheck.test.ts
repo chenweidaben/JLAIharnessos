@@ -7,11 +7,14 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  buildFixture,
   compareProfileAccessCounts,
   countRejectionEvidence,
   extractMetricsInput,
+  parseArgs,
   proveZeroWriteOnTestDatabase,
   REGISTERED_DIFFERENCES,
+  FIXTURE_EXPECTED,
   ProfileAccessCountCheckInputError,
 } from '../../scripts/ci/profileAccessLogCountCheck';
 
@@ -223,5 +226,48 @@ describe('S37-C3 只读取证 fail-closed（不建立连接）', () => {
 
   it('非测试库名（无 _it/_test/test 后缀）在连接前即拒', async () => {
     await expect(proveZeroWriteOnTestDatabase('postgres://postgres@127.0.0.1:5433/postgres')).rejects.toThrow(/不是测试库/);
+  });
+});
+
+describe('S38-C3 进程内固定夹具（CI 门禁形态）', () => {
+  it('夹具自身对齐：事件计入 3 条 = 期望 reads 3（患者 OK×2 + INTERNAL_ERROR×1；端点与 PERMISSION_DENIED 不计数）', () => {
+    const fixture = buildFixture();
+    const result = compareProfileAccessCounts({ eventLines: fixture.eventLines, metrics: fixture.metrics });
+    expect(result.ok).toBe(true);
+    expect(result.codes).toEqual([]);
+    expect(result.countedReadEvents).toBe(FIXTURE_EXPECTED.reads);
+    expect(result.patientSuccessEvents).toBe(FIXTURE_EXPECTED.successes);
+    expect(result.patientEvents).toBe(4);
+    expect(result.endpointEvents).toBe(1);
+    expect(result.adjustments.map((a) => a.reason)).toEqual(['ENDPOINT_SCOPE', 'NOT_A_READ']);
+    // 夹具完全确定性：两次构造逐字相等（否则 CI 会出现幻影差异）
+    expect(JSON.stringify(buildFixture())).toBe(JSON.stringify(fixture));
+  });
+
+  it('反证：期望值被改错（reads 4 / successes 3）必然判失败（exit=1 的纯函数对应物）', () => {
+    const fixture = buildFixture();
+    const wrongReads = compareProfileAccessCounts({ eventLines: fixture.eventLines, metrics: { ...FIXTURE_EXPECTED, reads: 4 } });
+    expect(wrongReads.ok).toBe(false);
+    // reads 被改大同时破坏「successes+failures=reads」，因此两码并存
+    expect(wrongReads.codes).toEqual(['METRICS_INTERNALLY_INCONSISTENT', 'METRICS_EXCEED_EVENTS']);
+    const wrongSuccess = compareProfileAccessCounts({ eventLines: fixture.eventLines, metrics: { ...FIXTURE_EXPECTED, successes: 3 } });
+    expect(wrongSuccess.codes).toContain('SUCCESS_COUNT_MISMATCH');
+  });
+
+  it('参数模式互斥：--fixture 单独可用；与文件/库参数混用、或缺失 / 同时给 --real 一律用法错误', () => {
+    expect(parseArgs(['--fixture'])).toEqual({ mode: 'fixture' });
+    expect(parseArgs([])).toBeNull();
+    expect(parseArgs(['--events', 'e.jsonl', '--metrics', 'm.json'])).toBeNull();
+    expect(parseArgs(['--fixture', '--events', 'e.jsonl'])).toBeNull();
+    expect(parseArgs(['--fixture', '--database-url', 'postgres://x@127.0.0.1:5433/jl_s10_it'])).toBeNull();
+    expect(parseArgs(['--fixture', '--real'])).toBeNull();
+    expect(parseArgs(['--real'])).toBeNull();
+  });
+
+  it('--real 模式：必须事件 + 指标；--database-url 只在 --real 下被接受（真实 PG 手动执行，不进 CI）', () => {
+    const real = parseArgs(['--real', '--events', 'e.jsonl', '--metrics', 'm.json']);
+    expect(real).toMatchObject({ mode: 'real', events: 'e.jsonl', metrics: 'm.json', appLog: null, databaseUrl: null });
+    const withDb = parseArgs(['--real', '--events', 'e.jsonl', '--metrics', 'm.json', '--database-url', 'postgres://x@127.0.0.1:5433/jl_s10_it']);
+    expect(withDb).toMatchObject({ mode: 'real', databaseUrl: 'postgres://x@127.0.0.1:5433/jl_s10_it' });
   });
 });

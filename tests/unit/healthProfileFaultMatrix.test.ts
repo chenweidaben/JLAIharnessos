@@ -440,6 +440,9 @@ describe('S37-C2 熔断 HTTP 语义（默认 off；开启后冷却期零请求�
     const report = await transport();
     expect(report.breakerOpen).toBe(false);
     expect(report.breakerOpenedAt).toBeNull();
+    // S38-C2：off 时两个累计计数恒为 0（连打 4 次 5xx 也不累计）
+    expect(report.breakerOpenCount).toBe(0);
+    expect(report.breakerHalfOpenSuccess).toBe(0);
     const window = report.window;
     if (window === null) throw new Error('有样本时 window 不应为 null');
     expect(window.requests).toBe(4);
@@ -460,6 +463,9 @@ describe('S37-C2 熔断 HTTP 语义（默认 off；开启后冷却期零请求�
     const opened = await transport();
     expect(opened.breakerOpen).toBe(true);
     expect(typeof opened.breakerOpenedAt).toBe('string');
+    // S38-C2：打开一次 → breakerOpenCount=1，半开成功尚未发生
+    expect(opened.breakerOpenCount).toBe(1);
+    expect(opened.breakerHalfOpenSuccess).toBe(0);
     expect((opened.window as { requests: number }).requests).toBe(3);
 
     const blocked = await get('/api/v1/patient-profile/p-ok');
@@ -513,6 +519,9 @@ describe('S37-C2 熔断 HTTP 语义（默认 off；开启后冷却期零请求�
     const closed = await transport();
     expect(closed.breakerOpen).toBe(false);
     expect(closed.breakerOpenedAt).toBeNull();
+    // S38-C2：半开探测成功闭合 → 半开成功 +1，打开次数仍为 1（不重复计）
+    expect(closed.breakerOpenCount).toBe(1);
+    expect(closed.breakerHalfOpenSuccess).toBe(1);
     const window = closed.window;
     if (window === null) throw new Error('有样本时 window 不应为 null');
     expect(window.requests).toBe(4); // 3 次 5xx + 1 次半开探测

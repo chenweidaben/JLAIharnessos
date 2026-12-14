@@ -117,6 +117,12 @@ jobs:
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 5 条，run 行整行相等）。
       - name: 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）
         run: bun run scripts/ci/healthProfileSwitchDrill.ts
+      # S38-C3：画像访问事件条数比对「进程内固定夹具」进硬门禁 —— 不读文件、不连库（--fixture），
+      # 只用真实比对核心（compareProfileAccessCounts）跑一张口径回归表；期望值被改错即 exit=1。
+      # 真实 PG 模式保留 `--real --events ... --metrics ...` 手动执行（含零写入取证），不进 CI。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 6 条，run 行整行相等）。
+      - name: 画像事件条数比对固定夹具（进程内，不连库）
+        run: bun run scripts/ci/profileAccessLogCountCheck.ts --fixture
       - name: 运行后端单元测试
         run: bun run test:unit
 

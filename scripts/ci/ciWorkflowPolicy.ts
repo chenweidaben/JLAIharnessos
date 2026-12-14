@@ -81,6 +81,14 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/healthProfileSwitchDrill.ts',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S38-C3（第 6 条）：画像访问事件条数比对用「进程内固定夹具」进 CI —— 不读文件、不连库，
+    // 只用真实比对核心跑口径回归表；期望值改错即 exit=1。真实 PG 模式（--real）留给手动执行。
+    job: 'unit-test',
+    name: '画像事件条数比对固定夹具（进程内，不连库）',
+    run: 'bun run scripts/ci/profileAccessLogCountCheck.ts --fixture',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

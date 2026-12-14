@@ -1,0 +1,314 @@
+{
+  "version": "s38-v1",
+  "capturedAt": "2026-12-14T03:15:09.349Z",
+  "platform": {
+    "os": "win32",
+    "arch": "x64",
+    "cpuModel": "13th Gen Intel(R) Core(TM) i5-13400",
+    "cpuCount": 16,
+    "runtime": "bun 1.2.0",
+    "bunVersion": "1.2.0",
+    "kernelRelease": "10.0.26300"
+  },
+  "runner": "scripts/perf/healthProfileConcurrencyBench.ts",
+  "ladder": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "breakerModes": [
+    "off",
+    "on"
+  ],
+  "budget": {
+    "warmup": 2,
+    "measure": 6
+  },
+  "mockLatencyMs": 2,
+  "breakerConfig": {
+    "failureThreshold": 3,
+    "cooldownMs": 60000
+  },
+  "groups": [
+    {
+      "key": "off-c1",
+      "mode": "off",
+      "limit": 1,
+      "batches": 6,
+      "samples": 6,
+      "p50ms": 15.527,
+      "p95ms": 16.051,
+      "minMs": 15.301,
+      "maxMs": 16.051,
+      "throughputPerSec": 63.82,
+      "overloadRequested": 2,
+      "overloadBusyRejected": 1,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 1,
+        "queueCapacity": 0,
+        "peakActive": 1,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 1,
+        "completed": 9
+      },
+      "breaker": {
+        "triggeredAtRequests": 0,
+        "breakerOpenCount": 0,
+        "halfOpenSuccessCount": 0,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 0,
+        "openAfterTrigger": false,
+        "closedAfterProbe": false
+      },
+      "mockRequests": 9
+    },
+    {
+      "key": "off-c2",
+      "mode": "off",
+      "limit": 2,
+      "batches": 6,
+      "samples": 12,
+      "p50ms": 15.811,
+      "p95ms": 16.426,
+      "minMs": 14.817,
+      "maxMs": 16.426,
+      "throughputPerSec": 126.29,
+      "overloadRequested": 4,
+      "overloadBusyRejected": 2,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 2,
+        "queueCapacity": 0,
+        "peakActive": 2,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 2,
+        "completed": 18
+      },
+      "breaker": {
+        "triggeredAtRequests": 0,
+        "breakerOpenCount": 0,
+        "halfOpenSuccessCount": 0,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 0,
+        "openAfterTrigger": false,
+        "closedAfterProbe": false
+      },
+      "mockRequests": 27
+    },
+    {
+      "key": "off-c4",
+      "mode": "off",
+      "limit": 4,
+      "batches": 6,
+      "samples": 24,
+      "p50ms": 15.333,
+      "p95ms": 15.809,
+      "minMs": 14.211,
+      "maxMs": 15.814,
+      "throughputPerSec": 258.81,
+      "overloadRequested": 8,
+      "overloadBusyRejected": 4,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 4,
+        "queueCapacity": 0,
+        "peakActive": 4,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 4,
+        "completed": 36
+      },
+      "breaker": {
+        "triggeredAtRequests": 0,
+        "breakerOpenCount": 0,
+        "halfOpenSuccessCount": 0,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 0,
+        "openAfterTrigger": false,
+        "closedAfterProbe": false
+      },
+      "mockRequests": 63
+    },
+    {
+      "key": "off-c8",
+      "mode": "off",
+      "limit": 8,
+      "batches": 6,
+      "samples": 48,
+      "p50ms": 15.093,
+      "p95ms": 16.413,
+      "minMs": 14.389,
+      "maxMs": 16.462,
+      "throughputPerSec": 501.13,
+      "overloadRequested": 16,
+      "overloadBusyRejected": 8,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 8,
+        "queueCapacity": 0,
+        "peakActive": 8,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 8,
+        "completed": 72
+      },
+      "breaker": {
+        "triggeredAtRequests": 0,
+        "breakerOpenCount": 0,
+        "halfOpenSuccessCount": 0,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 0,
+        "openAfterTrigger": false,
+        "closedAfterProbe": false
+      },
+      "mockRequests": 135
+    },
+    {
+      "key": "on-c1",
+      "mode": "on",
+      "limit": 1,
+      "batches": 6,
+      "samples": 6,
+      "p50ms": 15.645,
+      "p95ms": 30.635,
+      "minMs": 14.481,
+      "maxMs": 30.635,
+      "throughputPerSec": 55.11,
+      "overloadRequested": 2,
+      "overloadBusyRejected": 1,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 1,
+        "queueCapacity": 0,
+        "peakActive": 1,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 1,
+        "completed": 13
+      },
+      "breaker": {
+        "triggeredAtRequests": 147,
+        "breakerOpenCount": 1,
+        "halfOpenSuccessCount": 1,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 1,
+        "openAfterTrigger": true,
+        "closedAfterProbe": true
+      },
+      "mockRequests": 148
+    },
+    {
+      "key": "on-c2",
+      "mode": "on",
+      "limit": 2,
+      "batches": 6,
+      "samples": 12,
+      "p50ms": 15.125,
+      "p95ms": 15.778,
+      "minMs": 14.801,
+      "maxMs": 15.778,
+      "throughputPerSec": 129.23,
+      "overloadRequested": 4,
+      "overloadBusyRejected": 2,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 2,
+        "queueCapacity": 0,
+        "peakActive": 2,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 2,
+        "completed": 22
+      },
+      "breaker": {
+        "triggeredAtRequests": 169,
+        "breakerOpenCount": 1,
+        "halfOpenSuccessCount": 1,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 2,
+        "openAfterTrigger": true,
+        "closedAfterProbe": true
+      },
+      "mockRequests": 170
+    },
+    {
+      "key": "on-c4",
+      "mode": "on",
+      "limit": 4,
+      "batches": 6,
+      "samples": 24,
+      "p50ms": 14.582,
+      "p95ms": 15.988,
+      "minMs": 14.381,
+      "maxMs": 16.058,
+      "throughputPerSec": 259.75,
+      "overloadRequested": 8,
+      "overloadBusyRejected": 4,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 4,
+        "queueCapacity": 0,
+        "peakActive": 4,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 4,
+        "completed": 40
+      },
+      "breaker": {
+        "triggeredAtRequests": 209,
+        "breakerOpenCount": 1,
+        "halfOpenSuccessCount": 1,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 4,
+        "openAfterTrigger": true,
+        "closedAfterProbe": true
+      },
+      "mockRequests": 210
+    },
+    {
+      "key": "on-c8",
+      "mode": "on",
+      "limit": 8,
+      "batches": 6,
+      "samples": 48,
+      "p50ms": 15.003,
+      "p95ms": 16.637,
+      "minMs": 13.895,
+      "maxMs": 16.665,
+      "throughputPerSec": 509.83,
+      "overloadRequested": 16,
+      "overloadBusyRejected": 8,
+      "overloadBusyRejectedRate": 0.5,
+      "gate": {
+        "maxConcurrent": 8,
+        "queueCapacity": 0,
+        "peakActive": 8,
+        "queued": 0,
+        "peakQueued": 0,
+        "rejected": 8,
+        "completed": 76
+      },
+      "breaker": {
+        "triggeredAtRequests": 285,
+        "breakerOpenCount": 1,
+        "halfOpenSuccessCount": 1,
+        "cooldownRequestsDelta": 0,
+        "cooldownRejected": 8,
+        "openAfterTrigger": true,
+        "closedAfterProbe": true
+      },
+      "mockRequests": 286
+    }
+  ],
+  "regression": {
+    "factor": 3,
+    "minSlackMs": 1,
+    "rateSlack": 0.05,
+    "rationaleFile": "reports/perf/health-profile-concurrency-baseline.md"
+  },
+  "thresholdBasis": "延迟沿用构建基线的同一把尺子：`max(基线 × 3, 基线 + 1ms)` —— 2ms 级 mock 延迟上，调度抖动与 JIT 抖动可能到 2×，3× 只对「数量级回归」报警。吞吐取 `基线 ÷ 3` 作为下限（与延迟 3× 变慢等价）。过载 BUSY 拒绝率在容量 0 的闸上是确定性值 0.5（`limit×2` 同步发起恰好拒掉 `limit` 个），阈值 `max(基线 × 3, 基线 + 5pp)` 只为防闸被误改成「排队或放大上限」。阈值只允许在「证明基线机本身变慢/变快」时按新实测调整，且必须同步更新本段依据。"
+}

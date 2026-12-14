@@ -59,6 +59,10 @@ function makeTransport(overrides: Partial<ProfileFhirTransportReport> = {}): Pro
       lastErrorCode: 'PROFILE_READ_TIMEOUT',
       lastRequestAt: '2026-12-14T05:00:00.000Z',
     },
+    breakerOpen: false,
+    breakerOpenedAt: null,
+    breakerOpenCount: 0,
+    breakerHalfOpenSuccess: 0,
     ...overrides,
   };
 }
@@ -107,6 +111,42 @@ describe('S35-C1 数据源与传输健康卡', () => {
     expect(screen.getByTestId('profile-transport-last-request')).toHaveTextContent(/\d{2}:\d{2}:\d{2}/);
     // 反向：requests=3 + hops=1 不得被前端加成「请求 4 次」
     expect(textOf(container)).not.toContain('请求 4 次');
+    // S38-C2：off / 未发生时熔断累计两行**整行不渲染**，不出现 0 假值
+    expect(screen.queryByTestId('profile-transport-breaker-counts')).toBeNull();
+    expect(screen.queryByTestId('profile-transport-breaker-open-count')).toBeNull();
+    expect(screen.queryByTestId('profile-transport-breaker-half-open-success')).toBeNull();
+  });
+
+  it('S38-C2 熔断累计：打开 1 次 + 半开成功 1 次时各追加一行原样展示（服务端返回，不换算）', () => {
+    renderCard({
+      transport: {
+        ok: true,
+        report: makeTransport({ breakerOpen: false, breakerOpenedAt: null, breakerOpenCount: 1, breakerHalfOpenSuccess: 1 }),
+      },
+    });
+
+    expect(screen.getByTestId('profile-transport-breaker-counts')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-transport-breaker-open-count')).toHaveTextContent('熔断累计打开 1 次');
+    expect(screen.getByTestId('profile-transport-breaker-half-open-success')).toHaveTextContent('半开探测成功 1 次');
+  });
+
+  it('S38-C2 熔断累计：仅打开未半开成功时只渲染打开那一行，半开行不出现 0', () => {
+    const { container } = renderCard({
+      transport: { ok: true, report: makeTransport({ breakerOpen: true, breakerOpenedAt: '2026-12-14T05:01:00.000Z', breakerOpenCount: 2 }) },
+    });
+
+    expect(screen.getByTestId('profile-transport-breaker-open-count')).toHaveTextContent('熔断累计打开 2 次');
+    expect(screen.queryByTestId('profile-transport-breaker-half-open-success')).toBeNull();
+    expect(textOf(container)).not.toContain('半开探测成功 0');
+  });
+
+  it('S38-C2 熔断累计：无样本态（window=null）仍不渲染计数块，累计值不越权补位', () => {
+    renderCard({
+      transport: { ok: true, report: makeTransport({ available: false, reason: 'no-transport-samples', window: null, breakerOpenCount: 1 }) },
+    });
+
+    expect(screen.queryByTestId('profile-transport-breaker-counts')).toBeNull();
+    expect(screen.queryByTestId('profile-transport-breaker-open-count')).toBeNull();
   });
 
   it('未装配：只给「传输层未装配」，不渲染任何计数块 / 时间窗 / 0 次假零', () => {

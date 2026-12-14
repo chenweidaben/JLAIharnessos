@@ -301,45 +301,118 @@ export async function proveZeroWriteOnTestDatabase(url: string): Promise<ZeroWri
 }
 
 // ---------------------------------------------------------------------------
+// 进程内固定夹具（S38-C3：进 CI 的门禁形态，不读文件、不连库）
+// ---------------------------------------------------------------------------
+
+/**
+ * 固定夹具：与真实事件流的**同一套比对核心**（`compareProfileAccessCounts`），
+ * 但事件由进程内合成、指标是写死的期望值 —— 不读任何文件、不连接任何数据库。
+ *
+ * 覆盖四种口径各一次，夹具自身就是一张「口径回归表」：
+ *  1) 患者读 OK ×2          → 计入读
+ *  2) 患者读 INTERNAL_ERROR ×1 → 计入读（真实失败也是一次读）
+ *  3) 端点级事件 OK ×1       → 端点维度，不进患者计数
+ *  4) 患者读 PERMISSION_DENIED ×1 → 不是一次读（NOT_A_READ）
+ * 期望指标：reads=3 / successes=2 / failures=1 —— 与「患者读计入 3 条」逐字对齐。
+ */
+export const FIXTURE_EXPECTED = { reads: 3, successes: 2, failures: 1 } as const;
+
+export function buildFixture(): { eventLines: readonly string[]; metrics: ProfileAccessMetricsInput } {
+  const line = (overrides: Record<string, unknown>): string =>
+    JSON.stringify({
+      event: PROFILE_ACCESS_EVENT_NAME,
+      at: '2026-12-14T03:00:00.000Z',
+      patientRefHash: 'sha256:fixture-patient',
+      hashAlgorithm: 'sha256',
+      source: 'profile-read',
+      ...overrides,
+    });
+  return {
+    eventLines: [
+      line({ outcome: 'OK' }),
+      line({ outcome: 'OK' }),
+      line({ outcome: 'INTERNAL_ERROR', reason: 'PROFILE_READ_TIMEOUT' }),
+      line({ outcome: 'OK', source: PROFILE_ACCESS_ENDPOINT_SOURCE_PREFIX, hashAlgorithm: PROFILE_ACCESS_PATIENT_SCOPE_NOT_APPLICABLE }),
+      line({ outcome: 'PERMISSION_DENIED' }),
+    ],
+    metrics: { ...FIXTURE_EXPECTED },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // CLI
 // ---------------------------------------------------------------------------
 
-interface CliOptions {
-  events: string;
-  metrics: string;
-  appLog: string | null;
-  databaseUrl: string | null;
-}
+export type CliOptions =
+  | { readonly mode: 'fixture' }
+  | {
+      readonly mode: 'real';
+      readonly events: string;
+      readonly metrics: string;
+      readonly appLog: string | null;
+      readonly databaseUrl: string | null;
+    };
 
-function parseArgs(argv: readonly string[]): CliOptions | null {
+export const CLI_USAGE =
+  '用法：\n' +
+  '  bun run scripts/ci/profileAccessLogCountCheck.ts --fixture                       # CI 固定夹具（进程内，不读文件/不连库）\n' +
+  '  bun run scripts/ci/profileAccessLogCountCheck.ts --real --events <jsonl> --metrics <json> [--app-log <log>] [--database-url <jl_s10_it>]';
+
+/**
+ * 参数解析（导出以便单测）：
+ *  - `--fixture` 与 `--real` 互斥，且都必须显式声明（默认不猜模式）；
+ *  - `--database-url` 只允许出现在 `--real` 里（夹具模式连库即拒绝）；
+ *  - `--real` 必须同时给 `--events` 与 `--metrics`。
+ */
+export function parseArgs(argv: readonly string[]): CliOptions | null {
   const map = new Map<string, string>();
+  const flags = new Set<string>();
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (!arg.startsWith('--')) continue;
     const key = arg.slice(2);
     const value = argv[i + 1];
-    if (value === undefined || value.startsWith('--')) continue;
+    if (value === undefined || value.startsWith('--')) {
+      flags.add(key);
+      continue;
+    }
     map.set(key, value);
     i += 1;
+  }
+  const fixture = flags.has('fixture') || map.has('fixture');
+  const real = flags.has('real') || map.has('real');
+  if (fixture === real) return null; // 都没给 / 同时给 → 用法错误
+  if (fixture) {
+    // 夹具模式不接受任何文件/库输入：参数存在即视为「想混用两种模式」
+    if (map.has('events') || map.has('metrics') || map.has('app-log') || map.has('database-url') || map.has('fixture')) return null;
+    return { mode: 'fixture' };
   }
   const events = map.get('events');
   const metrics = map.get('metrics');
   if (events === undefined || metrics === undefined) return null;
-  return {
-    events,
-    metrics,
-    appLog: map.get('app-log') ?? null,
-    databaseUrl: map.get('database-url') ?? null,
-  };
+  return { mode: 'real', events, metrics, appLog: map.get('app-log') ?? null, databaseUrl: map.get('database-url') ?? null };
 }
 
 if (import.meta.main) {
   const opts = parseArgs(Bun.argv.slice(2));
   if (opts === null) {
-    console.error('用法：bun run scripts/ci/profileAccessLogCountCheck.ts --events <jsonl> --metrics <json> [--app-log <log>] [--database-url <jl_s10_it>]');
+    console.error(CLI_USAGE);
     process.exit(2);
   }
   try {
+    if (opts.mode === 'fixture') {
+      const fixture = buildFixture();
+      const result = compareProfileAccessCounts({ eventLines: fixture.eventLines, metrics: fixture.metrics });
+      console.info(JSON.stringify(result, null, 2));
+      if (!result.ok) {
+        console.error(
+          `夹具未对齐：事件计入 ${result.countedReadEvents} 条 vs 期望 ${result.metricsReads} 条（diff=${result.diff}；codes=${result.codes.join('/')}）`,
+        );
+        process.exit(1);
+      }
+      console.info(`夹具对齐通过：事件 ${result.countedReadEvents} 条 = 期望 ${result.metricsReads} 条（患者事件 ${result.patientEvents}、端点事件 ${result.endpointEvents}）`);
+      process.exit(0);
+    }
     const eventLines = readFileSync(opts.events, 'utf8').split('\n');
     const metrics = extractMetricsInput(JSON.parse(readFileSync(opts.metrics, 'utf8')) as unknown);
     const rejectionEvidence = opts.appLog === null ? undefined : countRejectionEvidence(readFileSync(opts.appLog, 'utf8'));

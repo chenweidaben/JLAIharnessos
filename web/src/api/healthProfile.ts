@@ -227,6 +227,14 @@ export interface ProfileFhirTransportReport {
   available: boolean;
   reason: ProfileFhirTransportUnavailableReason | null;
   window: ProfileFhirTransportWindow | null;
+  /** S37-C2：熔断当前是否打开（含半开探测期） */
+  breakerOpen: boolean;
+  /** S37-C2：熔断打开时刻（ISO）；未打开/已闭合为 null */
+  breakerOpenedAt: string | null;
+  /** S38-C2：熔断累计打开次数（进程内内存态；off 时恒 0） */
+  breakerOpenCount: number;
+  /** S38-C2：半开探测成功并闭合的累计次数（off 时恒 0） */
+  breakerHalfOpenSuccess: number;
 }
 
 export type ProfileSourceLoadResult = { ok: true; report: ProfileSourceDescriptorView } | ProfileFailure;

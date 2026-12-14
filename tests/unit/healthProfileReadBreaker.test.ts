@@ -15,9 +15,11 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  _resetDefaultProfileReadBreakerForTest,
   breakerHealthProfileSource,
   breakerHealthProfileSourcePort,
   breakerOpenDetail,
+  getDefaultProfileReadBreakerView,
   isProfileReadBreakerOpenError,
   PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT,
   PROFILE_READ_BREAKER_FAILURE_CODES,
@@ -356,5 +358,65 @@ describe('S37-C2 熔断包装器', () => {
     await expect(wrapped.read('p-1', '2026-12-14')).resolves.toEqual(OK_BUNDLE);
     expect(calls).toBe(1);
     expect(breaker.snapshot().state).toBe('closed');
+  });
+});
+
+describe('S38-C2 熔断累计计数（打开次数 / 半开成功）', () => {
+  it('off：连打失败不累计，两个计数恒为 0', () => {
+    const b = new ProfileReadBreaker({ enabled: false, failureThreshold: 3, cooldownMs: 60_000 }, fakeClock().now);
+    for (let i = 0; i < 5; i += 1) b.recordFailure();
+    expect(b.snapshot()).toMatchObject({ state: 'disabled', openCount: 0, halfOpenSuccessCount: 0 });
+  });
+
+  it('closed→open 计 1 次；打开期间再失败不重复计数', () => {
+    const clock = fakeClock();
+    const b = enabledBreaker(clock.now, 3, 60_000);
+    b.recordFailure();
+    b.recordFailure();
+    expect(b.snapshot().openCount).toBe(0);
+    b.recordFailure();
+    expect(b.snapshot()).toMatchObject({ state: 'open', openCount: 1 });
+    b.recordFailure();
+    expect(b.snapshot().openCount).toBe(1);
+  });
+
+  it('半开成功闭合：halfOpenSuccess +1、openCount 不变；再开一次才 +1', () => {
+    const clock = fakeClock();
+    const b = enabledBreaker(clock.now, 3, 60_000);
+    b.recordFailure();
+    b.recordFailure();
+    b.recordFailure();
+    clock.advance(60_000);
+    const probe = b.tryAcquire();
+    expect(probe.probe).toBe(true);
+    b.recordSuccess();
+    probe.release();
+    expect(b.snapshot()).toMatchObject({ state: 'closed', openCount: 1, halfOpenSuccessCount: 1 });
+
+    b.recordFailure();
+    b.recordFailure();
+    b.recordFailure();
+    expect(b.snapshot()).toMatchObject({ state: 'open', openCount: 2, halfOpenSuccessCount: 1 });
+  });
+
+  it('半开探测失败重开：openCount +1、halfOpenSuccess 不变', () => {
+    const clock = fakeClock();
+    const b = enabledBreaker(clock.now, 3, 60_000);
+    b.recordFailure();
+    b.recordFailure();
+    b.recordFailure();
+    clock.advance(60_000);
+    const probe = b.tryAcquire();
+    b.recordFailure();
+    probe.release();
+    expect(b.snapshot()).toMatchObject({ state: 'open', openCount: 2, halfOpenSuccessCount: 0 });
+  });
+
+  it('/transport 视图四键：布尔/时刻/两计数，off 时计数为 0（实测 0，不是占位）', () => {
+    _resetDefaultProfileReadBreakerForTest();
+    delete process.env.PROFILE_READ_BREAKER;
+    const view = getDefaultProfileReadBreakerView();
+    expect(Object.keys(view)).toEqual(['breakerOpen', 'breakerOpenedAt', 'breakerOpenCount', 'breakerHalfOpenSuccess']);
+    expect(view).toEqual({ breakerOpen: false, breakerOpenedAt: null, breakerOpenCount: 0, breakerHalfOpenSuccess: 0 });
   });
 });

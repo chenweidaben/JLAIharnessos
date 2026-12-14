@@ -34,6 +34,8 @@ describe('S34-C2 传输计数三态：未装配 / 无样本 / 有样本', () => 
       window: null,
       breakerOpen: false,
       breakerOpenedAt: null,
+      breakerOpenCount: 0,
+      breakerHalfOpenSuccess: 0,
     });
     expect(JSON.stringify(report)).not.toContain('requests');
   });
@@ -47,6 +49,8 @@ describe('S34-C2 传输计数三态：未装配 / 无样本 / 有样本', () => 
       window: null,
       breakerOpen: false,
       breakerOpenedAt: null,
+      breakerOpenCount: 0,
+      breakerHalfOpenSuccess: 0,
     });
     expect(JSON.stringify(report)).not.toContain('requests');
   });
@@ -83,6 +87,8 @@ describe('S34-C2 传输计数三态：未装配 / 无样本 / 有样本', () => 
       window: null,
       breakerOpen: false,
       breakerOpenedAt: null,
+      breakerOpenCount: 0,
+      breakerHalfOpenSuccess: 0,
     });
   });
 });

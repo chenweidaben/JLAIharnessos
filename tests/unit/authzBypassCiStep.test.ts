@@ -62,7 +62,12 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
 
     // S35-C3（第 5 条）：切换演练必须是真实 step，且在 `bun run test:unit` 之前
     expect(runs).toContain('bun run scripts/ci/healthProfileSwitchDrill.ts');
-    expect(GATE_STEPS.length).toBe(5);
+    // S38-C3（第 6 条）：画像事件条数比对用进程内固定夹具进 CI（不读文件、不连库）
+    expect(runs).toContain('bun run scripts/ci/profileAccessLogCountCheck.ts --fixture');
+    const fixtureGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/profileAccessLogCountCheck.ts --fixture');
+    expect(fixtureGate?.job).toBe('unit-test');
+    expect(fixtureGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(6);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -72,12 +77,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 五条门禁全部定位成功（unit-test 三条 + integration-test 一条 + python-test 一条）
+    // 六条门禁全部定位成功（unit-test 四条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
       'unit-test',
     ]);
   });
