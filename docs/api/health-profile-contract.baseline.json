@@ -1,0 +1,382 @@
+{
+  "formatVersion": 1,
+  "baselineVersion": 1,
+  "surfaces": {
+    "profileSnapshot": {
+      "order": [
+        "version",
+        "patientRef",
+        "asOf",
+        "demographics",
+        "diagnoses",
+        "medications",
+        "labs",
+        "followups",
+        "risk",
+        "missing",
+        "completeness",
+        "redaction"
+      ],
+      "types": {
+        "version": "string",
+        "patientRef": "string",
+        "asOf": "string",
+        "demographics": "object|null",
+        "diagnoses": "array",
+        "medications": "array",
+        "labs": "array",
+        "followups": "array",
+        "risk": "object",
+        "missing": "array",
+        "completeness": "object",
+        "redaction": "object"
+      }
+    },
+    "contractEnvelope": {
+      "order": [
+        "contractVersion",
+        "snapshotKeys",
+        "dimensions",
+        "dimensionFields",
+        "missingFields",
+        "missingCodes",
+        "redactionFields",
+        "mappingMode",
+        "labelRegistryVersion"
+      ],
+      "types": {
+        "contractVersion": "string",
+        "snapshotKeys": "array<string>",
+        "dimensions": "array<string>",
+        "dimensionFields": "object",
+        "missingFields": "array<string>",
+        "missingCodes": "array<string>",
+        "redactionFields": "array<string>",
+        "mappingMode": "string",
+        "labelRegistryVersion": "string"
+      }
+    },
+    "dimensionFields": {
+      "order": [
+        "demographics",
+        "diagnoses",
+        "medications",
+        "labs",
+        "followups",
+        "risk"
+      ],
+      "types": {
+        "demographics": "array<string>",
+        "diagnoses": "array<string>",
+        "medications": "array<string>",
+        "labs": "array<string>",
+        "followups": "array<string>",
+        "risk": "array<string>"
+      }
+    },
+    "readStats": {
+      "order": [
+        "rows",
+        "maxRows",
+        "nearLimit"
+      ],
+      "types": {
+        "rows": "number",
+        "maxRows": "number",
+        "nearLimit": "boolean"
+      }
+    },
+    "readMetricsReport": {
+      "order": [
+        "available",
+        "reason",
+        "window"
+      ],
+      "types": {
+        "available": "boolean",
+        "reason": "string|null",
+        "window": "object|null"
+      }
+    },
+    "readMetricsWindow": {
+      "order": [
+        "windowSize",
+        "reads",
+        "successes",
+        "failures",
+        "byReason",
+        "successRate",
+        "lastReadAt",
+        "lastOutcome"
+      ],
+      "types": {
+        "windowSize": "number",
+        "reads": "number",
+        "successes": "number",
+        "failures": "number",
+        "byReason": "record<number>",
+        "successRate": "number|null",
+        "lastReadAt": "string|null",
+        "lastOutcome": "string|null"
+      }
+    },
+    "sourceDescriptor": {
+      "order": [
+        "kind",
+        "transport",
+        "authMode",
+        "configured",
+        "servingReads",
+        "timeoutMs",
+        "maxRows",
+        "limitsEnforced",
+        "writePolicy",
+        "baseOrigin",
+        "tokenPresent",
+        "reasonCode"
+      ],
+      "types": {
+        "kind": "string",
+        "transport": "string",
+        "authMode": "string",
+        "configured": "boolean",
+        "servingReads": "boolean",
+        "timeoutMs": "number",
+        "maxRows": "number",
+        "limitsEnforced": "boolean",
+        "writePolicy": "string",
+        "baseOrigin": "string|null",
+        "tokenPresent": "boolean",
+        "reasonCode": "string|null"
+      }
+    },
+    "transportReport": {
+      "order": [
+        "available",
+        "reason",
+        "window",
+        "breakerOpen",
+        "breakerOpenedAt",
+        "breakerOpenCount",
+        "breakerHalfOpenSuccess",
+        "lastOperationOutcomeCode",
+        "evidenceBuckets"
+      ],
+      "types": {
+        "available": "boolean",
+        "reason": "string|null",
+        "window": "object|null",
+        "breakerOpen": "boolean",
+        "breakerOpenedAt": "string|null",
+        "breakerOpenCount": "number",
+        "breakerHalfOpenSuccess": "number",
+        "lastOperationOutcomeCode": "string|null",
+        "evidenceBuckets": "object|null"
+      }
+    },
+    "transportWindow": {
+      "order": [
+        "requests",
+        "hops",
+        "status429",
+        "status5xx",
+        "timeouts",
+        "redirectRejected",
+        "bodyTooLarge",
+        "responseBytes",
+        "lastErrorCode",
+        "lastRequestAt"
+      ],
+      "types": {
+        "requests": "number",
+        "hops": "number",
+        "status429": "number",
+        "status5xx": "number",
+        "timeouts": "number",
+        "redirectRejected": "number",
+        "bodyTooLarge": "number",
+        "responseBytes": "number",
+        "lastErrorCode": "string|null",
+        "lastRequestAt": "string|null"
+      }
+    },
+    "evidenceBuckets": {
+      "order": [
+        "codes",
+        "keyCount",
+        "otherCount"
+      ],
+      "types": {
+        "codes": "record<number>",
+        "keyCount": "number",
+        "otherCount": "number"
+      }
+    }
+  },
+  "enums": {
+    "dimensions": [
+      "demographics",
+      "diagnoses",
+      "medications",
+      "labs",
+      "followups",
+      "risk"
+    ],
+    "snapshotKeys": [
+      "version",
+      "patientRef",
+      "asOf",
+      "demographics",
+      "diagnoses",
+      "medications",
+      "labs",
+      "followups",
+      "risk",
+      "missing",
+      "completeness",
+      "redaction"
+    ],
+    "contractEnvelopeKeys": [
+      "contractVersion",
+      "snapshotKeys",
+      "dimensions",
+      "dimensionFields",
+      "missingFields",
+      "missingCodes",
+      "redactionFields",
+      "mappingMode",
+      "labelRegistryVersion"
+    ],
+    "completenessValues": [
+      "present",
+      "partial",
+      "absent"
+    ],
+    "missingCodes": [
+      "NO_ENTRIES",
+      "UNSUPPORTED_RESOURCE",
+      "CONFLICTING_VALUES",
+      "INVALID_FIELD"
+    ],
+    "missingFields": [
+      "dimension",
+      "code",
+      "detail"
+    ],
+    "redactionFields": [
+      "strippedFields"
+    ],
+    "readFailureReasons": [
+      "TIMEOUT",
+      "CONNECTION",
+      "QUERY",
+      "TRUNCATED",
+      "CLOSE",
+      "SOURCE_CLOSED"
+    ],
+    "readOutcomes": [
+      "OK",
+      "TIMEOUT",
+      "CONNECTION",
+      "QUERY",
+      "TRUNCATED",
+      "CLOSE",
+      "SOURCE_CLOSED"
+    ],
+    "sourceReasonCodes": [
+      "TEST_DATABASE_URL_MISSING",
+      "FORBIDDEN_DATABASE",
+      "INVALID_CONNECTION_STRING",
+      "SOURCE_NOT_CONFIGURED",
+      "base-url-missing",
+      "base-url-unparsable",
+      "base-url-scheme-not-https-or-loopback",
+      "base-url-has-userinfo",
+      "base-url-has-query",
+      "base-url-has-fragment",
+      "base-url-has-double-slash",
+      "token-missing",
+      "token-too-short-min-16"
+    ],
+    "evidenceCodes": [
+      "invalid",
+      "structure",
+      "required",
+      "value",
+      "invariant",
+      "security",
+      "login",
+      "unknown",
+      "expired",
+      "forbidden",
+      "suppressed",
+      "processing",
+      "not-supported",
+      "duplicate",
+      "multiple-matches",
+      "not-found",
+      "deleted",
+      "too-long",
+      "code-invalid",
+      "extension",
+      "too-costly",
+      "business-rule",
+      "conflict",
+      "transient",
+      "lock-error",
+      "no-store",
+      "exception",
+      "timeout",
+      "incomplete",
+      "throttled",
+      "informational",
+      "UNKNOWN_ISSUE_CODE",
+      "UNPARSEABLE",
+      "PAGINATION_MULTIPLE_NEXT",
+      "PAGINATION_BUNDLE_MULTIPLE_NEXT"
+    ],
+    "readQueryParams": [
+      "asOf",
+      "lookbackDays"
+    ],
+    "readQueryBadRequestReasons": [
+      "ASOF_DUPLICATE",
+      "ASOF_INVALID",
+      "ASOF_IN_FUTURE",
+      "LOOKBACK_DAYS_DUPLICATE",
+      "LOOKBACK_DAYS_NOT_INTEGER",
+      "LOOKBACK_DAYS_OUT_OF_RANGE",
+      "LOOKBACK_DAYS_WITHOUT_ASOF"
+    ],
+    "breakerFailureCodes": [
+      "PROFILE_READ_TIMEOUT",
+      "PROFILE_READ_CONNECTION",
+      "PROFILE_READ_CLOSE",
+      "PROFILE_READ_SOURCE_CLOSED"
+    ],
+    "labelRegistryVersion": [
+      "v1"
+    ]
+  },
+  "semantics": {
+    "transportUnavailableReasons": "transport-not-assembled|no-transport-samples",
+    "evidenceBucketsNullWhenEmpty": true,
+    "evidenceBucketMaxKeys": 32,
+    "evidenceBucketOtherKey": "OTHER",
+    "readMetricsNullWhenEmpty": true,
+    "readQueryRequiresAsOfForLookback": true,
+    "readQueryLookbackMinDays": 1,
+    "readQueryLookbackMaxDays": 3650,
+    "nearLimitRatio": 0.8,
+    "profileReadTimeoutMsDefault": 3000,
+    "profileReadMaxRowsDefault": 500,
+    "readConcurrencyDefault": 2,
+    "readConcurrencyHardMax": 8,
+    "readQueueCapacity": 0,
+    "readBusyReason": "BUSY",
+    "breakerModeDefault": "off",
+    "breakerFailuresDefault": 3,
+    "breakerCooldownMsDefault": 60000,
+    "breakerOpenReason": "BREAKER_OPEN"
+  }
+}

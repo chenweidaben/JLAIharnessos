@@ -89,6 +89,22 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/profileAccessLogCountCheck.ts --fixture',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S41-C1（第 7 条）：契约向后兼容门禁 —— 基线 vs 当前代码的结构化快照比对（只许加、不许破）。
+    // 与契约文档同源门禁并列：文档管「渲染是否漂移」，本条管「已发布键/类型/枚举/语义是否被破坏」。
+    job: 'unit-test',
+    name: '画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）',
+    run: 'bun run scripts/ci/healthProfileContractCompat.ts --check',
+    mustPrecede: ['bun run test:unit'],
+  },
+  {
+    // S41-C3（第 8 条）：关键不变量轻量 smoke —— CI=1 只跑断言不跑计时（并发/熔断/证据桶/回环），
+    // 任一项 FAIL 即 exit=1；它守的是「口径不变量」，与切换演练（守「切换前 6 项证据」）互补。
+    job: 'unit-test',
+    name: '画像关键不变量轻量 smoke（8 项断言表，任一项 FAIL 即失败）',
+    run: 'bun run scripts/ci/healthProfileInvariantSmoke.ts',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

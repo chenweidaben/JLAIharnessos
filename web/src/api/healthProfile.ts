@@ -403,13 +403,17 @@ export function profileFailureFromError(err: unknown): ProfileFailure {
 /**
  * 画像读取的**唯一**调用入口：成功返回服务端 payload，失败返回结构化原因。
  * 调用方不得从失败结果里读 `snapshot`（类型层面已隔离）。
+ *
+ * 第三参 `query` 为可选读路由参数（`asOf` / `lookbackDays`）；不传时与既有行为字节级一致，
+ * 不引入任何默认窗口。页面层负责本地校验与透传，本函数不改写、不补默认。
  */
 export async function loadPatientProfile(
   patientRef: string,
   signal?: AbortSignal,
+  query?: PatientProfileReadQuery,
 ): Promise<ProfileLoadResult> {
   try {
-    return { ok: true, payload: await getPatientProfile(patientRef, signal) };
+    return { ok: true, payload: await getPatientProfile(patientRef, signal, query) };
   } catch (err) {
     return profileFailureFromError(err);
   }

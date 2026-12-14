@@ -19,6 +19,7 @@ import { Alert, Button, Card, Col, Empty, List, Row, Skeleton, Space, Tag, Typog
 import type {
   DimensionCompleteness,
   HealthProfileSnapshot,
+  PatientProfileReadQuery,
   PatientProfileResponse,
   ProfileDimension,
   ProfileFailure,
@@ -388,7 +389,10 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
 }
 
 /** 容器：拉取 + 三态（加载 / 失败语义可重试 / 正常） */
-export default function HealthProfilePanel({ patientRef }: { patientRef: string }): ReactElement {
+export default function HealthProfilePanel({
+  patientRef,
+  query,
+}: { patientRef: string; query?: PatientProfileReadQuery }): ReactElement {
   const [payload, setPayload] = useState<PatientProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<ProfileFailure | null>(null);
@@ -396,7 +400,11 @@ export default function HealthProfilePanel({ patientRef }: { patientRef: string 
   const load = useCallback(async () => {
     setLoading(true);
     setFailure(null);
-    const result = await loadPatientProfile(patientRef);
+    // 无 query 时保持既有调用形态（单参），不补 signal / 查询默认值
+    const result =
+      query === undefined
+        ? await loadPatientProfile(patientRef)
+        : await loadPatientProfile(patientRef, undefined, query);
     if (result.ok) {
       setPayload(result.payload);
     } else {
@@ -404,7 +412,7 @@ export default function HealthProfilePanel({ patientRef }: { patientRef: string 
       setFailure(result);
     }
     setLoading(false);
-  }, [patientRef]);
+  }, [patientRef, query]);
 
   useEffect(() => {
     void load();

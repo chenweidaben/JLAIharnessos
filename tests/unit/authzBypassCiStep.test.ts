@@ -67,7 +67,17 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const fixtureGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/profileAccessLogCountCheck.ts --fixture');
     expect(fixtureGate?.job).toBe('unit-test');
     expect(fixtureGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(6);
+    // S41-C1（第 7 条）：契约向后兼容门禁必须是真实 step，且在 `bun run test:unit` 之前
+    expect(runs).toContain('bun run scripts/ci/healthProfileContractCompat.ts --check');
+    const compatGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileContractCompat.ts --check');
+    expect(compatGate?.job).toBe('unit-test');
+    expect(compatGate?.mustPrecede).toEqual(['bun run test:unit']);
+    // S41-C3（第 8 条）：关键不变量轻量 smoke 同样必须是真实前置 step
+    expect(runs).toContain('bun run scripts/ci/healthProfileInvariantSmoke.ts');
+    const smokeGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileInvariantSmoke.ts');
+    expect(smokeGate?.job).toBe('unit-test');
+    expect(smokeGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(8);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -77,12 +87,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 六条门禁全部定位成功（unit-test 四条 + integration-test 一条 + python-test 一条）
+    // 八条门禁全部定位成功（unit-test 六条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
+      'unit-test',
       'unit-test',
       'unit-test',
     ]);
@@ -188,5 +200,48 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     // 夹带 `|| true` 后 run 行不再整行相等：唯一性 + 存在性双红（失败仍被拦下，不会被吞掉）
     expect(drillOredResult.ok).toBe(false);
     expect(drillOredResult.problems.join('\n')).toContain('必须恰好 1 次');
+
+    // 反证 10（S41-C1）：删掉契约向后兼容门禁 step —— 存在性必须报错（基线破窗不得悄悄消失）
+    const compatRemoved = REAL_CI.replace(
+      /\n *- name: 画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）\n *run: bun run scripts\/ci\/healthProfileContractCompat\.ts --check\n/,
+      '\n',
+    );
+    const compatRemovedResult = checkCiGateText(compatRemoved);
+    expect(compatRemovedResult.ok).toBe(false);
+    expect(compatRemovedResult.problems.join('\n')).toContain('healthProfileContractCompat.ts');
+
+    // 反证 11（S41-C1）：兼容门禁加 continue-on-error —— 吞掉失败必须失败
+    const compatTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfileContractCompat.ts --check',
+      'continue-on-error: true\n        run: bun run scripts/ci/healthProfileContractCompat.ts --check',
+    );
+    expect(checkCiGateText(compatTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    // 反证 12（S41-C1）：把兼容门禁挪到 `bun run test:unit` 之后 —— 位置必须失败
+    const compatMoved = REAL_CI.replace(
+      /( *- name: 画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）\n *run: bun run scripts\/ci\/healthProfileContractCompat\.ts --check\n)((?:.*\n)*? *- name: 运行后端单元测试\n *run: bun run test:unit\n)/,
+      '$2$1',
+    );
+    const compatMovedResult = checkCiGateText(compatMoved);
+    expect(compatMovedResult.ok).toBe(false);
+    expect(compatMovedResult.problems.join('\n')).toContain('之前');
+
+    // 反证 13（S41-C3）：删掉不变量 smoke step —— 存在性必须报错
+    const smokeRemoved = REAL_CI.replace(
+      /\n *- name: 画像关键不变量轻量 smoke（8 项断言表，任一项 FAIL 即失败）\n *run: bun run scripts\/ci\/healthProfileInvariantSmoke\.ts\n/,
+      '\n',
+    );
+    const smokeRemovedResult = checkCiGateText(smokeRemoved);
+    expect(smokeRemovedResult.ok).toBe(false);
+    expect(smokeRemovedResult.problems.join('\n')).toContain('healthProfileInvariantSmoke.ts');
+
+    // 反证 14（S41-C3）：smoke step 加 `|| true` —— 夹带后 run 行不再整行相等，双红拦下
+    const smokeOred = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfileInvariantSmoke.ts',
+      'run: bun run scripts/ci/healthProfileInvariantSmoke.ts || true',
+    );
+    const smokeOredResult = checkCiGateText(smokeOred);
+    expect(smokeOredResult.ok).toBe(false);
+    expect(smokeOredResult.problems.join('\n')).toContain('必须恰好 1 次');
   });
 });

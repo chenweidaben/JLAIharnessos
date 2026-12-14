@@ -141,3 +141,15 @@
 2. **停止态先 `pg_ctl start -D C:\postgres\data2`**：`& 'C:\postgres\pgsql\bin\pg_ctl.exe' start -D C:\postgres\data2 -l C:\postgres\data2\startup.log -w`；`pg_ctl status` 报 `no server running` 才是权威（不看残留 pid 文件）。
 3. **只对 `jl_s10_it` 跑集成**：`TEST_DATABASE_URL` 指向 `jl_s10_it`；院内主库 `jlmedaios` 零读写、不建表、不写 `audit.*`。
 4. **环境阻塞不得写成通过**：库未就绪导致的 exit≠0 必须在简报里如实标注「未跑 / 环境阻塞」，不得记为通过、不得放宽断言迁就环境。
+
+## 契约基线变更纪律（S41-C1）
+
+> `docs/api/health-profile-contract.baseline.json` 是「已发布契约的冻结快照」，
+> 由 `scripts/ci/healthProfileContractCompat.ts --write` **确定性渲染**（2 空格缩进、键按插入顺序、结尾换行）。
+> `bun run scripts/ci/healthProfileContractCompat.ts --check` 是 CI 第 7 条硬门禁；手改基线一律视为破窗。
+
+1. **只许加、不许破**：新增键 / 新增查询参数 / 扩枚举可以直接加；**删键、改键序、改类型、收窄枚举、改三态语义**一律被 `--check` 拒绝（退出码 1，并逐条打印 `path: 旧值 → 新值（规则 …）`）。
+2. **基线变更只许随契约生成器同批提交**：先改代码/契约常量，再 `--write` 重生成基线，**同一笔提交**里带上「代码 + 基线 + 契约文档（`gen-health-profile-contract-doc.ts` 产物）」，不得单独提交基线、也不得手工编辑 JSON。
+3. **`--write` 之后必须立刻 `--check`**：`--check` 通过分支会再做一次**字节级比对**（基线文本必须逐字等于渲染结果），任何「格式漂移/手工缩进/换行差异」都会失败 —— 这是防手改的第二道锁。
+4. **真降级要走版本化**：确需删键/收窄枚举（例如下线某字段），必须先出 `baselineVersion` 升级与兼容窗口方案，再在同一批提交里同步基线版本号与契约文档，不允许「先删再补文档」。
+5. **值班处置**：CI 报 `[contract-compat] FAIL 共 N 条不兼容变更` 时，按打印的 `path` 定位到具体 surface/键/枚举项；**不得**通过删基线键、放宽比对规则、加 `continue-on-error` 消红。若确认是「期望的破坏性变更」，按第 4 条走版本化，而不是改脚本规则。

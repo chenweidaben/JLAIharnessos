@@ -123,6 +123,21 @@ jobs:
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 6 条，run 行整行相等）。
       - name: 画像事件条数比对固定夹具（进程内，不连库）
         run: bun run scripts/ci/profileAccessLogCountCheck.ts --fixture
+      # S41-C1（第 7 条）：契约向后兼容门禁 —— 基线（docs/api/health-profile-contract.baseline.json）
+      # 与当前代码的「顶层键清单/类型/枚举/三态语义」逐项比对：只许加键/加参数/扩枚举，
+      # 禁删键/改序/改类型/收窄枚举/改语义；违者打印 `path: 旧值 → 新值` 并 exit=1。
+      # 通过分支额外做字节级比对（基线文本必须等于 --write 渲染结果，防手改格式漂移）。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 7 条，run 行整行相等）。
+      - name: 画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）
+        run: bun run scripts/ci/healthProfileContractCompat.ts --check
+      # S41-C3（第 8 条）：关键不变量轻量 smoke —— CI=1 只跑断言不跑计时，覆盖并发 1/2 两档、
+      # 熔断 off/on（注入时钟）、peakActive<=limit、queued=0、过载拒绝率 0.5、冷却期增量 0、
+      # 半开探测恰 1、证据桶只记真实码、externalRequests=0；任一项 FAIL 即 exit=1。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 8 条，run 行整行相等）。
+      - name: 画像关键不变量轻量 smoke（8 项断言表，任一项 FAIL 即失败）
+        run: bun run scripts/ci/healthProfileInvariantSmoke.ts
       - name: 运行后端单元测试
         run: bun run test:unit
 
