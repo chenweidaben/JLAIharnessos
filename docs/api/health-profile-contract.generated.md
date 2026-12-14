@@ -225,13 +225,15 @@ reasonCode 码表（13 个，与 runbook 值班处置节同口径）：
 
 ## 10. 传输层可观测端点（`GET /api/v1/patient-profile/transport`，S36-C3 追加）
 
-report 顶层键（3 个，顺序即契约）：
+report 顶层键（5 个，顺序即契约）：
 
 | # | 键 | 说明 |
 | --- | --- | --- |
 | 1 | `available` | 是否有可信的传输样本；false 时 window=null |
 | 2 | `reason` | 不可用原因（transport-not-assembled / no-transport-samples；可用时为 null） |
 | 3 | `window` | 近窗传输计数；不可用时为 null（绝不补零） |
+| 4 | `breakerOpen` | 读路径熔断是否打开（含半开探测期）；与 window 三态**解耦**，无样本时也可读 |
+| 5 | `breakerOpenedAt` | 熔断打开时刻（ISO-8601）；未打开/已闭合/未启用为 null |
 
 window 键（10 个，顺序即契约）：
 
@@ -278,4 +280,26 @@ window 键（10 个，顺序即契约）：
 3) **计数解耦**：闸只在自己的快照里记 `active / peakActive / queued / rejected / completed`，**不写**传输层计数，**不写**读指标。
 
 拒绝语义：固定原因码 `BUSY`，HTTP 503 + 业务码 `SERVICE_NOT_READY`（响应文案带 `[BUSY]` 标记）。该拒绝是**独立错误类型**（`ProfileReadBusyError`），不并入上文 §4 的六类读取原因码：被闸拒的请求根本没走到数据源，因此 `byReason` 六类计数（§7）不会被 busy 污染。
+
+## 12. 读路径熔断（S37-C2，追加；默认 off）
+
+本节同样为**追加章节**：§1–§11 一字未改；`/transport` 的 report 键在 §10 表末尾**只追加** `breakerOpen` / `breakerOpenedAt` 两键，既有 3 键与 window 10 键口径不变。
+
+| 参数 | 值 | 口径 |
+| --- | --- | --- |
+| `PROFILE_READ_BREAKER` | 默认 `off` | 逐字 `on` 才启用；其余取值（含拼写错误 / 空串）一律 off，off 时每次读行为与接入前逐字一致 |
+| `PROFILE_READ_BREAKER_FAILURES` | 默认 `3` | 连续可用性失败阈值；只接受 1..`20` 的整数，越界回落默认（不放大） |
+| `PROFILE_READ_BREAKER_COOLDOWN_MS` | 默认 `60000`（60s） | 冷却期；只接受 1..`3600000` 的整数毫秒，越界回落默认（不放大） |
+
+状态机与三条不变量（时钟可注入，单测逐条断言）：
+
+1) **默认 off，零行为变化**：未启用时熔断器只是直通壳，`/transport` 的 `breakerOpen` 恒 `false`、`breakerOpenedAt` 恒 `null`；
+2) **只计可用性失败**：`PROFILE_READ_TIMEOUT` / `PROFILE_READ_CONNECTION` / `PROFILE_READ_CLOSE` / `PROFILE_READ_SOURCE_CLOSED` 累加连续失败；`PROFILE_READ_QUERY` / `PROFILE_READ_LIMIT_EXCEEDED`（读到了但结果不合规）既不累加也不清零——数据问题不得伪装成网关故障；
+3) **打开即零请求**：连续失败达阈值 → 打开；冷却期内 `tryAcquire()` 一律拒绝、数据源与传输层零调用；
+4) **半开恰好 1 次**：冷却结束放行**一个**探测（`probesInFlight` 恒 ≤ 1，其余请求立即拒绝、不排队）；探测成功即闭合、失败重新打开并重新计时；
+5) **内存态、重启清零**：不持久化、不写库、不写 `audit.*`（与既有告警出口熔断语义一致）。
+
+拒绝语义：固定原因码 `BREAKER_OPEN`，HTTP 503 + 业务码 `SERVICE_NOT_READY`（响应文案带 `[BREAKER_OPEN]` 标记）；独立错误类型 `ProfileReadBreakerOpenError`，**不并入** §4 六类读取原因码，`byReason`（§7）零污染、读指标不计次。
+
+装配顺序：熔断在**外层**、并发闸在内层——熔断打开时连闸都不进（槽位不虚占）；真正放行的读才占用槽位。
 

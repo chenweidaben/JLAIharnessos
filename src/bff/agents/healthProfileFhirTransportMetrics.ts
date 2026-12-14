@@ -24,6 +24,7 @@
 
 import type { HealthProfileSourceErrorCode } from './healthProfileSource.js';
 import { mapFhirHttpStatus } from './healthProfileFhirTransport.js';
+import { getDefaultProfileReadBreakerView } from './healthProfileReadBreaker.js';
 
 /** 只有这两种「不可用」原因：未装配 / 已装配但无样本（不可用时不返回任何计数） */
 export const FHIR_TRANSPORT_UNAVAILABLE_REASONS = ['transport-not-assembled', 'no-transport-samples'] as const;
@@ -46,19 +47,31 @@ export interface FhirTransportReport {
   readonly available: boolean;
   readonly reason: FhirTransportUnavailableReason | null;
   readonly window: FhirTransportWindow | null;
+  /** S37-C2：读路径熔断当前是否打开（含半开探测期）；与 `window` 三态解耦，恒可读 */
+  readonly breakerOpen: boolean;
+  /** 熔断打开时刻（ISO）；未打开/已闭合/未启用为 null */
+  readonly breakerOpenedAt: string | null;
 }
 
 /**
- * report 顶层键（S36-C3：契约文档同源清单，顺序即响应键序）。
+ * report 顶层键（S36-C3：契约文档同源清单，顺序即响应键序；S37-C2 **只**在末尾追加两键）。
  * 双向守护：清单与接口键互相穷举，任一侧加键不加清单即编译失败。
  */
-export const FHIR_TRANSPORT_REPORT_KEYS = ['available', 'reason', 'window'] as const;
+export const FHIR_TRANSPORT_REPORT_KEYS = [
+  'available',
+  'reason',
+  'window',
+  'breakerOpen',
+  'breakerOpenedAt',
+] as const;
 export type FhirTransportReportKey = (typeof FHIR_TRANSPORT_REPORT_KEYS)[number];
 
 const _FHIR_TRANSPORT_REPORT_KEY_GUARD: Record<keyof FhirTransportReport, FhirTransportReportKey> = {
   available: 'available',
   reason: 'reason',
   window: 'window',
+  breakerOpen: 'breakerOpen',
+  breakerOpenedAt: 'breakerOpenedAt',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_GUARD;
 
@@ -66,6 +79,8 @@ const _FHIR_TRANSPORT_REPORT_KEY_REVERSE: Record<FhirTransportReportKey, keyof F
   available: 'available',
   reason: 'reason',
   window: 'window',
+  breakerOpen: 'breakerOpen',
+  breakerOpenedAt: 'breakerOpenedAt',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_REVERSE;
 
@@ -185,7 +200,13 @@ export function recordFhirTransportFailure(kind: FhirTransportFailureKind, error
 }
 
 export function getFhirTransportReport(): FhirTransportReport {
-  if (!assembled) return { available: false, reason: 'transport-not-assembled', window: null };
-  if (window.requests === 0) return { available: false, reason: 'no-transport-samples', window: null };
-  return { available: true, reason: null, window: { ...window } };
+  const breaker = getDefaultProfileReadBreakerView();
+  const withBreaker = (report: Omit<FhirTransportReport, 'breakerOpen' | 'breakerOpenedAt'>): FhirTransportReport => ({
+    ...report,
+    breakerOpen: breaker.breakerOpen,
+    breakerOpenedAt: breaker.breakerOpenedAt,
+  });
+  if (!assembled) return withBreaker({ available: false, reason: 'transport-not-assembled', window: null });
+  if (window.requests === 0) return withBreaker({ available: false, reason: 'no-transport-samples', window: null });
+  return withBreaker({ available: true, reason: null, window: { ...window } });
 }

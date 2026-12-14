@@ -52,6 +52,15 @@ import {
   PROFILE_READ_CONCURRENCY_HARD_MAX,
   PROFILE_READ_QUEUE_CAPACITY,
 } from '../../src/bff/agents/healthProfileReadConcurrency';
+import {
+  PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT,
+  PROFILE_READ_BREAKER_COOLDOWN_MS_HARD_MAX,
+  PROFILE_READ_BREAKER_FAILURE_CODES,
+  PROFILE_READ_BREAKER_FAILURES_DEFAULT,
+  PROFILE_READ_BREAKER_FAILURES_HARD_MAX,
+  PROFILE_READ_BREAKER_MODE_DEFAULT,
+  PROFILE_READ_BREAKER_REASON,
+} from '../../src/bff/agents/healthProfileReadBreaker';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 
@@ -248,11 +257,12 @@ describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节
     for (const code of PROFILE_SOURCE_DESCRIPTOR_REASON_CODES) expect(doc).toContain(`| \`${code}\` |`);
   });
 
-  it('§10 /transport：report 3 键 + window 10 键入文档，运行时键集与清单逐字相等', () => {
+  it('§10 /transport：report 5 键（S37-C2 末尾只追加两键）+ window 10 键入文档，运行时键集与清单逐字相等', () => {
     const doc = readDoc();
     FHIR_TRANSPORT_REPORT_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
     FHIR_TRANSPORT_WINDOW_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
-    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(3);
+    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(5);
+    expect(FHIR_TRANSPORT_REPORT_KEYS.slice(0, 3)).toEqual(['available', 'reason', 'window']);
     expect(FHIR_TRANSPORT_WINDOW_KEYS.length).toBe(10);
 
     resetFhirTransportMetrics();
@@ -267,6 +277,7 @@ describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节
     // 口径字面：requests 与 hops 各记各的（2 次请求里有 1 次是后续页）
     expect(report.window.requests).toBe(2);
     expect(report.window.hops).toBe(1);
+    expect(typeof report.breakerOpen).toBe('boolean');
     resetFhirTransportMetrics();
   });
 
@@ -277,5 +288,21 @@ describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节
     expect(doc).toContain(PROFILE_READ_QUEUE_CAPACITY === 0 ? '固定常量' : '队列');
     expect(doc).toContain(`\`${PROFILE_READ_BUSY_REASON}\``);
     expect(doc).toContain('不并入');
+  });
+
+  it('§12 熔断：默认 off / 阈值 / 冷却 / 只计可用性失败与实现同源', () => {
+    const doc = readDoc();
+    expect(doc).toContain('## 12. 读路径熔断');
+    expect(doc).toContain(`\`${PROFILE_READ_BREAKER_MODE_DEFAULT}\``);
+    expect(doc).toContain(`\`${PROFILE_READ_BREAKER_FAILURES_DEFAULT}\``);
+    expect(doc).toContain(`\`${PROFILE_READ_BREAKER_FAILURES_HARD_MAX}\``);
+    expect(doc).toContain(`\`${PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT}\``);
+    expect(doc).toContain(`\`${PROFILE_READ_BREAKER_COOLDOWN_MS_HARD_MAX}\``);
+    expect(doc).toContain(`\`${PROFILE_READ_BREAKER_REASON}\``);
+    for (const code of PROFILE_READ_BREAKER_FAILURE_CODES) expect(doc).toContain(`\`${code}\``);
+    expect(PROFILE_READ_BREAKER_FAILURE_CODES).not.toContain('PROFILE_READ_QUERY');
+    expect(PROFILE_READ_BREAKER_FAILURE_CODES).not.toContain('PROFILE_READ_LIMIT_EXCEEDED');
+    expect(doc).toContain('半开恰好 1 次');
+    expect(doc).toContain('不写 `audit.*`');
   });
 });

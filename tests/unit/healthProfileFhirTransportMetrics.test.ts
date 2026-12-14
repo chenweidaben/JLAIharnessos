@@ -28,14 +28,26 @@ beforeEach(() => {
 describe('S34-C2 传输计数三态：未装配 / 无样本 / 有样本', () => {
   it('未装配 → available=false + transport-not-assembled + window=null（响应无任何计数键）', () => {
     const report = getFhirTransportReport();
-    expect(report).toEqual({ available: false, reason: 'transport-not-assembled', window: null });
+    expect(report).toEqual({
+      available: false,
+      reason: 'transport-not-assembled',
+      window: null,
+      breakerOpen: false,
+      breakerOpenedAt: null,
+    });
     expect(JSON.stringify(report)).not.toContain('requests');
   });
 
   it('已装配但无样本 → available=false + no-transport-samples + window=null（不补零）', () => {
     markFhirTransportAssembled();
     const report = getFhirTransportReport();
-    expect(report).toEqual({ available: false, reason: 'no-transport-samples', window: null });
+    expect(report).toEqual({
+      available: false,
+      reason: 'no-transport-samples',
+      window: null,
+      breakerOpen: false,
+      breakerOpenedAt: null,
+    });
     expect(JSON.stringify(report)).not.toContain('requests');
   });
 
@@ -65,7 +77,13 @@ describe('S34-C2 传输计数三态：未装配 / 无样本 / 有样本', () => 
     markFhirTransportAssembled();
     recordFhirTransportRequestStarted(0);
     resetFhirTransportMetrics();
-    expect(getFhirTransportReport()).toEqual({ available: false, reason: 'transport-not-assembled', window: null });
+    expect(getFhirTransportReport()).toEqual({
+      available: false,
+      reason: 'transport-not-assembled',
+      window: null,
+      breakerOpen: false,
+      breakerOpenedAt: null,
+    });
   });
 });
 

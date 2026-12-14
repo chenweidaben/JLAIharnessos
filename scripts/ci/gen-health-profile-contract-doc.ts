@@ -63,6 +63,15 @@ import {
   PROFILE_READ_CONCURRENCY_HARD_MAX,
   PROFILE_READ_QUEUE_CAPACITY,
 } from '../../src/bff/agents/healthProfileReadConcurrency.js';
+import {
+  PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT,
+  PROFILE_READ_BREAKER_COOLDOWN_MS_HARD_MAX,
+  PROFILE_READ_BREAKER_FAILURE_CODES,
+  PROFILE_READ_BREAKER_FAILURES_DEFAULT,
+  PROFILE_READ_BREAKER_FAILURES_HARD_MAX,
+  PROFILE_READ_BREAKER_MODE_DEFAULT,
+  PROFILE_READ_BREAKER_REASON,
+} from '../../src/bff/agents/healthProfileReadBreaker.js';
 
 export const GENERATED_DOC_PATH = 'docs/api/health-profile-contract.generated.md';
 
@@ -191,11 +200,13 @@ const SOURCE_REASON_CODE_NOTES: Readonly<Record<(typeof PROFILE_SOURCE_DESCRIPTO
   'token-too-short-min-16': '令牌长度 < 16（只判长度，不判内容、不落明文）',
 };
 
-/** `/transport` report 键注释（穷举声明） */
+/** `/transport` report 键注释（穷举声明：5 键；S37-C2 只追加后两键，前三键口径不变） */
 const TRANSPORT_REPORT_KEY_NOTES: Readonly<Record<FhirTransportReportKey, string>> = {
   available: '是否有可信的传输样本；false 时 window=null',
   reason: '不可用原因（transport-not-assembled / no-transport-samples；可用时为 null）',
   window: '近窗传输计数；不可用时为 null（绝不补零）',
+  breakerOpen: '读路径熔断是否打开（含半开探测期）；与 window 三态**解耦**，无样本时也可读',
+  breakerOpenedAt: '熔断打开时刻（ISO-8601）；未打开/已闭合/未启用为 null',
 };
 
 /** `/transport` window 键注释（穷举声明：10 键） */
@@ -464,6 +475,52 @@ export function renderHealthProfileContractDoc(): string {
       '该拒绝是**独立错误类型**（`ProfileReadBusyError`），不并入上文 §4 的六类读取原因码：被闸拒的请求根本没走到数据源，' +
       '因此 `byReason` 六类计数（§7）不会被 busy 污染。',
   );
+  lines.push('');
+
+  lines.push('## 12. 读路径熔断（S37-C2，追加；默认 off）');
+  lines.push('');
+  lines.push('本节同样为**追加章节**：§1–§11 一字未改；`/transport` 的 report 键在 §10 表末尾**只追加** `breakerOpen` / `breakerOpenedAt` 两键，既有 3 键与 window 10 键口径不变。');
+  lines.push('');
+  lines.push(
+    table(
+      ['参数', '值', '口径'],
+      [
+        [
+          '`PROFILE_READ_BREAKER`',
+          `默认 \`${PROFILE_READ_BREAKER_MODE_DEFAULT}\``,
+          '逐字 `on` 才启用；其余取值（含拼写错误 / 空串）一律 off，off 时每次读行为与接入前逐字一致',
+        ],
+        [
+          '`PROFILE_READ_BREAKER_FAILURES`',
+          `默认 \`${PROFILE_READ_BREAKER_FAILURES_DEFAULT}\``,
+          `连续可用性失败阈值；只接受 1..\`${PROFILE_READ_BREAKER_FAILURES_HARD_MAX}\` 的整数，越界回落默认（不放大）`,
+        ],
+        [
+          '`PROFILE_READ_BREAKER_COOLDOWN_MS`',
+          `默认 \`${PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT}\`（60s）`,
+          `冷却期；只接受 1..\`${PROFILE_READ_BREAKER_COOLDOWN_MS_HARD_MAX}\` 的整数毫秒，越界回落默认（不放大）`,
+        ],
+      ],
+    ),
+  );
+  lines.push('');
+  lines.push('状态机与三条不变量（时钟可注入，单测逐条断言）：');
+  lines.push('');
+  lines.push('1) **默认 off，零行为变化**：未启用时熔断器只是直通壳，`/transport` 的 `breakerOpen` 恒 `false`、`breakerOpenedAt` 恒 `null`；');
+  lines.push(
+    `2) **只计可用性失败**：${PROFILE_READ_BREAKER_FAILURE_CODES.map((code) => `\`${code}\``).join(' / ')} 累加连续失败；` +
+      '`PROFILE_READ_QUERY` / `PROFILE_READ_LIMIT_EXCEEDED`（读到了但结果不合规）既不累加也不清零——数据问题不得伪装成网关故障；',
+  );
+  lines.push('3) **打开即零请求**：连续失败达阈值 → 打开；冷却期内 `tryAcquire()` 一律拒绝、数据源与传输层零调用；');
+  lines.push('4) **半开恰好 1 次**：冷却结束放行**一个**探测（`probesInFlight` 恒 ≤ 1，其余请求立即拒绝、不排队）；探测成功即闭合、失败重新打开并重新计时；');
+  lines.push('5) **内存态、重启清零**：不持久化、不写库、不写 `audit.*`（与既有告警出口熔断语义一致）。');
+  lines.push('');
+  lines.push(
+    `拒绝语义：固定原因码 \`${PROFILE_READ_BREAKER_REASON}\`，HTTP 503 + 业务码 \`SERVICE_NOT_READY\`（响应文案带 \`[${PROFILE_READ_BREAKER_REASON}]\` 标记）；` +
+      '独立错误类型 `ProfileReadBreakerOpenError`，**不并入** §4 六类读取原因码，`byReason`（§7）零污染、读指标不计次。',
+  );
+  lines.push('');
+  lines.push('装配顺序：熔断在**外层**、并发闸在内层——熔断打开时连闸都不进（槽位不虚占）；真正放行的读才占用槽位。');
   lines.push('');
 
   return `${lines.join('\n')}\n`;

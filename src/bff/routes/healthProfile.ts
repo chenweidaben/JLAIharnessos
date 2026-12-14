@@ -34,6 +34,11 @@ import {
   getDefaultProfileReadGate,
   isProfileReadBusyError,
 } from '../agents/healthProfileReadConcurrency.js';
+import {
+  breakerHealthProfileSource,
+  getDefaultProfileReadBreaker,
+  isProfileReadBreakerOpenError,
+} from '../agents/healthProfileReadBreaker.js';
 import { asReadSource, resolveHealthProfileSourcePort } from '../agents/healthProfileSourcePort.js';
 import {
   classifyProfileReadFailure,
@@ -75,18 +80,26 @@ export function defaultHealthProfileSource(): HealthProfileSource {
       fhirBaseUrl: process.env.FHIR_GATEWAY_BASE_URL,
       fhirToken: process.env.FHIR_GATEWAY_TOKEN,
     });
-    cachedSource = gateHealthProfileSource(asReadSource(port), getDefaultProfileReadGate());
+    cachedSource = withReadGuards(asReadSource(port));
     return cachedSource;
   }
-  cachedSource = gateHealthProfileSource(
+  cachedSource = withReadGuards(
     resolveHealthProfileSource({
       source: process.env.HEALTH_PROFILE_SOURCE,
       testDatabaseUrl: process.env.TEST_DATABASE_URL,
       envFileText: loadEnvFileText(),
     }),
-    getDefaultProfileReadGate(),
   );
   return cachedSource;
+}
+
+/**
+ * 读路径两道护栏的统一装配顺序（S36-C1 并发闸 + S37-C2 熔断）：
+ * 熔断在**外层**——熔断打开时连闸都不进，直接零请求快失败；
+ * 闸在内层——真正放行的读才占用槽位（槽位不因熔断拒绝而虚占）。
+ */
+function withReadGuards(source: HealthProfileSource): HealthProfileSource {
+  return breakerHealthProfileSource(gateHealthProfileSource(source, getDefaultProfileReadGate()), getDefaultProfileReadBreaker());
 }
 
 /** 测试用：注入数据源并清空缓存 */
@@ -235,6 +248,21 @@ export const healthProfileRoutes: RouteDef[] = [
           ),
         );
       } catch (e) {
+        // S37-C2：熔断打开（冷却期内）——连数据源都没碰，固定码快失败，**不计入**读指标
+        if (isProfileReadBreakerOpenError(e)) {
+          recordProfileAccess(c, {
+            patientRef,
+            outcome: 'INTERNAL_ERROR',
+            occurredAt: new Date().toISOString(),
+            asOf: '',
+            source: 'unknown',
+            mappingMode,
+          });
+          return json(
+            fail(ErrorCode.SERVICE_UNAVAILABLE, `画像快照生成失败[${e.reason}]：${e.detail}`, c.traceId),
+            503,
+          );
+        }
         // S36-C1：并发闸拒绝（快失败）。闸拒绝的请求根本没走到数据源，因此**不计入**读指标
         // （byReason 只统计真正到达数据源的读），也不伪造成 TIMEOUT/CONNECTION 六类原因码之一。
         if (isProfileReadBusyError(e)) {
