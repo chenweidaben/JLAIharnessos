@@ -112,6 +112,14 @@ const ADAPTER_DESCRIPTOR: Record<ProfileSourceKind, Omit<HealthProfileSourceDesc
     authMode: 'none',
     writePolicy: 'read-only',
   },
+  // S36-C2：网关端口经 `asReadSource()` 适配成路由可读源时，descriptor 口径与端口实现一致
+  'fhir-gateway': {
+    kind: 'fhir-gateway',
+    configured: true,
+    transport: 'http-fhir',
+    authMode: 'bearer-token',
+    writePolicy: 'read-only',
+  },
 };
 
 export class SourceAdapterPort implements HealthProfileSourcePort {
@@ -142,6 +150,35 @@ export function asHealthProfileSourcePort(
   limits?: ProfileReadLimits,
 ): HealthProfileSourcePort {
   return new SourceAdapterPort(source, limits);
+}
+
+/**
+ * S36-C2：端口 → 路由只读接口的适配（端口 `read(patientRef, asOf)`，路由只传 `patientRef`）。
+ *
+ * `asOf` 由调用方时钟给出（路由用请求时刻），不在这里编造；`kind` 取端口 descriptor，
+ * 读结果的 `kind` 仍由实现如实返回（网关恒 `fhir-gateway`）。适配层不加任何 IO、不改任何取值。
+ */
+export class PortReadSource implements HealthProfileSource {
+  readonly kind: ProfileSourceKind;
+
+  constructor(
+    private readonly port: HealthProfileSourcePort,
+    private readonly clock: () => string = () => new Date().toISOString(),
+  ) {
+    this.kind = port.descriptor.kind;
+  }
+
+  read(patientRef: string): Promise<HealthProfileBundleRead> {
+    return this.port.read(patientRef, this.clock());
+  }
+}
+
+/** 把端口包成路由可读源（S36-C2：装配点只在这里，路由代码不出现端口细节） */
+export function asReadSource(
+  port: HealthProfileSourcePort,
+  clock?: () => string,
+): HealthProfileSource {
+  return new PortReadSource(port, clock);
 }
 
 // ---------------------------------------------------------------------------

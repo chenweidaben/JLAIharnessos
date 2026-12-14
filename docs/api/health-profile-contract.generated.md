@@ -175,3 +175,107 @@ window 键（8 个，顺序即契约；近窗容量 50 次读）：
 
 本节为运行解剖面增补，**不改变**快照顶层键（仍 12 键）与信封键（仍 9 键）：`read` 段与 `snapshot` **同级**（同在响应信封 `data` 内），不侵入快照本体，属运行期附带面，r43 冻结基线逐字成立。
 
+## 9. 数据源 descriptor 端点（`GET /api/v1/patient-profile/source`，S36-C3 追加）
+
+本节为**追加章节**：上方 §1–§8 一字未改，前 177 行的逐字指纹由 `tests/unit/healthProfileContractDoc.test.ts` 以 SHA-256 冻结（改一字即失败）。
+
+响应键（12 个，顺序即响应键序）：
+
+| # | 键 | 口径 |
+| --- | --- | --- |
+| 1 | `kind` | 数据源类别（memory / test-db-readonly / fhir-gateway / unknown） |
+| 2 | `transport` | 传输方式（none / pg-readonly / http-fhir） |
+| 3 | `authMode` | 鉴权方式（none / bearer-token） |
+| 4 | `configured` | 配置是否可用（false 时 read 必失败，装配期 fail-closed） |
+| 5 | `servingReads` | 是否正在接真实读流量（fhir-gateway 仅真实装配后为 true） |
+| 6 | `timeoutMs` | 单次读取超时（生效值，落在 (0, 硬上限] 内） |
+| 7 | `maxRows` | 单条查询行数上限（生效值） |
+| 8 | `limitsEnforced` | 该源是否真的应用 PROFILE_READ_* 护栏（memory 零 IO 不落护栏） |
+| 9 | `writePolicy` | 只读承诺（恒 read-only） |
+| 10 | `baseOrigin` | 基址只回 protocol//host:port（去 userinfo / 路径 / 查询串 / 片段） |
+| 11 | `tokenPresent` | 令牌「有没有」布尔（绝不回显内容与长度） |
+| 12 | `reasonCode` | 配置不可用时的稳定机器码（码表见下） |
+
+脱敏与口径红线：
+
+- `baseOrigin` 只回 `protocol//host:port`：userinfo、路径、查询串、片段一律丢弃，**绝不成为凭据出口**；
+- `tokenPresent` 只报「有没有」，不报长度、不报内容、不报前缀；
+- `servingReads` 如实标注：`memory` / `test-db-readonly` 恒 `true`；`fhir-gateway` 仅在端口真实装配成功后为 `true`（配置合法但未装配仍为 `false`）；
+- `reasonCode` 只回机器码，不回任何配置原文；配置不可用时 `configured=false` 且 `baseOrigin=null`。
+
+reasonCode 码表（13 个，与 runbook 值班处置节同口径）：
+
+| 机器码 | 含义 / 处置 |
+| --- | --- |
+| `TEST_DATABASE_URL_MISSING` | 只读库源缺 TEST_DATABASE_URL（不回落到 .env 的 DATABASE_URL） |
+| `FORBIDDEN_DATABASE` | 连接串指向院内主库或其他禁用库（只允许 jl_s10_it） |
+| `INVALID_CONNECTION_STRING` | 连接串不可解析 / host 非 loopback / 与 .env 逐字相同 |
+| `SOURCE_NOT_CONFIGURED` | 网关未配置（网关装配期 fail-closed，零请求） |
+| `base-url-missing` | FHIR_GATEWAY_BASE_URL 缺失或空白 |
+| `base-url-unparsable` | 基址无法解析为 URL |
+| `base-url-scheme-not-https-or-loopback` | 协议既非 https，也不是 loopback 的 http |
+| `base-url-has-userinfo` | 基址带 user:pass@（凭据不进基址） |
+| `base-url-has-query` | 基址带查询串（令牌/参数不得写进基址） |
+| `base-url-has-fragment` | 基址带片段 |
+| `base-url-has-double-slash` | 归一后路径仍含 //（拼接会出现双斜杠） |
+| `token-missing` | FHIR_GATEWAY_TOKEN 缺失或空白 |
+| `token-too-short-min-16` | 令牌长度 < 16（只判长度，不判内容、不落明文） |
+
+三态与补零口径：该端点恒定 200（鉴权与权限码在同栈内先判），`configured=false` 不等于 HTTP 失败；任何字段都不以「0 / 空串」冒充真实值。
+
+## 10. 传输层可观测端点（`GET /api/v1/patient-profile/transport`，S36-C3 追加）
+
+report 顶层键（3 个，顺序即契约）：
+
+| # | 键 | 说明 |
+| --- | --- | --- |
+| 1 | `available` | 是否有可信的传输样本；false 时 window=null |
+| 2 | `reason` | 不可用原因（transport-not-assembled / no-transport-samples；可用时为 null） |
+| 3 | `window` | 近窗传输计数；不可用时为 null（绝不补零） |
+
+window 键（10 个，顺序即契约）：
+
+| # | 键 | 说明 |
+| --- | --- | --- |
+| 1 | `requests` | 实际发出的 HTTP 请求数（含分页后续页） |
+| 2 | `hops` | 分页后续页数（hopIndex>0；与 requests 各记各的，不互相推算） |
+| 3 | `status429` | 上游限流响应数 |
+| 4 | `status5xx` | 上游 5xx 响应数 |
+| 5 | `timeouts` | AbortController 超时数 |
+| 6 | `redirectRejected` | 3xx 被判错的次数（禁重定向） |
+| 7 | `bodyTooLarge` | 声明或流式累计超过 8MiB 上限的次数 |
+| 8 | `responseBytes` | 成功响应体累计字节 |
+| 9 | `lastErrorCode` | 最近一次失败的后端错误码（无失败为 null） |
+| 10 | `lastRequestAt` | 最近一次请求时刻（ISO-8601；无请求为 null） |
+
+三态语义（**绝不补零**）：
+
+1) 传输层未装配（默认 `memory`，或 FHIR 配置非法）→ `available=false` + `reason=transport-not-assembled` + `window=null`；
+2) 已装配但还没发过请求 → `available=false` + `reason=no-transport-samples` + `window=null`；
+3) 有样本 → `available=true` + `reason=null` + 真实计数（0 是实测 0，不是占位）。
+
+计数口径（全部来自传输层真实路径，不接受调用方自报；不记录 URL / 主机 / 令牌 / 请求头）：
+
+- `requests` 与 `hops` **各记各的**：单页请求 `requests+1 / hops+0`；翻页请求每页 `requests+1`、后续页另计 `hops+1`，两者不互相推算；
+- `status429` / `status5xx` / `timeouts` / `redirectRejected` / `bodyTooLarge` 分别对应上游限流、5xx、超时、重定向判错、响应体超限，互不合并；
+- `lastErrorCode` 只回后端错误码，不回原始异常文本；`lastRequestAt` 无请求时为 `null`；
+- 并发闸拒绝（`[BUSY]`）**不计入**任何传输计数：请求根本没发出，`requests` 不得被 busy 污染。
+
+## 11. 读路径有界并发闸（S36-C1，追加）
+
+参数（钳制沿用既有范式：越界按非法值回落默认，不放大上限）：
+
+| 参数 | 值 | 口径 |
+| --- | --- | --- |
+| `PROFILE_READ_MAX_CONCURRENCY` | 默认 `2` | 只接受 1..硬上限的整数；0 / 负数 / 小数 / 非数字 / 越界一律回落默认 |
+| 并发硬上限 | `8` | 任何配置都不得超过；超过同样回落默认（不夹到上限） |
+| 等待队列容量 | `0` | 固定常量，不随请求数增长；0 = 不做排队，达到上限立即快失败 |
+
+三条不变量（`tests/unit/healthProfileReadConcurrency.test.ts` 逐条断言）：
+
+1) **槽位必归还**：成功 / 异常 / 超时三条路径都走 `finally` 归还；连续 20 次超时后仍能正常读，`active` 归零、无幽灵计数；
+2) **有界背压**：队列上限是固定常量，队列长度不随请求数增长；达到上限立即拒绝，不做无界排队；
+3) **计数解耦**：闸只在自己的快照里记 `active / peakActive / queued / rejected / completed`，**不写**传输层计数，**不写**读指标。
+
+拒绝语义：固定原因码 `BUSY`，HTTP 503 + 业务码 `SERVICE_NOT_READY`（响应文案带 `[BUSY]` 标记）。该拒绝是**独立错误类型**（`ProfileReadBusyError`），不并入上文 §4 的六类读取原因码：被闸拒的请求根本没走到数据源，因此 `byReason` 六类计数（§7）不会被 busy 污染。
+

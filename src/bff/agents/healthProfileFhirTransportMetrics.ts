@@ -48,6 +48,70 @@ export interface FhirTransportReport {
   readonly window: FhirTransportWindow | null;
 }
 
+/**
+ * report 顶层键（S36-C3：契约文档同源清单，顺序即响应键序）。
+ * 双向守护：清单与接口键互相穷举，任一侧加键不加清单即编译失败。
+ */
+export const FHIR_TRANSPORT_REPORT_KEYS = ['available', 'reason', 'window'] as const;
+export type FhirTransportReportKey = (typeof FHIR_TRANSPORT_REPORT_KEYS)[number];
+
+const _FHIR_TRANSPORT_REPORT_KEY_GUARD: Record<keyof FhirTransportReport, FhirTransportReportKey> = {
+  available: 'available',
+  reason: 'reason',
+  window: 'window',
+};
+void _FHIR_TRANSPORT_REPORT_KEY_GUARD;
+
+const _FHIR_TRANSPORT_REPORT_KEY_REVERSE: Record<FhirTransportReportKey, keyof FhirTransportReport> = {
+  available: 'available',
+  reason: 'reason',
+  window: 'window',
+};
+void _FHIR_TRANSPORT_REPORT_KEY_REVERSE;
+
+/** window 键（10 个，顺序即响应键序；0 是实测 0，不补零）。 */
+export const FHIR_TRANSPORT_WINDOW_KEYS = [
+  'requests',
+  'hops',
+  'status429',
+  'status5xx',
+  'timeouts',
+  'redirectRejected',
+  'bodyTooLarge',
+  'responseBytes',
+  'lastErrorCode',
+  'lastRequestAt',
+] as const;
+export type FhirTransportWindowKey = (typeof FHIR_TRANSPORT_WINDOW_KEYS)[number];
+
+const _FHIR_TRANSPORT_WINDOW_KEY_GUARD: Record<keyof FhirTransportWindow, FhirTransportWindowKey> = {
+  requests: 'requests',
+  hops: 'hops',
+  status429: 'status429',
+  status5xx: 'status5xx',
+  timeouts: 'timeouts',
+  redirectRejected: 'redirectRejected',
+  bodyTooLarge: 'bodyTooLarge',
+  responseBytes: 'responseBytes',
+  lastErrorCode: 'lastErrorCode',
+  lastRequestAt: 'lastRequestAt',
+};
+void _FHIR_TRANSPORT_WINDOW_KEY_GUARD;
+
+const _FHIR_TRANSPORT_WINDOW_KEY_REVERSE: Record<FhirTransportWindowKey, keyof FhirTransportWindow> = {
+  requests: 'requests',
+  hops: 'hops',
+  status429: 'status429',
+  status5xx: 'status5xx',
+  timeouts: 'timeouts',
+  redirectRejected: 'redirectRejected',
+  bodyTooLarge: 'bodyTooLarge',
+  responseBytes: 'responseBytes',
+  lastErrorCode: 'lastErrorCode',
+  lastRequestAt: 'lastRequestAt',
+};
+void _FHIR_TRANSPORT_WINDOW_KEY_REVERSE;
+
 interface MutableWindow {
   requests: number;
   hops: number;

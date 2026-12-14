@@ -26,6 +26,10 @@ import {
 import { HealthProfileSourceError, MemoryHealthProfileSource, type HealthProfileSource } from '../../src/bff/agents/healthProfileSource';
 import { resetProfileReadMetrics } from '../../src/bff/agents/profileReadMetrics';
 import {
+  gateHealthProfileSource,
+  ProfileReadConcurrencyGate,
+} from '../../src/bff/agents/healthProfileReadConcurrency';
+import {
   markFhirTransportAssembled,
   recordFhirTransportRequestStarted,
   recordFhirTransportResponse,
@@ -648,6 +652,86 @@ describe('S34-C2 传输层可观测端点 /api/v1/patient-profile/transport', ()
   });
 });
 
+/** S36-C1：并发闸在 HTTP 层的快失败语义与槽位归还（进程内完整栈 + 注入带闸源） */
+describe('S36-C1 读路径有界并发（HTTP 层：503 [BUSY] 与槽位归还）', () => {
+  const tok = (): string => token(['doctor'], ['patient_profile:read']);
+
+  it('并发达上限 → 503 + 50300 + [BUSY]；被拒请求不计入读指标，放行请求照常 200', async () => {
+    resetProfileReadMetrics();
+    const gate = new ProfileReadConcurrencyGate({ maxConcurrent: 1 });
+    let release: () => void = () => {};
+    const hang = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slow: HealthProfileSource = {
+      kind: 'memory',
+      async read() {
+        await hang;
+        return {
+          kind: 'memory',
+          bundle: { resourceType: 'Bundle', type: 'collection', entry: [] },
+          statements: [],
+          realDataSourceConnected: false,
+          stats: null,
+        };
+      },
+    };
+    _setHealthProfileSourceForTest(gateHealthProfileSource(slow, gate));
+
+    const first = get('/api/v1/patient-profile/p-slow', tok());
+    await new Promise((resolve) => setTimeout(resolve, 5)); // 第 1 个已过闸在途
+    const second = await get('/api/v1/patient-profile/p-other', tok());
+    expect(second.status).toBe(503);
+    const body = (await second.json()) as Envelope<null>;
+    expect(body.code).toBe(ErrorCode.SERVICE_UNAVAILABLE);
+    expect(body.message).toContain('[BUSY]');
+    expect(body.message).not.toContain('127.0.0.1'); // 不泄漏任何主机/配置
+    expect(body.data).toBeNull();
+
+    release();
+    expect((await first).status).toBe(200);
+
+    const metrics = await get('/api/v1/patient-profile/metrics', tok());
+    const metricsBody = (await metrics.json()) as Envelope<{ window: { reads: number; byReason: Record<string, number> } | null }>;
+    // 只有放行的 1 次读进指标；BUSY 不是读失败（六类原因码里也没有它）
+    expect(metricsBody.data.window?.reads).toBe(1);
+    expect(metricsBody.data.window?.byReason.CONNECTION).toBe(0);
+    expect(metricsBody.data.window?.byReason.TIMEOUT).toBe(0);
+    expect(gate.snapshot().rejected).toBe(1);
+    expect(gate.snapshot().active).toBe(0);
+  });
+
+  it('连续 20 次读取超时：每次 503 [TIMEOUT]，槽位全部归还，之后同进程仍 200', async () => {
+    const gate = new ProfileReadConcurrencyGate({ maxConcurrent: 2 });
+    const throwing: HealthProfileSource = {
+      kind: 'test-db-readonly',
+      async read() {
+        throw new HealthProfileSourceError('PROFILE_READ_TIMEOUT', '读取超过 3000ms 未返回');
+      },
+    };
+    _setHealthProfileSourceForTest(gateHealthProfileSource(throwing, gate));
+
+    for (let i = 0; i < 20; i += 1) {
+      const res = await get('/api/v1/patient-profile/p-timeout', tok());
+      expect(res.status).toBe(503);
+      const body = (await res.json()) as Envelope<null>;
+      expect(body.message).toContain('[TIMEOUT]');
+      expect(gate.snapshot().active).toBe(0); // 槽位必归还
+    }
+
+    // 换健康源（同一个闸）：20 次超时没有泄漏槽位
+    _setHealthProfileSourceForTest(
+      gateHealthProfileSource(
+        new MemoryHealthProfileSource(new Map([['p-rich', RICH_BUNDLE as unknown as Record<string, unknown>]])),
+        gate,
+      ),
+    );
+    const healthy = await get('/api/v1/patient-profile/p-rich', tok());
+    expect(healthy.status).toBe(200);
+    expect(gate.snapshot().active).toBe(0);
+    expect(gate.snapshot().completed).toBe(21);
+  });
+});
 /** S35-C2：两个运维只读端点的访问审计（默认 off 零输出；on 一行结构化 JSON；患者维度「不适用」） */
 describe('S35-C2 /source 与 /transport 访问审计（MEDMUSE_PROFILE_ACCESS_LOG）', () => {
   const ENV_KEYS = ['MEDMUSE_PROFILE_ACCESS_LOG', 'MEDMUSE_FHIR_MAPPING', 'HEALTH_PROFILE_SOURCE', 'FHIR_GATEWAY_BASE_URL', 'FHIR_GATEWAY_TOKEN'] as const;

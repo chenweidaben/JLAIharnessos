@@ -25,7 +25,11 @@
 
 import postgres from 'postgres';
 
-export type ProfileSourceKind = 'memory' | 'test-db-readonly';
+/**
+ * 取数通道种类。S36-C2 起 `fhir-gateway` 也进入本联合：网关端口经 `asReadSource()` 适配后
+ * 与内存源/只读库源同属「路由可读的数据源」，路由装配按 `HEALTH_PROFILE_SOURCE` 一视同仁。
+ */
+export type ProfileSourceKind = 'memory' | 'test-db-readonly' | 'fhir-gateway';
 
 /**
  * 错误码运行时枚举（S33-C3）：类型与数组同源，供三侧贯通棘轮（后端枚举 → 路由码 → 前端文案）

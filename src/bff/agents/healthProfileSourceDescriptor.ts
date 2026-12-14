@@ -50,6 +50,80 @@ export interface ProfileSourceDescriptorReport {
   readonly reasonCode: HealthProfileSourceErrorCode | FhirGatewayConfigProblem | null;
 }
 
+/**
+ * descriptor 响应键全集（S36-C3：契约文档与代码同源的唯一清单；顺序即响应键序）。
+ * 双向守护：清单每个值都必须是 `ProfileSourceDescriptorReport` 的键，接口加键而清单不加即编译失败。
+ */
+export const PROFILE_SOURCE_DESCRIPTOR_KEYS = [
+  'kind',
+  'transport',
+  'authMode',
+  'configured',
+  'servingReads',
+  'timeoutMs',
+  'maxRows',
+  'limitsEnforced',
+  'writePolicy',
+  'baseOrigin',
+  'tokenPresent',
+  'reasonCode',
+] as const;
+
+export type ProfileSourceDescriptorKey = (typeof PROFILE_SOURCE_DESCRIPTOR_KEYS)[number];
+
+const _PROFILE_SOURCE_DESCRIPTOR_KEY_GUARD: Record<keyof ProfileSourceDescriptorReport, ProfileSourceDescriptorKey> = {
+  kind: 'kind',
+  transport: 'transport',
+  authMode: 'authMode',
+  configured: 'configured',
+  servingReads: 'servingReads',
+  timeoutMs: 'timeoutMs',
+  maxRows: 'maxRows',
+  limitsEnforced: 'limitsEnforced',
+  writePolicy: 'writePolicy',
+  baseOrigin: 'baseOrigin',
+  tokenPresent: 'tokenPresent',
+  reasonCode: 'reasonCode',
+};
+void _PROFILE_SOURCE_DESCRIPTOR_KEY_GUARD;
+
+const _PROFILE_SOURCE_DESCRIPTOR_KEY_REVERSE: Record<ProfileSourceDescriptorKey, keyof ProfileSourceDescriptorReport> = {
+  kind: 'kind',
+  transport: 'transport',
+  authMode: 'authMode',
+  configured: 'configured',
+  servingReads: 'servingReads',
+  timeoutMs: 'timeoutMs',
+  maxRows: 'maxRows',
+  limitsEnforced: 'limitsEnforced',
+  writePolicy: 'writePolicy',
+  baseOrigin: 'baseOrigin',
+  tokenPresent: 'tokenPresent',
+  reasonCode: 'reasonCode',
+};
+void _PROFILE_SOURCE_DESCRIPTOR_KEY_REVERSE;
+
+/**
+ * `reasonCode` 的全部可能取值（13 个，顺序即文档表序）：
+ * 9 个网关配置问题码（`FHIR_GATEWAY_CONFIG_PROBLEMS` 同源派生）+ 4 个装配/读取期错误码。
+ * `satisfies` 保证每个值都真实存在于两套枚举之一，写错一个码即编译失败。
+ */
+export const PROFILE_SOURCE_DESCRIPTOR_REASON_CODES = [
+  'TEST_DATABASE_URL_MISSING',
+  'FORBIDDEN_DATABASE',
+  'INVALID_CONNECTION_STRING',
+  'SOURCE_NOT_CONFIGURED',
+  'base-url-missing',
+  'base-url-unparsable',
+  'base-url-scheme-not-https-or-loopback',
+  'base-url-has-userinfo',
+  'base-url-has-query',
+  'base-url-has-fragment',
+  'base-url-has-double-slash',
+  'token-missing',
+  'token-too-short-min-16',
+] as const satisfies readonly (HealthProfileSourceErrorCode | FhirGatewayConfigProblem)[];
+
 /** 只保留 `protocol//host:port`：userinfo / path / query / fragment 全部丢弃；解析失败返回 null */
 export function originOf(rawUrl: string | null | undefined): string | null {
   if (rawUrl === null || rawUrl === undefined || rawUrl.trim() === '') return null;

@@ -11,6 +11,7 @@
  */
 
 import { describe, expect, it } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -31,6 +32,26 @@ import {
   PROFILE_READ_METRICS_REPORT_KEYS,
   PROFILE_READ_METRICS_WINDOW_KEYS,
 } from '../../src/bff/agents/profileReadMetrics';
+import {
+  describeProfileSource,
+  PROFILE_SOURCE_DESCRIPTOR_KEYS,
+  PROFILE_SOURCE_DESCRIPTOR_REASON_CODES,
+} from '../../src/bff/agents/healthProfileSourceDescriptor';
+import {
+  FHIR_TRANSPORT_REPORT_KEYS,
+  FHIR_TRANSPORT_WINDOW_KEYS,
+  getFhirTransportReport,
+  markFhirTransportAssembled,
+  recordFhirTransportRequestStarted,
+  recordFhirTransportResponse,
+  resetFhirTransportMetrics,
+} from '../../src/bff/agents/healthProfileFhirTransportMetrics';
+import {
+  PROFILE_READ_BUSY_REASON,
+  PROFILE_READ_CONCURRENCY_DEFAULT,
+  PROFILE_READ_CONCURRENCY_HARD_MAX,
+  PROFILE_READ_QUEUE_CAPACITY,
+} from '../../src/bff/agents/healthProfileReadConcurrency';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 
@@ -59,10 +80,12 @@ describe('S28-C3 契约文档 · 与代码同源', () => {
     expect(PROFILE_CONTRACT_ENVELOPE_KEYS.length).toBe(9);
     const numberedRows = doc.match(/^\| \d+ \| `/gm) ?? [];
     // 带序号的表格：快照 12 + 信封 9 + 读可观测 report 3 + window 8 + read 运行解剖面 3
+    // + S36-C3 追加：/source descriptor 12 + /transport report 3 + /transport window 10
     expect(numberedRows.length).toBe(
       PROFILE_SNAPSHOT_KEYS.length + PROFILE_CONTRACT_ENVELOPE_KEYS.length +
         PROFILE_READ_METRICS_REPORT_KEYS.length + PROFILE_READ_METRICS_WINDOW_KEYS.length +
-        PROFILE_READ_STATS_KEYS.length,
+        PROFILE_READ_STATS_KEYS.length +
+        PROFILE_SOURCE_DESCRIPTOR_KEYS.length + FHIR_TRANSPORT_REPORT_KEYS.length + FHIR_TRANSPORT_WINDOW_KEYS.length,
     );
   });
 
@@ -139,8 +162,7 @@ describe('S28-C3 契约文档 · 漂移反证', () => {
   });
 });
 
-describe('S28-C3 标签 slug 分隔符口径', () => {
-  it('registry canonical slug 一律下划线，不含连字符', () => {
+describe('S28-C3 标签 slug 分隔符口径', () => {  it('registry canonical slug 一律下划线，不含连字符', () => {
     for (const label of PROFILE_LABELS_V1) {
       expect(label.slug).toMatch(/^[a-z0-9]+(_[a-z0-9]+)*$/);
       expect(label.slug.includes('-')).toBe(false);
@@ -163,5 +185,97 @@ describe('S28-C3 标签 slug 分隔符口径', () => {
     expect(doc).toContain('registry canonical 一律用 `_`');
     expect(doc).toContain('待拍板');
     expect(doc).not.toContain('只允许小写字母、数字、连字符');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// S36-C3：两新端点章节**只追加不改旧**，既有 177 行以 SHA-256 逐字冻结
+// ---------------------------------------------------------------------------
+
+/** 既有 §1–§8 的行数（r54 交付时 `--check` 报的 177 行） */
+const LEGACY_SECTION_LINES = 177;
+
+/** 既有 177 行的逐字指纹（r55 起冻结；任何一字改动都会让本常量失配） */
+const LEGACY_PREFIX_SHA256 = '256ffe67c32f20a659b00de699a52230dba440bfec2bbdbfad2661d4f3723701';
+
+function prefixHash(text: string, lines: number): string {
+  const prefix = `${text.split('\n').slice(0, lines).join('\n')}\n`;
+  return createHash('sha256').update(prefix, 'utf8').digest('hex');
+}
+
+describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节', () => {
+  it('前 177 行（§1–§8）逐字指纹等于冻结值：改一字即失败', () => {
+    const doc = readDoc();
+    const lines = doc.split('\n');
+    expect(lines.length - 1).toBeGreaterThan(LEGACY_SECTION_LINES); // 确有追加
+    expect(prefixHash(doc, LEGACY_SECTION_LINES)).toBe(LEGACY_PREFIX_SHA256);
+    // §1–§8 标题仍在（不是靠删旧段凑哈希）
+    for (let section = 1; section <= 8; section += 1) {
+      expect(doc).toContain(`\n## ${section}. `);
+    }
+  });
+
+  it('反证：改动旧段任何一个字 → 指纹变化（棘轮不是摆设）', () => {
+    const doc = readDoc();
+    const drifted = doc.replace('契约版本：`', '契约版本 ：`');
+    expect(drifted).not.toBe(doc);
+    expect(prefixHash(drifted, LEGACY_SECTION_LINES)).not.toBe(LEGACY_PREFIX_SHA256);
+  });
+
+  it('§9 /source descriptor：12 键逐行入文档，且运行时响应键集与清单逐字相等', () => {
+    const doc = readDoc();
+    PROFILE_SOURCE_DESCRIPTOR_KEYS.forEach((key, i) => {
+      expect(doc).toContain(`| ${i + 1} | \`${key}\` |`);
+    });
+    expect(PROFILE_SOURCE_DESCRIPTOR_KEYS.length).toBe(12);
+
+    // 运行时键集（memory / fhir-gateway 两条分支都必须同键序）
+    const memory = describeProfileSource({ source: 'memory', testDatabaseUrl: null, envFileText: null, fhirBaseUrl: null, fhirToken: null });
+    expect(JSON.stringify(Object.keys(memory))).toBe(JSON.stringify([...PROFILE_SOURCE_DESCRIPTOR_KEYS]));
+    const gateway = describeProfileSource({
+      source: 'fhir-gateway',
+      testDatabaseUrl: null,
+      envFileText: null,
+      fhirBaseUrl: 'https://fhir.example.internal/r4',
+      fhirToken: 'abcdefghijklmnop',
+    });
+    expect(JSON.stringify(Object.keys(gateway))).toBe(JSON.stringify([...PROFILE_SOURCE_DESCRIPTOR_KEYS]));
+    const bad = describeProfileSource({ source: 'nope', testDatabaseUrl: null, envFileText: null, fhirBaseUrl: null, fhirToken: null });
+    expect(JSON.stringify(Object.keys(bad))).toBe(JSON.stringify([...PROFILE_SOURCE_DESCRIPTOR_KEYS]));
+
+    // 13 个 reasonCode 全部在码表里（漏一个即失败）
+    expect(PROFILE_SOURCE_DESCRIPTOR_REASON_CODES.length).toBe(13);
+    for (const code of PROFILE_SOURCE_DESCRIPTOR_REASON_CODES) expect(doc).toContain(`| \`${code}\` |`);
+  });
+
+  it('§10 /transport：report 3 键 + window 10 键入文档，运行时键集与清单逐字相等', () => {
+    const doc = readDoc();
+    FHIR_TRANSPORT_REPORT_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
+    FHIR_TRANSPORT_WINDOW_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
+    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(3);
+    expect(FHIR_TRANSPORT_WINDOW_KEYS.length).toBe(10);
+
+    resetFhirTransportMetrics();
+    markFhirTransportAssembled();
+    recordFhirTransportRequestStarted(0, '2026-12-14T00:00:00.000Z');
+    recordFhirTransportRequestStarted(1, '2026-12-14T00:00:01.000Z');
+    recordFhirTransportResponse(200, 128);
+    const report = getFhirTransportReport();
+    expect(JSON.stringify(Object.keys(report))).toBe(JSON.stringify([...FHIR_TRANSPORT_REPORT_KEYS]));
+    if (report.window === null) throw new Error('有样本时 window 不应为 null');
+    expect(JSON.stringify(Object.keys(report.window))).toBe(JSON.stringify([...FHIR_TRANSPORT_WINDOW_KEYS]));
+    // 口径字面：requests 与 hops 各记各的（2 次请求里有 1 次是后续页）
+    expect(report.window.requests).toBe(2);
+    expect(report.window.hops).toBe(1);
+    resetFhirTransportMetrics();
+  });
+
+  it('§11 并发闸：默认/硬上限/队列/BUSY 常量与实现同源', () => {
+    const doc = readDoc();
+    expect(doc).toContain(`\`${PROFILE_READ_CONCURRENCY_DEFAULT}\``);
+    expect(doc).toContain(`\`${PROFILE_READ_CONCURRENCY_HARD_MAX}\``);
+    expect(doc).toContain(PROFILE_READ_QUEUE_CAPACITY === 0 ? '固定常量' : '队列');
+    expect(doc).toContain(`\`${PROFILE_READ_BUSY_REASON}\``);
+    expect(doc).toContain('不并入');
   });
 });

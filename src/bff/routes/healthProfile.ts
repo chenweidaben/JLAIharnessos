@@ -30,6 +30,12 @@ import { getProfileReadMetricsReport, recordProfileReadOutcome } from '../agents
 import { getFhirTransportReport } from '../agents/healthProfileFhirTransportMetrics.js';
 import { describeProfileSource } from '../agents/healthProfileSourceDescriptor.js';
 import {
+  gateHealthProfileSource,
+  getDefaultProfileReadGate,
+  isProfileReadBusyError,
+} from '../agents/healthProfileReadConcurrency.js';
+import { asReadSource, resolveHealthProfileSourcePort } from '../agents/healthProfileSourcePort.js';
+import {
   classifyProfileReadFailure,
   type HealthProfileSource,
   resolveHealthProfileSource,
@@ -53,20 +59,47 @@ function loadEnvFileText(): string | null {
 
 let cachedSource: HealthProfileSource | null = null;
 
-/** 惰性解析数据源（失败即抛错，不静默降级为内存源） */
+/**
+ * 惰性解析数据源（失败即抛错，不静默降级为内存源）。
+ *
+ * S36-C2 起 `HEALTH_PROFILE_SOURCE=fhir-gateway` 也走真实装配：网关端口（配置自检 fail-closed →
+ * 非法配置在装配期抛 `SOURCE_NOT_CONFIGURED`，零请求）经 `asReadSource()` 适配成路由可读源。
+ * S36-C1：无论哪个源，读路径都套进程级有界并发闸（默认上限 2，硬上限 8，达上限快失败 503）。
+ */
 export function defaultHealthProfileSource(): HealthProfileSource {
   if (cachedSource !== null) return cachedSource;
-  cachedSource = resolveHealthProfileSource({
-    source: process.env.HEALTH_PROFILE_SOURCE,
-    testDatabaseUrl: process.env.TEST_DATABASE_URL,
-    envFileText: loadEnvFileText(),
-  });
+  const mode = (process.env.HEALTH_PROFILE_SOURCE ?? '').trim().toLowerCase();
+  if (mode === 'fhir-gateway') {
+    const port = resolveHealthProfileSourcePort({
+      kind: 'fhir-gateway',
+      fhirBaseUrl: process.env.FHIR_GATEWAY_BASE_URL,
+      fhirToken: process.env.FHIR_GATEWAY_TOKEN,
+    });
+    cachedSource = gateHealthProfileSource(asReadSource(port), getDefaultProfileReadGate());
+    return cachedSource;
+  }
+  cachedSource = gateHealthProfileSource(
+    resolveHealthProfileSource({
+      source: process.env.HEALTH_PROFILE_SOURCE,
+      testDatabaseUrl: process.env.TEST_DATABASE_URL,
+      envFileText: loadEnvFileText(),
+    }),
+    getDefaultProfileReadGate(),
+  );
   return cachedSource;
 }
 
 /** 测试用：注入数据源并清空缓存 */
 export function _setHealthProfileSourceForTest(source: HealthProfileSource | null): void {
   cachedSource = source;
+}
+
+/**
+ * 本路由是否真的持有 `fhir-gateway` 读源（`servingReads` 的唯一判据）。
+ * 只读缓存、不触发装配：`/source` 是描述端点，不得因为被查一次就悄悄把网关装配起来。
+ */
+function isFhirGatewayAssemblyActive(): boolean {
+  return cachedSource !== null && cachedSource.kind === 'fhir-gateway';
 }
 
 /**
@@ -202,6 +235,22 @@ export const healthProfileRoutes: RouteDef[] = [
           ),
         );
       } catch (e) {
+        // S36-C1：并发闸拒绝（快失败）。闸拒绝的请求根本没走到数据源，因此**不计入**读指标
+        // （byReason 只统计真正到达数据源的读），也不伪造成 TIMEOUT/CONNECTION 六类原因码之一。
+        if (isProfileReadBusyError(e)) {
+          recordProfileAccess(c, {
+            patientRef,
+            outcome: 'INTERNAL_ERROR',
+            occurredAt: new Date().toISOString(),
+            asOf: '',
+            source: 'unknown',
+            mappingMode,
+          });
+          return json(
+            fail(ErrorCode.SERVICE_UNAVAILABLE, `画像快照生成失败[${e.reason}]：${e.detail}`, c.traceId),
+            503,
+          );
+        }
         // S28-C1：读取异常统一映射到既有失败语义（超时/连接/关闭 → 503；查询/超限 → 500），
         // 路由永不抛、进程永不因数据源异常崩溃。
         const failure = classifyProfileReadFailure(e);
@@ -255,8 +304,16 @@ export const healthProfileContractRoutes: RouteDef[] = [
         recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'INTERNAL_ERROR');
         return json(fail(ErrorCode.INTERNAL_ERROR, '数据源 descriptor 生成失败（详见服务端日志）', c.traceId), 500);
       }
+      // S36-C2：`servingReads` 如实反映「本进程是否真的装配了 fhir-gateway 读源」：
+      // 配置合法但还没装配（本路由尚未持有 fhir 源）仍为 false；装配成功后才为 true。
+      // 判据取**本路由实际持有的数据源**（`cachedSource.kind`），不依赖传输层全局标记——
+      // 后者是进程级计数状态，别的测试/别的配置路径置位后会把本配置的描述说成「在服务」。
+      const effective =
+        report.kind === 'fhir-gateway' && report.configured && isFhirGatewayAssemblyActive()
+          ? { ...report, servingReads: true }
+          : report;
       recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'OK');
-      return json(ok(report, 'ok', c.traceId));
+      return json(ok(effective, 'ok', c.traceId));
     },
   },
   /**
