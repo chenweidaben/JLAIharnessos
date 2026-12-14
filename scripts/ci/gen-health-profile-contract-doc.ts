@@ -200,7 +200,7 @@ const SOURCE_REASON_CODE_NOTES: Readonly<Record<(typeof PROFILE_SOURCE_DESCRIPTO
   'token-too-short-min-16': '令牌长度 < 16（只判长度，不判内容、不落明文）',
 };
 
-/** `/transport` report 键注释（穷举声明：5 键；S37-C2 只追加后两键，前三键口径不变） */
+/** `/transport` report 键注释（穷举声明：8 键；S37-C2/S38-C2 只追加后两键，S39-C1 追加第 8 键，前七键口径不变） */
 const TRANSPORT_REPORT_KEY_NOTES: Readonly<Record<FhirTransportReportKey, string>> = {
   available: '是否有可信的传输样本；false 时 window=null',
   reason: '不可用原因（transport-not-assembled / no-transport-samples；可用时为 null）',
@@ -209,6 +209,8 @@ const TRANSPORT_REPORT_KEY_NOTES: Readonly<Record<FhirTransportReportKey, string
   breakerOpenedAt: '熔断打开时刻（ISO-8601）；未打开/已闭合/未启用为 null',
   breakerOpenCount: 'S38-C2 追加：熔断累计打开次数（closed→open、half-open→open 各 +1；off 时恒 0，进程重启清零）',
   breakerHalfOpenSuccess: 'S38-C2 追加：半开探测成功并闭合的累计次数（off 时恒 0；与 breakerOpenCount 分开计数，不互相推算）',
+  lastOperationOutcomeCode:
+    'S39-C1 追加：最近一次失败响应里 OperationOutcome 的结构化证据——只取 FHIR issue-type 白名单 code（如 `not-found`），读不懂/未知 code 记 `UNPARSEABLE`/`UNKNOWN_ISSUE_CODE`；**绝不**取 `diagnostic`/`details.text`/`expression` 原文；无失败体为 null；**不改 `lastErrorCode`**（错误码仍由 `FHIR_HTTP_STATUS_TO_CODE` 唯一决定）',
 };
 
 /** `/transport` window 键注释（穷举声明：10 键） */
@@ -451,6 +453,10 @@ export function renderHealthProfileContractDoc(): string {
   lines.push('- 并发闸拒绝（`[BUSY]`）**不计入**任何传输计数：请求根本没发出，`requests` 不得被 busy 污染。');
   lines.push('- `breakerOpenCount` / `breakerHalfOpenSuccess` 与 `window` 三态**解耦**：它们是进程内累计值（off 时恒 0，这是实测 0），');
   lines.push('  无样本时同样可读；进程重启归零，不持久化、不写 `audit.*`。');
+  lines.push('- `lastOperationOutcomeCode` 是**补充证据**而非错误码：同一个响应里 `lastErrorCode` 仍由 HTTP 状态映射唯一决定；');
+  lines.push('  体积判据与传输层同源（8MiB 上限），只允许 JSON 且 `resourceType=OperationOutcome`；只取 `issue[].code`（白名单）与');
+  lines.push('  `severity`，非白名单值一律不外传原文（未知 → `UNKNOWN_ISSUE_CODE`，非 JSON/超限/无 issue → `UNPARSEABLE`）；');
+  lines.push('  进程重启归零、不持久化、不写 `audit.*`。');
   lines.push('');
 
   lines.push(`## 11. 读路径有界并发闸（S36-C1，追加）`);

@@ -55,6 +55,8 @@ export interface FhirHttpResponse {
   readonly bodyText: string;
   /** 429/503 的 `Retry-After` 解析结果（秒或 HTTP-date → 毫秒；缺失/非法为 null） */
   readonly retryAfterMs: number | null;
+  /** S39-C2：HTTP `Link` 头原文（RFC 5988，仅用于分页 next；缺失为 null）。原文只在本层短暂存在，不进任何计数/日志。 */
+  readonly linkHeader?: string | null;
   readonly finalUrl: string;
 }
 
@@ -96,6 +98,71 @@ export function isSameOrigin(candidate: string, base: string): boolean {
   }
 }
 
+/** 多个 next 的稳定原因码（写进错误消息与值班口径；不新增错误码枚举，权威映射仍是 FHIR_HTTP_STATUS_TO_CODE） */
+export const FHIR_PAGINATION_MULTIPLE_NEXT_REASON = 'PAGINATION_MULTIPLE_NEXT';
+
+/** Bundle.link 侧多个 next 的稳定原因码（bundle 内部冲突） */
+export const FHIR_PAGINATION_BUNDLE_MULTIPLE_NEXT_REASON = 'PAGINATION_BUNDLE_MULTIPLE_NEXT';
+
+export interface ParsedLinkHeader {
+  /** `rel=next` 的绝对化 URL 列表（按出现顺序；相对 URL 以 currentUrl 为基） */
+  readonly next: string[];
+  /** 至少一个 link-value 形状非法（畸形头一律**不跟随**，按单页处理） */
+  readonly malformed: boolean;
+}
+
+/**
+ * RFC 5988 `Link` 头解析（S39-C2）：
+ *  - 按顶层逗号切分 link-value（`<...>` 内与引号内的逗号不切）；
+ *  - 每个 link-value 必须是 `<uri>; param=value; …`，`rel` 支持多 token（如 `rel="next last"`）；
+ *  - 只产出 `rel=next` 的 URL，相对地址以当前页 URL 为基；
+ *  - 任何形状非法 → `malformed=true`，调用方按「单页」处理（不猜、不修补）。
+ * 原文只在解析期间存在，返回体只有 URL 列表与布尔。
+ */
+export function parseHttpLinkHeaderNext(raw: string | null | undefined, currentUrl: string): ParsedLinkHeader {
+  if (raw === null || raw === undefined) return { next: [], malformed: false };
+  const value = raw.trim();
+  if (value === '') return { next: [], malformed: false };
+
+  const parts: string[] = [];
+  let buffer = '';
+  let inAngle = false;
+  let inQuote = false;
+  for (const ch of value) {
+    if (ch === '<' && !inQuote) inAngle = true;
+    if (ch === '>' && !inQuote) inAngle = false;
+    if (ch === '"' && !inAngle) inQuote = !inQuote;
+    if (ch === ',' && !inAngle && !inQuote) {
+      parts.push(buffer);
+      buffer = '';
+      continue;
+    }
+    buffer += ch;
+  }
+  if (inAngle || inQuote) return { next: [], malformed: true };
+  parts.push(buffer);
+
+  const next: string[] = [];
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed === '') continue;
+    const match = /^<([^<>]*)>((?:\s*;\s*[^;]+)*)$/.exec(trimmed);
+    if (match === null) return { next: [], malformed: true };
+    const uri = match[1].trim();
+    if (uri === '') return { next: [], malformed: true };
+    const relMatch = /;\s*rel\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(match[2]);
+    if (relMatch === null) continue; // 没有 rel 的 link-value 不是分页信号
+    const relTokens = (relMatch[1] ?? relMatch[2] ?? '').trim().toLowerCase().split(/\s+/);
+    if (!relTokens.includes('next')) continue;
+    try {
+      next.push(new URL(uri, currentUrl).toString());
+    } catch {
+      return { next: [], malformed: true };
+    }
+  }
+  return { next, malformed: false };
+}
+
 export interface FetchTransportOptions {
   /** 注入 fetch（单测指向 loopback mock / 探针）；默认全局 fetch */
   readonly fetchImpl?: typeof fetch;
@@ -129,6 +196,7 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
 
         const contentTypeHeader = response.headers.get('content-type');
         const retryAfterRaw = response.headers.get('retry-after');
+        const linkHeaderRaw = response.headers.get('link');
 
         // 3xx：即便 redirect:'error' 被底层放行，也一律判错
         if (response.status >= 300 && response.status < 400) {
@@ -146,6 +214,7 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
           contentType: contentTypeHeader === null ? null : contentTypeHeader.split(';')[0].trim().toLowerCase(),
           bodyText,
           retryAfterMs: parseRetryAfter(retryAfterRaw),
+          linkHeader: linkHeaderRaw,
           finalUrl: response.url === '' ? request.url : response.url,
         };
       } catch (error) {

@@ -24,12 +24,16 @@ import {
   FHIR_HTTP_ACCEPT,
   FHIR_HTTP_MAX_PAGINATION_HOPS,
   FHIR_HTTP_STATUS_TO_CODE,
+  FHIR_PAGINATION_BUNDLE_MULTIPLE_NEXT_REASON,
+  FHIR_PAGINATION_MULTIPLE_NEXT_REASON,
   type FhirHttpTransport,
   isSameOrigin,
   mapFhirHttpStatus,
+  parseHttpLinkHeaderNext,
   sanitizeUrlForMessage,
 } from './healthProfileFhirTransport.js';
-import { markFhirTransportAssembled } from './healthProfileFhirTransportMetrics.js';
+import { markFhirTransportAssembled, recordFhirTransportOperationOutcome } from './healthProfileFhirTransportMetrics.js';
+import { operationOutcomeEvidenceCode, parseOperationOutcome } from './healthProfileOperationOutcome.js';
 import {
   type HealthProfileBundleRead,
   type HealthProfileSource,
@@ -435,6 +439,9 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
       });
 
       if (response.status < 200 || response.status >= 300) {
+        // S39-C1：错误体里的 OperationOutcome 只作证据（白名单 code / verdict），绝不取 diagnostic 等原文；
+        // 权威错误码仍是下面的 mapFhirGatewayStatus(response.status)，两者互不替代。
+        recordFhirTransportOperationOutcome(operationOutcomeEvidenceCode(parseOperationOutcome(response.bodyText)));
         const code = mapFhirGatewayStatus(response.status);
         const retry = response.retryAfterMs === null ? '' : `，Retry-After ${Math.ceil(response.retryAfterMs / 1000)}s 后可重试`;
         throw new HealthProfileSourceError(
@@ -461,7 +468,7 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
       }
       const pageEntries = asEntryList(bundle.entry);
       entries.push(...pageEntries);
-      nextUrl = extractNextLink(bundle, nextUrl);
+      nextUrl = resolveNextPageUrl(bundle, nextUrl, response.linkHeader ?? null);
       pageIndex += 1;
     }
 
@@ -492,9 +499,10 @@ function asEntryList(value: unknown): Record<string, unknown>[] {
   );
 }
 
-/** 从 Bundle.link[rel=next] 取下一页地址（缺失/非法一律 null，不猜） */
-function extractNextLink(bundle: Record<string, unknown>, currentUrl: string): string | null {
+/** Bundle.link[rel=next] 的候选列表（URL 非法一律视为无候选；**不猜**） */
+function collectBundleNextLinks(bundle: Record<string, unknown>, currentUrl: string): string[] {
   const links = Array.isArray(bundle.link) ? bundle.link : [];
+  const candidates: string[] = [];
   for (const link of links) {
     if (typeof link !== 'object' || link === null) continue;
     const record = link as Record<string, unknown>;
@@ -502,12 +510,46 @@ function extractNextLink(bundle: Record<string, unknown>, currentUrl: string): s
     const raw = typeof record.url === 'string' ? record.url.trim() : '';
     if (raw === '') continue;
     try {
-      return new URL(raw, currentUrl).toString();
+      candidates.push(new URL(raw, currentUrl).toString());
     } catch {
-      return null;
+      return [];
     }
   }
-  return null;
+  return candidates;
+}
+
+/**
+ * 分页下一页的裁决（S39-C2，**优先级与冲突口径逐字固定**）：
+ *  1) `bundle.link[rel=next]` 优先：恰好 1 个 → 直接采用（此时 HTTP `Link` 头即使也有 next 也被忽略，不参与合并）；
+ *  2) `bundle` 侧多于 1 个 next → 拒绝（`[PAGINATION_BUNDLE_MULTIPLE_NEXT]`），不猜哪一个才是真的；
+ *  3) `bundle` 无 next 时回退 HTTP `Link` 头：恰好 1 个 → 采用；多于 1 个 → 拒绝（`[PAGINATION_MULTIPLE_NEXT]`）；
+ *  4) 头畸形（`malformed=true`）→ 视作单页（不跟随、不修补）；
+ *  5) 两边都没有 → 单页结束。
+ * 同源校验不在此处做——由调用方对最终 URL 统一过 `isSameOrigin`（相对 URL 已按当前页绝对化）。
+ */
+export function resolveNextPageUrl(
+  bundle: Record<string, unknown>,
+  currentUrl: string,
+  linkHeader: string | null,
+): string | null {
+  const bundleNext = collectBundleNextLinks(bundle, currentUrl);
+  if (bundleNext.length > 1) {
+    throw new HealthProfileSourceError(
+      'PROFILE_READ_QUERY',
+      `FHIR 网关分页出现多个 next（[${FHIR_PAGINATION_BUNDLE_MULTIPLE_NEXT_REASON}] bundle 侧 ${bundleNext.length} 个）：${sanitizeUrlForMessage(currentUrl)}`,
+    );
+  }
+  if (bundleNext.length === 1) return bundleNext[0];
+
+  const header = parseHttpLinkHeaderNext(linkHeader, currentUrl);
+  if (header.malformed) return null;
+  if (header.next.length > 1) {
+    throw new HealthProfileSourceError(
+      'PROFILE_READ_QUERY',
+      `FHIR 网关分页出现多个 next（[${FHIR_PAGINATION_MULTIPLE_NEXT_REASON}] Link 头 ${header.next.length} 个）：${sanitizeUrlForMessage(currentUrl)}`,
+    );
+  }
+  return header.next[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------

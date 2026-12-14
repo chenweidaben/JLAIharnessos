@@ -130,3 +130,14 @@
 4. 抽一次真实读取 `GET /api/v1/patient-profile/{patientRef}` → 成功时核对 `read.nearLimit`（true 表示接近上限，需关注 `rows/maxRows`）；失败时按 503/500 语义向业务方转述，不转述内部错误码细节。
 5. 确认开关未被意外改动：`MEDMUSE_FHIR_MAPPING`、`MEDMUSE_PROFILE_ACCESS_LOG` 应均为 `off`；跑 `bun run scripts/ci/gen-health-profile-contract-doc.ts --check` 与 `bun test tests/unit/healthProfileRunbook.test.ts`，两者必须 PASS。
 6. 再看一眼 `GET /api/v1/patient-profile/source` 与 `GET /api/v1/patient-profile/transport`：`kind` 是否仍为预期的 `memory`、`configured` 与 `reasonCode` 是否互斥成立、`/transport` 是否落在预期三态之一；处置动作按上文「`/source` 与 `/transport` 值班处置」节执行。
+
+
+## 集成测试库前置检查（S39-C3）
+
+> 集成批次的开跑前提。本机 5433 集群**开跑前可能处于停止态**（`postmaster.pid` 残留但进程未起），
+> 此时批次失败属环境问题，不属代码问题 —— 先按本节确认就绪，再谈结果。
+
+1. **`pg_isready` 判就绪**：`& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433` 必须回 `accepting connections`；回 `no response` 即停止态。
+2. **停止态先 `pg_ctl start -D C:\postgres\data2`**：`& 'C:\postgres\pgsql\bin\pg_ctl.exe' start -D C:\postgres\data2 -l C:\postgres\data2\startup.log -w`；`pg_ctl status` 报 `no server running` 才是权威（不看残留 pid 文件）。
+3. **只对 `jl_s10_it` 跑集成**：`TEST_DATABASE_URL` 指向 `jl_s10_it`；院内主库 `jlmedaios` 零读写、不建表、不写 `audit.*`。
+4. **环境阻塞不得写成通过**：库未就绪导致的 exit≠0 必须在简报里如实标注「未跑 / 环境阻塞」，不得记为通过、不得放宽断言迁就环境。

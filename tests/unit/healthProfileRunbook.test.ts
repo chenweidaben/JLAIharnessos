@@ -20,6 +20,7 @@ import {
   checkRunbook,
   checkRunbookText,
   checkSwitchChecklistText,
+  checkTestDbPreflightText,
   collectProfileEnvNames,
   ENV_MATRIX_SECTION,
   OPS_ENDPOINT_TRIAGE_ITEMS,
@@ -30,6 +31,9 @@ import {
   RUNBOOK_PATH,
   SWITCH_CHECKLIST_ITEMS,
   SWITCH_CHECKLIST_SECTION,
+  TEST_DB_PREFLIGHT_ITEMS,
+  TEST_DB_PREFLIGHT_SECTION,
+  TEST_DB_PREFLIGHT_TOKENS,
 } from '../../scripts/ci/healthProfileRunbookPolicy';
 import { PROFILE_READ_FAILURE_REASONS, PROFILE_READ_TIMEOUT_MAX_MS } from '../../src/bff/agents/healthProfileSource';
 
@@ -304,6 +308,50 @@ describe('S35-C2 `/source` 与 `/transport` 值班处置 · 节与码表齐备�
       '3. **`/transport` 先分清三态**\n3. **`/transport` 先分清三态**',
     );
     expect(checkOpsEndpointTriageText(drifted).join('\n')).toContain('重复项');
+  });
+});
+
+describe('S39-C3 集成测试库前置检查 · 节与证据字面齐备（双向棘轮）', () => {
+  it('节存在且 4 项逐字等于规范清单，正文含 pg_isready / accepting connections / pg_ctl / 测试库库名', () => {
+    const text = readRunbook();
+    expect(text).toContain(TEST_DB_PREFLIGHT_SECTION);
+    expect(parseNumberedItems(text, TEST_DB_PREFLIGHT_SECTION)).toEqual([...TEST_DB_PREFLIGHT_ITEMS]);
+    for (const token of TEST_DB_PREFLIGHT_TOKENS) expect(text).toContain(token);
+    expect(checkTestDbPreflightText(text)).toEqual([]);
+  });
+
+  it('checkRunbook 整体把新节并入棘轮：删节即红（不是“另开一套”旁路校验）', () => {
+    const text = readRunbook();
+    const removed = text.slice(0, text.indexOf(TEST_DB_PREFLIGHT_SECTION));
+    const result = checkRunbookText(removed, REPO_ROOT);
+    expect(result.ok).toBe(false);
+    expect(result.problems.join('\n')).toContain(TEST_DB_PREFLIGHT_SECTION);
+  });
+
+  it('反证：删掉「停止态先 pg_ctl start」一项 → 红', () => {
+    const drifted = readRunbook().replace('2. **停止态先 `pg_ctl start -D C:\\postgres\\data2`**', '2. **随便先看看**');
+    expect(checkTestDbPreflightText(drifted).join('\n')).toContain('测试库前置检查缺少项');
+  });
+
+  it('反证：私自加第 5 项 → 红（口径变更必须走代码与测试）', () => {
+    const drifted = readRunbook().replace(
+      '4. **环境阻塞不得写成通过**',
+      '4. **环境阻塞不得写成通过**\n5. **顺手加的一项**：无出处',
+    );
+    expect(checkTestDbPreflightText(drifted).join('\n')).toContain('未登记项：顺手加的一项');
+  });
+
+  it('反证：重复登记同一项 → 红', () => {
+    const drifted = readRunbook().replace(
+      '3. **只对 `jl_s10_it` 跑集成**',
+      '3. **只对 `jl_s10_it` 跑集成**\n3. **只对 `jl_s10_it` 跑集成**',
+    );
+    expect(checkTestDbPreflightText(drifted).join('\n')).toContain('重复项');
+  });
+
+  it('反证：把 pg_isready 证据字面删掉（改写为模糊措辞）→ 红', () => {
+    const drifted = readRunbook().replaceAll('pg_isready', '检查一下');
+    expect(checkTestDbPreflightText(drifted).join('\n')).toContain('缺少关键证据字面');
   });
 });
 

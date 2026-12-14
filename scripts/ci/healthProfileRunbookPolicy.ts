@@ -111,6 +111,63 @@ export function checkOpsEndpointTriageText(text: string): string[] {
   return problems;
 }
 
+/**
+ * 测试库前置检查节（S39-C3）：集成批次「开跑前」必须确认 5433 测试集群已就绪。
+ *
+ * 背景（r57 实测）：本机 5433 集群开跑前可能处于**停止态**（`pg_isready` 回 `no response`、
+ * `pg_ctl status` 报 no server running、`postmaster.pid` 只是残留），此时跑集成得到的是环境失败，
+ * 不是代码失败。这一段进 runbook 并进棘轮，防止「停止态跑批次 → 把 exit≠0 写成通过」。
+ */
+export const TEST_DB_PREFLIGHT_SECTION = '## 集成测试库前置检查（S39-C3）';
+
+export const TEST_DB_PREFLIGHT_ITEMS = [
+  '`pg_isready` 判就绪',
+  '停止态先 `pg_ctl start -D C:\\postgres\\data2`',
+  '只对 `jl_s10_it` 跑集成',
+  '环境阻塞不得写成通过',
+] as const;
+
+/** 该节正文必须逐字包含的运行时证据（只认命令与结论字面，防止被改写为模糊措辞） */
+export const TEST_DB_PREFLIGHT_TOKENS = [
+  'pg_isready',
+  'accepting connections',
+  'pg_ctl start -D C:\\postgres\\data2',
+  'jl_s10_it',
+  'jlmedaios',
+] as const;
+
+/** 测试库前置检查节的双向校验（纯函数，便于反证） */
+export function checkTestDbPreflightText(text: string): string[] {
+  const problems: string[] = [];
+  if (!text.includes(TEST_DB_PREFLIGHT_SECTION)) {
+    return [`runbook 缺少「${TEST_DB_PREFLIGHT_SECTION}」节（测试库开跑前必须为就绪态，删节即视为守护失效）`];
+  }
+  const items = parseNumberedItems(text, TEST_DB_PREFLIGHT_SECTION);
+  if (items.length === 0) problems.push(`「${TEST_DB_PREFLIGHT_SECTION}」节没有任何编号项`);
+  for (const expected of TEST_DB_PREFLIGHT_ITEMS) {
+    if (!items.includes(expected)) problems.push(`测试库前置检查缺少项：${expected}`);
+  }
+  for (const item of items) {
+    if (!(TEST_DB_PREFLIGHT_ITEMS as readonly string[]).includes(item)) {
+      problems.push(`测试库前置检查出现未登记项：${item}（口径变更必须同步改 TEST_DB_PREFLIGHT_ITEMS 与测试）`);
+    }
+  }
+  if (new Set(items).size !== items.length) problems.push('测试库前置检查存在重复项');
+
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line.startsWith(TEST_DB_PREFLIGHT_SECTION));
+  const sectionText: string[] = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (lines[i].startsWith('## ')) break;
+    sectionText.push(lines[i]);
+  }
+  const body = sectionText.join('\n');
+  for (const token of TEST_DB_PREFLIGHT_TOKENS) {
+    if (!body.includes(token)) problems.push(`测试库前置检查正文缺少关键证据字面：${token}`);
+  }
+  return problems;
+}
+
 /** checklist 双向校验（纯函数，便于反证） */
 export function checkSwitchChecklistText(text: string): string[] {
   const problems: string[] = [];
@@ -201,6 +258,9 @@ export function checkRunbookText(text: string, repoRoot: string): RunbookCheckRe
 
   // S35-C2：/source 与 /transport 值班处置节同属本棘轮（删节 / 缺项 / 增项 / 重复都失败）
   problems.push(...checkOpsEndpointTriageText(text));
+
+  // S39-C3：测试库前置检查节同属本棘轮（停止态跑批次不得被写成通过）
+  problems.push(...checkTestDbPreflightText(text));
 
   return { ok: problems.length === 0, problems, codeEnvNames, documentedEnvNames };
 }

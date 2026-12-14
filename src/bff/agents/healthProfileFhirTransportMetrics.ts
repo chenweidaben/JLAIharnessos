@@ -55,6 +55,11 @@ export interface FhirTransportReport {
   readonly breakerOpenCount: number;
   /** S38-C2：半开探测成功并闭合的累计次数（off 时恒 0） */
   readonly breakerHalfOpenSuccess: number;
+  /**
+   * S39-C1：最近一次失败响应里 `OperationOutcome` 的结构化证据（白名单 code，或 `UNKNOWN_ISSUE_CODE`/`UNPARSEABLE`）；
+   * 没有失败体可解析时为 null。**不改 `lastErrorCode` 语义**：错误码仍由 `FHIR_HTTP_STATUS_TO_CODE` 唯一决定。
+   */
+  readonly lastOperationOutcomeCode: string | null;
 }
 
 /**
@@ -69,6 +74,7 @@ export const FHIR_TRANSPORT_REPORT_KEYS = [
   'breakerOpenedAt',
   'breakerOpenCount',
   'breakerHalfOpenSuccess',
+  'lastOperationOutcomeCode',
 ] as const;
 export type FhirTransportReportKey = (typeof FHIR_TRANSPORT_REPORT_KEYS)[number];
 
@@ -80,6 +86,7 @@ const _FHIR_TRANSPORT_REPORT_KEY_GUARD: Record<keyof FhirTransportReport, FhirTr
   breakerOpenedAt: 'breakerOpenedAt',
   breakerOpenCount: 'breakerOpenCount',
   breakerHalfOpenSuccess: 'breakerHalfOpenSuccess',
+  lastOperationOutcomeCode: 'lastOperationOutcomeCode',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_GUARD;
 
@@ -91,6 +98,7 @@ const _FHIR_TRANSPORT_REPORT_KEY_REVERSE: Record<FhirTransportReportKey, keyof F
   breakerOpenedAt: 'breakerOpenedAt',
   breakerOpenCount: 'breakerOpenCount',
   breakerHalfOpenSuccess: 'breakerHalfOpenSuccess',
+  lastOperationOutcomeCode: 'lastOperationOutcomeCode',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_REVERSE;
 
@@ -167,11 +175,14 @@ function emptyWindow(): MutableWindow {
 
 let assembled = false;
 let window = emptyWindow();
+/** S39-C1：最近一次 OperationOutcome 证据码（进程内存态；只存枚举级短串，绝不存原文） */
+let lastOperationOutcomeCode: string | null = null;
 
 /** 测试/装配工厂用：清空并回到「未装配」态 */
 export function resetFhirTransportMetrics(): void {
   assembled = false;
   window = emptyWindow();
+  lastOperationOutcomeCode = null;
 }
 
 /** 端口工厂成功装配 `fhir-gateway` 且配置合法时调用（唯一入口） */
@@ -209,16 +220,25 @@ export function recordFhirTransportFailure(kind: FhirTransportFailureKind, error
   window.lastErrorCode = errorCode;
 }
 
+/** 记录一次 OperationOutcome 证据码（唯一入口；调用方只能是传输/端口层，不接受外部自报） */
+export function recordFhirTransportOperationOutcome(code: string): void {
+  lastOperationOutcomeCode = code;
+}
+
 export function getFhirTransportReport(): FhirTransportReport {
   const breaker = getDefaultProfileReadBreakerView();
   const withBreaker = (
-    report: Omit<FhirTransportReport, 'breakerOpen' | 'breakerOpenedAt' | 'breakerOpenCount' | 'breakerHalfOpenSuccess'>,
+    report: Omit<
+      FhirTransportReport,
+      'breakerOpen' | 'breakerOpenedAt' | 'breakerOpenCount' | 'breakerHalfOpenSuccess' | 'lastOperationOutcomeCode'
+    >,
   ): FhirTransportReport => ({
     ...report,
     breakerOpen: breaker.breakerOpen,
     breakerOpenedAt: breaker.breakerOpenedAt,
     breakerOpenCount: breaker.breakerOpenCount,
     breakerHalfOpenSuccess: breaker.breakerHalfOpenSuccess,
+    lastOperationOutcomeCode,
   });
   if (!assembled) return withBreaker({ available: false, reason: 'transport-not-assembled', window: null });
   if (window.requests === 0) return withBreaker({ available: false, reason: 'no-transport-samples', window: null });

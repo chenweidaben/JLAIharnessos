@@ -225,7 +225,7 @@ reasonCode 码表（13 个，与 runbook 值班处置节同口径）：
 
 ## 10. 传输层可观测端点（`GET /api/v1/patient-profile/transport`，S36-C3 追加）
 
-report 顶层键（7 个，顺序即契约）：
+report 顶层键（8 个，顺序即契约）：
 
 | # | 键 | 说明 |
 | --- | --- | --- |
@@ -236,6 +236,7 @@ report 顶层键（7 个，顺序即契约）：
 | 5 | `breakerOpenedAt` | 熔断打开时刻（ISO-8601）；未打开/已闭合/未启用为 null |
 | 6 | `breakerOpenCount` | S38-C2 追加：熔断累计打开次数（closed→open、half-open→open 各 +1；off 时恒 0，进程重启清零） |
 | 7 | `breakerHalfOpenSuccess` | S38-C2 追加：半开探测成功并闭合的累计次数（off 时恒 0；与 breakerOpenCount 分开计数，不互相推算） |
+| 8 | `lastOperationOutcomeCode` | S39-C1 追加：最近一次失败响应里 OperationOutcome 的结构化证据——只取 FHIR issue-type 白名单 code（如 `not-found`），读不懂/未知 code 记 `UNPARSEABLE`/`UNKNOWN_ISSUE_CODE`；**绝不**取 `diagnostic`/`details.text`/`expression` 原文；无失败体为 null；**不改 `lastErrorCode`**（错误码仍由 `FHIR_HTTP_STATUS_TO_CODE` 唯一决定） |
 
 window 键（10 个，顺序即契约）：
 
@@ -266,6 +267,10 @@ window 键（10 个，顺序即契约）：
 - 并发闸拒绝（`[BUSY]`）**不计入**任何传输计数：请求根本没发出，`requests` 不得被 busy 污染。
 - `breakerOpenCount` / `breakerHalfOpenSuccess` 与 `window` 三态**解耦**：它们是进程内累计值（off 时恒 0，这是实测 0），
   无样本时同样可读；进程重启归零，不持久化、不写 `audit.*`。
+- `lastOperationOutcomeCode` 是**补充证据**而非错误码：同一个响应里 `lastErrorCode` 仍由 HTTP 状态映射唯一决定；
+  体积判据与传输层同源（8MiB 上限），只允许 JSON 且 `resourceType=OperationOutcome`；只取 `issue[].code`（白名单）与
+  `severity`，非白名单值一律不外传原文（未知 → `UNKNOWN_ISSUE_CODE`，非 JSON/超限/无 issue → `UNPARSEABLE`）；
+  进程重启归零、不持久化、不写 `audit.*`。
 
 ## 11. 读路径有界并发闸（S36-C1，追加）
 

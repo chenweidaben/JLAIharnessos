@@ -63,6 +63,7 @@ function makeTransport(overrides: Partial<ProfileFhirTransportReport> = {}): Pro
     breakerOpenedAt: null,
     breakerOpenCount: 0,
     breakerHalfOpenSuccess: 0,
+    lastOperationOutcomeCode: null,
     ...overrides,
   };
 }

@@ -235,6 +235,11 @@ export interface ProfileFhirTransportReport {
   breakerOpenCount: number;
   /** S38-C2：半开探测成功并闭合的累计次数（off 时恒 0） */
   breakerHalfOpenSuccess: number;
+  /**
+   * S39-C1：最近一次失败响应里 OperationOutcome 的结构化证据（白名单 code 或 `UNPARSEABLE`/`UNKNOWN_ISSUE_CODE`）；
+   * 无失败体为 null。**只作补充证据**，错误码仍以 `lastErrorCode` 为准。
+   */
+  lastOperationOutcomeCode: string | null;
 }
 
 export type ProfileSourceLoadResult = { ok: true; report: ProfileSourceDescriptorView } | ProfileFailure;

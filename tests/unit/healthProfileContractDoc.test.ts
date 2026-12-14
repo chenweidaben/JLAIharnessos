@@ -257,13 +257,17 @@ describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节
     for (const code of PROFILE_SOURCE_DESCRIPTOR_REASON_CODES) expect(doc).toContain(`| \`${code}\` |`);
   });
 
-  it('§10 /transport：report 7 键（S37-C2 两键 + S38-C2 两键均末尾追加）+ window 10 键入文档，运行时键集逐字相等', () => {
+  it('§10 /transport：report 8 键（S37-C2/S38-C2 四键 + S39-C1 第 8 键均末尾追加）+ window 10 键入文档，运行时键集逐字相等', () => {
     const doc = readDoc();
     FHIR_TRANSPORT_REPORT_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
     FHIR_TRANSPORT_WINDOW_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
-    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(7);
+    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(8);
     expect(FHIR_TRANSPORT_REPORT_KEYS.slice(0, 5)).toEqual(['available', 'reason', 'window', 'breakerOpen', 'breakerOpenedAt']);
-    expect(FHIR_TRANSPORT_REPORT_KEYS.slice(5)).toEqual(['breakerOpenCount', 'breakerHalfOpenSuccess']);
+    expect(FHIR_TRANSPORT_REPORT_KEYS.slice(5)).toEqual([
+      'breakerOpenCount',
+      'breakerHalfOpenSuccess',
+      'lastOperationOutcomeCode',
+    ]);
     expect(FHIR_TRANSPORT_WINDOW_KEYS.length).toBe(10);
 
     resetFhirTransportMetrics();
@@ -282,6 +286,8 @@ describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节
     // S38-C2：off 时两个累计计数键恒为 0（实测 0，不是占位），且与 window 解耦
     expect(report.breakerOpenCount).toBe(0);
     expect(report.breakerHalfOpenSuccess).toBe(0);
+    // S39-C1：无失败体时为 null（不是空串，也不是 0）
+    expect(report.lastOperationOutcomeCode).toBeNull();
     resetFhirTransportMetrics();
   });
 
