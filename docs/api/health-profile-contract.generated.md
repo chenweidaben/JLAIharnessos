@@ -330,15 +330,15 @@ window 键（10 个，顺序即契约）：
 
 400 原因码字典（7 个，与 `badRequestReasons` 同源；HTTP 400 + 业务码 `BAD_REQUEST`）：
 
-| 原因码 | 语义 |
-| --- | --- |
-| `ASOF_DUPLICATE` | asOf 只允许出现一次（重复参数无法在多个值之间裁决）（asOf 重复出现（不在多个值之间裁决）） |
-| `ASOF_INVALID` | asOf 必须是带时区的 ISO-8601 时刻，例如 2026-12-13T10:00:00Z 或 2026-12-13T18:00:00+08:00（asOf 不是带时区的 ISO-8601 时刻（日期-only / 无时区 / 空格分隔一律拒绝）） |
-| `ASOF_IN_FUTURE` | asOf 不得晚于当前时刻（回溯快照不允许穿越到未来）（asOf 晚于当前时刻（回溯快照不允许穿越到未来）） |
-| `LOOKBACK_DAYS_DUPLICATE` | lookbackDays 只允许出现一次（lookbackDays 重复出现） |
-| `LOOKBACK_DAYS_NOT_INTEGER` | lookbackDays 必须是十进制整数（不接受小数、指数、正负号或空值）（lookbackDays 不是十进制整数（小数 / 指数 / 正负号 / 空值一律拒绝）） |
-| `LOOKBACK_DAYS_OUT_OF_RANGE` | lookbackDays 必须落在 1..3650（路由层不静默回落，回落只存在于纯函数层）（lookbackDays 不在 1..3650（路由层不静默回落，回落只存在于纯函数层）） |
-| `LOOKBACK_DAYS_WITHOUT_ASOF` | lookbackDays 必须与 asOf 同时提供（窗口基准时点不得由服务端时钟顶替）（lookbackDays 未与 asOf 同时给出（窗口基准时点不得由服务端时钟顶替）） |
+| 原因码 | 响应文案（`PROFILE_READ_QUERY_BAD_REQUEST_TEXT`，每码固定、不回显入参原文） | 口径补充 |
+| --- | --- | --- |
+| `ASOF_DUPLICATE` | asOf 只允许出现一次（重复参数无法在多个值之间裁决） | asOf 重复出现（不在多个值之间裁决） |
+| `ASOF_INVALID` | asOf 必须是带时区的 ISO-8601 时刻，例如 2026-12-13T10:00:00Z 或 2026-12-13T18:00:00+08:00 | asOf 不是带时区的 ISO-8601 时刻（日期-only / 无时区 / 空格分隔一律拒绝） |
+| `ASOF_IN_FUTURE` | asOf 不得晚于当前时刻（回溯快照不允许穿越到未来） | asOf 晚于当前时刻（回溯快照不允许穿越到未来） |
+| `LOOKBACK_DAYS_DUPLICATE` | lookbackDays 只允许出现一次 | lookbackDays 重复出现 |
+| `LOOKBACK_DAYS_NOT_INTEGER` | lookbackDays 必须是十进制整数（不接受小数、指数、正负号或空值） | lookbackDays 不是十进制整数（小数 / 指数 / 正负号 / 空值一律拒绝） |
+| `LOOKBACK_DAYS_OUT_OF_RANGE` | lookbackDays 必须落在 1..3650（路由层不静默回落，回落只存在于纯函数层） | lookbackDays 不在 1..3650（路由层不静默回落，回落只存在于纯函数层） |
+| `LOOKBACK_DAYS_WITHOUT_ASOF` | lookbackDays 必须与 asOf 同时提供（窗口基准时点不得由服务端时钟顶替） | lookbackDays 未与 asOf 同时给出（窗口基准时点不得由服务端时钟顶替） |
 
 三条硬口径：
 

@@ -243,7 +243,7 @@ const TRANSPORT_WINDOW_KEY_NOTES: Readonly<Record<FhirTransportWindowKey, string
   lastRequestAt: '最近一次请求时刻（ISO-8601；无请求为 null）',
 };
 
-/** 读路由查询参数 400 原因码（穷举声明：新增码缺注释即 tsc 失败） */
+/** 原因码补充说明（穷举声明：新增码缺注释即 tsc 失败） */
 const READ_QUERY_BAD_REQUEST_NOTES: Readonly<Record<ProfileReadQueryBadRequestReason, string>> = {
   ASOF_DUPLICATE: 'asOf 重复出现（不在多个值之间裁决）',
   ASOF_INVALID: 'asOf 不是带时区的 ISO-8601 时刻（日期-only / 无时区 / 空格分隔一律拒绝）',
@@ -254,11 +254,7 @@ const READ_QUERY_BAD_REQUEST_NOTES: Readonly<Record<ProfileReadQueryBadRequestRe
   LOOKBACK_DAYS_WITHOUT_ASOF: 'lookbackDays 未与 asOf 同时给出（窗口基准时点不得由服务端时钟顶替）',
 };
 
-/** 原因码 → 语义文案（单一事实源 = `PROFILE_READ_QUERY_BAD_REQUEST_TEXT`，此处只补机器码本身不带的上下文） */
-function READ_QUERY_BAD_REQUEST_REASON_TEXT(reason: ProfileReadQueryBadRequestReason): string {
-  return `${PROFILE_READ_QUERY_BAD_REQUEST_TEXT[reason]}（${READ_QUERY_BAD_REQUEST_NOTES[reason]}）`;
-}
-
+/** 表格渲染（原因码文案的单一事实源是 `PROFILE_READ_QUERY_BAD_REQUEST_TEXT`，此处只渲染） */
 function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
   const head = `| ${headers.join(' | ')} |`;
   const sep = `| ${headers.map(() => '---').join(' | ')} |`;
@@ -594,8 +590,12 @@ export function renderHealthProfileContractDoc(): string {
   lines.push(`400 原因码字典（${PROFILE_READ_QUERY_BAD_REQUEST_REASONS.length} 个，与 \`badRequestReasons\` 同源；HTTP 400 + 业务码 \`BAD_REQUEST\`）：`);
   lines.push('');
   lines.push(table(
-    ['原因码', '语义'],
-    PROFILE_READ_QUERY_BAD_REQUEST_REASONS.map((reason) => [`\`${reason}\``, READ_QUERY_BAD_REQUEST_REASON_TEXT(reason)]),
+    ['原因码', '响应文案（`PROFILE_READ_QUERY_BAD_REQUEST_TEXT`，每码固定、不回显入参原文）', '口径补充'],
+    PROFILE_READ_QUERY_BAD_REQUEST_REASONS.map((reason) => [
+      `\`${reason}\``,
+      PROFILE_READ_QUERY_BAD_REQUEST_TEXT[reason],
+      READ_QUERY_BAD_REQUEST_NOTES[reason],
+    ]),
   ));
   lines.push('');
   lines.push('三条硬口径：');
