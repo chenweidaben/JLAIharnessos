@@ -155,3 +155,11 @@ mirror=9c576c8f26cf6a658d893f6fb305d1d8911fa268
 2. 不变量 smoke 扩到 `lookbackDays` 窗口边界（asOf 恰好 3650 天 / 3651 天、跨月跨闰）与 `readQuery` 回显一致性。
 3. 页面级测试补「路由参数改名/深链刷新」与「查询串与手动录入 patientRef 冲突」两个用例。
 4. 值班页证据桶 `OTHER` 占比超阈值时的只读提示（不改开关默认）。
+
+## 八、简报笔复核
+
+- 简报笔（第二笔）：`d310f1d31fe2077d736509e177b67c0aeda1bc9d`
+- 推送：`9c576c8f..d310f1d3 consult-agent-m86 -> consult-agent-m86`（origin 与 mirror 各一行，fast-forward）
+- 三端复核实测（`git rev-parse HEAD` = `git ls-remote origin` = `git ls-remote mirror`）：
+  `d310f1d31fe2077d736509e177b67c0aeda1bc9d` × 3
+- 本节为简报笔推送后补记（补记本身不改动任何代码/基线/文档口径），此后任何一笔提交的三端一致性以对应巡检回执为准。
