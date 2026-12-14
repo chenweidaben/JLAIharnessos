@@ -72,6 +72,20 @@ import {
   PROFILE_READ_BREAKER_MODE_DEFAULT,
   PROFILE_READ_BREAKER_REASON,
 } from '../../src/bff/agents/healthProfileReadBreaker.js';
+import {
+  PROFILE_READ_QUERY_BAD_REQUEST_REASONS,
+  PROFILE_READ_QUERY_BAD_REQUEST_TEXT,
+  PROFILE_READ_QUERY_LOOKBACK_MAX_DAYS,
+  PROFILE_READ_QUERY_LOOKBACK_MIN_DAYS,
+  PROFILE_READ_QUERY_PARAMS,
+  type ProfileReadQueryBadRequestReason,
+} from '../../src/bff/agents/healthProfileReadQuery.js';
+import {
+  PROFILE_EVIDENCE_BUCKET_MAX_KEYS,
+  PROFILE_EVIDENCE_BUCKET_OTHER,
+  profileEvidenceBucketCodes,
+  profileEvidencePaginationCodes,
+} from '../../src/bff/agents/healthProfileEvidenceBuckets.js';
 
 export const GENERATED_DOC_PATH = 'docs/api/health-profile-contract.generated.md';
 
@@ -200,7 +214,7 @@ const SOURCE_REASON_CODE_NOTES: Readonly<Record<(typeof PROFILE_SOURCE_DESCRIPTO
   'token-too-short-min-16': '令牌长度 < 16（只判长度，不判内容、不落明文）',
 };
 
-/** `/transport` report 键注释（穷举声明：8 键；S37-C2/S38-C2 只追加后两键，S39-C1 追加第 8 键，前七键口径不变） */
+/** `/transport` report 键注释（穷举声明：9 键；S39-C1 追加第 8、S40-C2 追加第 9，前八键口径不变） */
 const TRANSPORT_REPORT_KEY_NOTES: Readonly<Record<FhirTransportReportKey, string>> = {
   available: '是否有可信的传输样本；false 时 window=null',
   reason: '不可用原因（transport-not-assembled / no-transport-samples；可用时为 null）',
@@ -211,6 +225,8 @@ const TRANSPORT_REPORT_KEY_NOTES: Readonly<Record<FhirTransportReportKey, string
   breakerHalfOpenSuccess: 'S38-C2 追加：半开探测成功并闭合的累计次数（off 时恒 0；与 breakerOpenCount 分开计数，不互相推算）',
   lastOperationOutcomeCode:
     'S39-C1 追加：最近一次失败响应里 OperationOutcome 的结构化证据——只取 FHIR issue-type 白名单 code（如 `not-found`），读不懂/未知 code 记 `UNPARSEABLE`/`UNKNOWN_ISSUE_CODE`；**绝不**取 `diagnostic`/`details.text`/`expression` 原文；无失败体为 null；**不改 `lastErrorCode`**（错误码仍由 `FHIR_HTTP_STATUS_TO_CODE` 唯一决定）',
+  evidenceBuckets:
+    'S40-C2 追加：证据码有界分桶（`{ codes, keyCount, otherCount }`）——只含**真实观测过**的码（OperationOutcome 证据码 + 分页拒绝的两个稳定码），键数上限 32、超出并入 `OTHER`；**无任何样本时为 null**（不返回 `{}`、不补零）；进程内存态、重启清零',
 };
 
 /** `/transport` window 键注释（穷举声明：10 键） */
@@ -226,6 +242,22 @@ const TRANSPORT_WINDOW_KEY_NOTES: Readonly<Record<FhirTransportWindowKey, string
   lastErrorCode: '最近一次失败的后端错误码（无失败为 null）',
   lastRequestAt: '最近一次请求时刻（ISO-8601；无请求为 null）',
 };
+
+/** 读路由查询参数 400 原因码（穷举声明：新增码缺注释即 tsc 失败） */
+const READ_QUERY_BAD_REQUEST_NOTES: Readonly<Record<ProfileReadQueryBadRequestReason, string>> = {
+  ASOF_DUPLICATE: 'asOf 重复出现（不在多个值之间裁决）',
+  ASOF_INVALID: 'asOf 不是带时区的 ISO-8601 时刻（日期-only / 无时区 / 空格分隔一律拒绝）',
+  ASOF_IN_FUTURE: 'asOf 晚于当前时刻（回溯快照不允许穿越到未来）',
+  LOOKBACK_DAYS_DUPLICATE: 'lookbackDays 重复出现',
+  LOOKBACK_DAYS_NOT_INTEGER: 'lookbackDays 不是十进制整数（小数 / 指数 / 正负号 / 空值一律拒绝）',
+  LOOKBACK_DAYS_OUT_OF_RANGE: 'lookbackDays 不在 1..3650（路由层不静默回落，回落只存在于纯函数层）',
+  LOOKBACK_DAYS_WITHOUT_ASOF: 'lookbackDays 未与 asOf 同时给出（窗口基准时点不得由服务端时钟顶替）',
+};
+
+/** 原因码 → 语义文案（单一事实源 = `PROFILE_READ_QUERY_BAD_REQUEST_TEXT`，此处只补机器码本身不带的上下文） */
+function READ_QUERY_BAD_REQUEST_REASON_TEXT(reason: ProfileReadQueryBadRequestReason): string {
+  return `${PROFILE_READ_QUERY_BAD_REQUEST_TEXT[reason]}（${READ_QUERY_BAD_REQUEST_NOTES[reason]}）`;
+}
 
 function table(headers: readonly string[], rows: readonly (readonly string[])[]): string {
   const head = `| ${headers.join(' | ')} |`;
@@ -457,6 +489,9 @@ export function renderHealthProfileContractDoc(): string {
   lines.push('  体积判据与传输层同源（8MiB 上限），只允许 JSON 且 `resourceType=OperationOutcome`；只取 `issue[].code`（白名单）与');
   lines.push('  `severity`，非白名单值一律不外传原文（未知 → `UNKNOWN_ISSUE_CODE`，非 JSON/超限/无 issue → `UNPARSEABLE`）；');
   lines.push('  进程重启归零、不持久化、不写 `audit.*`。');
+  lines.push('- `evidenceBuckets`（S40-C2 追加）是同一批观测的**分布**视图：只含真实观测过的码（`OperationOutcome` 证据码 +');
+  lines.push('  分页拒绝的 `PAGINATION_MULTIPLE_NEXT` / `PAGINATION_BUNDLE_MULTIPLE_NEXT`），键数上限 32、超出并入 `OTHER`；');
+  lines.push('  **无样本时为 null**（不返回 `{}`、不补零），与 `lastOperationOutcomeCode` 单值互不推算。');
   lines.push('');
 
   lines.push(`## 11. 读路径有界并发闸（S36-C1，追加）`);
@@ -531,6 +566,65 @@ export function renderHealthProfileContractDoc(): string {
   );
   lines.push('');
   lines.push('装配顺序：熔断在**外层**、并发闸在内层——熔断打开时连闸都不进（槽位不虚占）；真正放行的读才占用槽位。');
+  lines.push('');
+
+  lines.push('## 13. 读路由可选查询参数（`GET /api/v1/patient-profile/{patientRef}`，S40-C1 追加）');
+  lines.push('');
+  lines.push('本节为**追加章节**：§1–§11 与 §12 一字未改，信封本体仍为 9 键（`buildProfileContractEnvelope()` 未动），');
+  lines.push('`asOf` / `lookbackDays` 的契约面以 `/contract` 响应的**追加段** `readQuery` 下发（信封键序不受影响）。');
+  lines.push('');
+  lines.push(table(
+    ['参数', '口径', '不给时的行为'],
+    [
+      [
+        `\`asOf\``,
+        '带时区的 ISO-8601 时刻（`YYYY-MM-DDTHH:mm:ss[.sss](Z|±HH:MM)`）；**不得晚于当前时刻**；归一化为 UTC 后作为快照口径',
+        '快照 `asOf` 仍取请求时刻（与接入前逐字一致）',
+      ],
+      [
+        `\`lookbackDays\``,
+        `十进制整数 \`${PROFILE_READ_QUERY_LOOKBACK_MIN_DAYS}..${PROFILE_READ_QUERY_LOOKBACK_MAX_DAYS}\`；<br>必须与 \`asOf\` 同时给出；窗口 = \`asOf - lookbackDays × 86400s\``,
+        '**完全不启用**回溯：不新增任何响应段、不引入任何默认窗口',
+      ],
+    ],
+  ));
+  lines.push('');
+  lines.push(`查询参数名清单（${PROFILE_READ_QUERY_PARAMS.length} 个）：${PROFILE_READ_QUERY_PARAMS.map((p) => `\`${p}\``).join('、')}；其它未知查询参数一律忽略（不因此 400）。`);
+  lines.push('');
+  lines.push(`400 原因码字典（${PROFILE_READ_QUERY_BAD_REQUEST_REASONS.length} 个，与 \`badRequestReasons\` 同源；HTTP 400 + 业务码 \`BAD_REQUEST\`）：`);
+  lines.push('');
+  lines.push(table(
+    ['原因码', '语义'],
+    PROFILE_READ_QUERY_BAD_REQUEST_REASONS.map((reason) => [`\`${reason}\``, READ_QUERY_BAD_REQUEST_REASON_TEXT(reason)]),
+  ));
+  lines.push('');
+  lines.push('三条硬口径：');
+  lines.push('');
+  lines.push('1) **默认零变化**：两参数都不给时走原路径，响应体不新增任何键（`lookback` 段只在窗口开启时出现），r43 冻结快照逐字相等；');
+  lines.push('2) **非法入参零请求**：校验发生在**触碰数据源之前**，400 时数据源读次数为 0（loopback 请求计数可反证）；');
+  lines.push('3) **降级不静默**：路由层对越界/非整数一律 400；「回落默认 365 并记 `adjusted`」只保留在纯函数层（`healthProfileLookback.ts`），两者不混用。');
+  lines.push('');
+  lines.push('窗口段的计数口径（**不让前端重算**）：窗口开启时响应体追加 `lookback` 段，含');
+  lines.push('`enabled/asOf/lookbackDays/windowStart/adjusted/totalEntries/retainedEntries/droppedFuture/droppedOlder/retainedUndated`；');
+  lines.push('`totalEntries = retainedEntries + droppedFuture + droppedOlder`，无时间戳的条目保留并计 `retainedUndated`（不因缺时间丢数据）。');
+  lines.push('');
+
+  lines.push('## 14. 证据码有界分桶（`/transport.evidenceBuckets`，S40-C2 追加）');
+  lines.push('');
+  lines.push('落点决策（书面固定）：**追加 `/transport` 第 9 键**，不开独立端点。理由：证据码本就是传输层属性；另开端点需再注册静态路由于');
+  lines.push('`:patientRef` 之前并复刻 `patient_profile:read` 权限面，收益为负；§10 冻结的是「既有键的类型与顺序」，末尾追加单键不动任何既有键。');
+  lines.push('');
+  lines.push(table(
+    ['项', '口径'],
+    [
+      ['桶键上限', `\`${PROFILE_EVIDENCE_BUCKET_MAX_KEYS}\`（**含 \`${PROFILE_EVIDENCE_BUCKET_OTHER}\` 占的一席**：真实码键至多 ${PROFILE_EVIDENCE_BUCKET_MAX_KEYS - 1} 个，按首次观测顺序保留，其余并入 \`${PROFILE_EVIDENCE_BUCKET_OTHER}\`）`],
+      ['未登记码', `不在码表内的任意字符串**不原样入库**，直接计入 \`${PROFILE_EVIDENCE_BUCKET_OTHER}\``],
+      ['零样本', '`evidenceBuckets=null`（不返回 `{}`、不补任何 0）'],
+      ['清零时机', '进程重启 / `resetFhirTransportMetrics()`（与熔断计数同一时机）'],
+    ],
+  ));
+  lines.push('');
+  lines.push(`可入桶码全集（${profileEvidenceBucketCodes().length} 个 = OperationOutcome 证据码 + 分页拒绝码 ${profileEvidencePaginationCodes().length} 个）；因全集大于上限 ${PROFILE_EVIDENCE_BUCKET_MAX_KEYS}，\`${PROFILE_EVIDENCE_BUCKET_OTHER}\` 归并是可达路径而非摆设。`);
   lines.push('');
 
   return `${lines.join('\n')}\n`;

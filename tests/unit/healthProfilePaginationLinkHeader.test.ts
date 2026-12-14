@@ -189,11 +189,16 @@ const realFetch = globalThis.fetch;
 const hosts: string[] = [];
 
 beforeAll(() => {
-  const patchedFetch: typeof fetch = (input, init) => {
-    const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    hosts.push(new URL(raw).hostname);
-    return realFetch(input, init);
-  };
+  // 只代理请求入口并记录目标主机；Bun 的 fetch 还带 `preconnect` 静态方法，原样转交真实实现
+  // （不伪造 no-op，也不做 `as typeof fetch` 的断言掩盖）。
+  const patchedFetch = Object.assign(
+    (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<Response> => {
+      const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      hosts.push(new URL(raw).hostname);
+      return realFetch(input, init);
+    },
+    { preconnect: realFetch.preconnect },
+  );
   globalThis.fetch = patchedFetch;
 });
 
@@ -292,6 +297,10 @@ describe('S39-C2 分页 Link 头（loopback 全栈）', () => {
     const body = (await res.json()) as Envelope<unknown>;
     expect(body.message).toContain('[PAGINATION_MULTIPLE_NEXT]');
     expect(mock.requests.length).toBe(1);
+    // S40-C2：分页拒绝码经 loopback 全栈真实落入证据桶（不是构造入参喂进去的）
+    const report = await transport();
+    expect(report.evidenceBuckets?.codes).toEqual({ PAGINATION_MULTIPLE_NEXT: 1 });
+    expect(report.evidenceBuckets?.keyCount).toBe(1);
   });
 
   it('④ 畸形 Link 头 → 视作单页（不跟随、不修补）', async () => {
@@ -321,6 +330,8 @@ describe('S39-C2 分页 Link 头（loopback 全栈）', () => {
     const body = (await res.json()) as Envelope<unknown>;
     expect(body.message).toContain('[PAGINATION_BUNDLE_MULTIPLE_NEXT]');
     expect(mock.requests.length).toBe(1);
+    const report = await transport();
+    expect(report.evidenceBuckets?.codes).toEqual({ PAGINATION_BUNDLE_MULTIPLE_NEXT: 1 });
   });
 });
 

@@ -145,11 +145,16 @@ const realFetch = globalThis.fetch;
 const hosts: string[] = [];
 
 beforeAll(() => {
-  const patchedFetch: typeof fetch = (input, init) => {
-    const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    hosts.push(new URL(raw).hostname);
-    return realFetch(input, init);
-  };
+  // 只代理请求入口并记录目标主机；Bun 的 fetch 还带 `preconnect` 静态方法，原样转交真实实现
+  // （不伪造 no-op，也不做 `as typeof fetch` 的断言掩盖）。
+  const patchedFetch = Object.assign(
+    (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<Response> => {
+      const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      hosts.push(new URL(raw).hostname);
+      return realFetch(input, init);
+    },
+    { preconnect: realFetch.preconnect },
+  );
   globalThis.fetch = patchedFetch;
 });
 

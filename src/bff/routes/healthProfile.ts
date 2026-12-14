@@ -15,6 +15,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildHealthProfile } from '../agents/healthProfile.js';
+import { buildProfileWithLookback, type ProfileLookbackStats } from '../agents/healthProfileLookback.js';
+import { buildProfileReadQueryContract, resolveProfileReadQuery } from '../agents/healthProfileReadQuery.js';
 import { resolveFhirMappingMode } from '../agents/healthProfileEnforce.js';
 import { assertSnapshotMatchesContract, buildProfileContractEnvelope } from '../agents/healthProfileContract.js';
 import {
@@ -215,20 +217,50 @@ export const healthProfileRoutes: RouteDef[] = [
       }
 
       const mappingMode = resolveFhirMappingMode();
+      // S40-C1：可选查询参数在**触碰数据源之前**校验（非法入参零请求，loopback mock 计数可反证）。
+      // 两个参数都不给时 resolution 为 { asOf: null, lookbackDays: null }，后续走原路径。
+      const readQuery = resolveProfileReadQuery(c.query);
+      if (!readQuery.ok) {
+        recordProfileAccess(c, {
+          patientRef,
+          outcome: 'BAD_REQUEST',
+          occurredAt: new Date().toISOString(),
+          asOf: '',
+          source: 'unknown',
+          mappingMode,
+        });
+        return json(
+          fail(ErrorCode.BAD_REQUEST, `查询参数非法[${readQuery.reason}]：${readQuery.detail}`, c.traceId),
+          400,
+        );
+      }
+
       try {
         const source = defaultHealthProfileSource();
         const read = await source.read(patientRef);
-        const asOf = new Date().toISOString();
-        recordProfileReadOutcome('OK', asOf);
-        const snapshot = buildHealthProfile(read.bundle, {
-          asOf,
-          mapping: mappingMode,
-        });
+        const nowIso = new Date().toISOString();
+        // 查询给了 asOf → 快照口径取该时点（已校验非未来）；不给 → 仍取请求时刻（与接入前逐字一致）
+        const asOf = readQuery.asOf ?? nowIso;
+        recordProfileReadOutcome('OK', nowIso);
+        // S40-C1：只有真的给了 lookbackDays 才走回溯组合器；否则直接 buildHealthProfile（原路径零旁路）
+        let snapshot: ReturnType<typeof buildHealthProfile>;
+        let lookback: ProfileLookbackStats | null = null;
+        if (readQuery.lookbackDays !== null) {
+          const built = buildProfileWithLookback(read.bundle, {
+            asOf,
+            mapping: mappingMode,
+            lookbackDays: readQuery.lookbackDays,
+          });
+          snapshot = built.snapshot;
+          lookback = built.stats;
+        } else {
+          snapshot = buildHealthProfile(read.bundle, { asOf, mapping: mappingMode });
+        }
         assertSnapshotMatchesContract(snapshot);
         recordProfileAccess(c, {
           patientRef,
           outcome: 'OK',
-          occurredAt: asOf,
+          occurredAt: nowIso,
           asOf,
           source: read.kind,
           mappingMode,
@@ -242,6 +274,8 @@ export const healthProfileRoutes: RouteDef[] = [
               // S29-C2：行数统计（服务端算 nearLimit），内存源为 null；快照 12 键与信封 9 键不变
               read: read.stats ?? null,
               snapshot,
+              // S40-C1：只有窗口开启时才出现该段（默认路径响应体与接入前逐字相等，不新增任何键）
+              ...(lookback === null ? {} : { lookback }),
             },
             'ok',
             c.traceId,
@@ -384,7 +418,11 @@ export const healthProfileContractRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
       if (denied) return denied;
-      return json(ok(buildProfileContractEnvelope(), 'ok', c.traceId));
+      // S40-C1：查询参数面（`asOf` / `lookbackDays` + 400 原因码）作为**追加段**下发。
+      // 信封本体仍为 9 键（`buildProfileContractEnvelope()` 不动），因此 §8 冻结句与前 177 行指纹逐字不变。
+      return json(
+        ok({ ...buildProfileContractEnvelope(), readQuery: buildProfileReadQueryContract() }, 'ok', c.traceId),
+      );
     },
   },
 ];

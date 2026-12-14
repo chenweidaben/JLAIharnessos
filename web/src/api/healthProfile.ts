@@ -95,20 +95,66 @@ export interface ProfileContractEnvelope {
   mappingMode: 'off' | 'enforce';
   /** 标签 registry 版本（与后端 `PROFILE_LABEL_REGISTRY_VERSION` 同源） */
   labelRegistryVersion: string;
+  /** S40-C1：查询参数面（仅在 `/contract` 探针响应里出现；快照响应内的 `contract` 仍为 9 键信封） */
+  readQuery?: {
+    params: string[];
+    lookbackRange: { minDays: number; maxDays: number };
+    requiresAsOfForLookback: boolean;
+    badRequestReasons: string[];
+  };
 }
 
 export interface PatientProfileResponse {
-  source: 'memory' | 'test-db-readonly';
+  source: 'memory' | 'test-db-readonly' | 'fhir-gateway';
   realDataSourceConnected: boolean;
   contract: ProfileContractEnvelope;
   snapshot: HealthProfileSnapshot;
   /** S29-C2：服务端行数统计（内存源为 null）；nearLimit 由服务端判定，前端不做阈值计算 */
   read?: { rows: number; maxRows: number; nearLimit: boolean } | null;
+  /** S40-C1：仅当请求带 `lookbackDays` 时出现（服务端算好计数，前端不重算、不补零） */
+  lookback?: ProfileLookbackStats | null;
+}
+
+/**
+ * S40-C1：回溯窗口段（**只在与 `asOf`+`lookbackDays` 一起请求时出现**）。
+ * `totalEntries = retainedEntries + droppedFuture + droppedOlder`；无时间戳条目保留并计 `retainedUndated`。
+ */
+export interface ProfileLookbackStats {
+  enabled: boolean;
+  asOf: string;
+  lookbackDays: number | null;
+  windowStart: string | null;
+  adjusted: boolean;
+  totalEntries: number;
+  retainedEntries: number;
+  droppedFuture: number;
+  droppedOlder: number;
+  retainedUndated: number;
+}
+
+/** 读路由可选查询参数（不给时服务端走原路径，不引入任何默认窗口） */
+export interface PatientProfileReadQuery {
+  /** 带时区的 ISO-8601 时刻；服务端拒绝未来值（400 ASOF_IN_FUTURE） */
+  asOf?: string;
+  /** 1..3650 的整数；必须与 `asOf` 同时给（服务端 400 LOOKBACK_DAYS_WITHOUT_ASOF） */
+  lookbackDays?: number;
 }
 
 /** 读取患者维度只读画像快照（服务端已做权限码与契约自检） */
-export function getPatientProfile(patientRef: string, signal?: AbortSignal): Promise<PatientProfileResponse> {
-  return get<PatientProfileResponse>(`/api/v1/patient-profile/${encodeURIComponent(patientRef)}`, undefined, signal);
+export function getPatientProfile(
+  patientRef: string,
+  signal?: AbortSignal,
+  query?: PatientProfileReadQuery,
+): Promise<PatientProfileResponse> {
+  const search = new URLSearchParams();
+  if (query?.asOf !== undefined) search.set('asOf', query.asOf);
+  if (query?.lookbackDays !== undefined) search.set('lookbackDays', String(query.lookbackDays));
+  const suffix = search.size === 0 ? '' : `?${search.toString()}`;
+  return get<PatientProfileResponse>(
+    `/api/v1/patient-profile/${encodeURIComponent(patientRef)}${suffix}`,
+    undefined,
+    signal,
+  );
 }
 
 /** 契约探针（不需要患者数据；用于前端自检契约字段集是否与后端一致） */
@@ -240,6 +286,18 @@ export interface ProfileFhirTransportReport {
    * 无失败体为 null。**只作补充证据**，错误码仍以 `lastErrorCode` 为准。
    */
   lastOperationOutcomeCode: string | null;
+  /**
+   * S40-C2：证据码有界分桶（服务端算好；只含真实观测过的码，键数上限 32、溢出并 `OTHER`）。
+   * **无样本时为 null**：本卡片据此整段不渲染，绝不补 0 或显示「0 次」。
+   */
+  evidenceBuckets?: ProfileEvidenceBucketView | null;
+}
+
+/** S40-C2：证据码分桶视图（`codes` 计数 ≥1；前缀/语义全部由服务端决定，前端只格式化） */
+export interface ProfileEvidenceBucketView {
+  codes: Record<string, number>;
+  keyCount: number;
+  otherCount: number;
 }
 
 export type ProfileSourceLoadResult = { ok: true; report: ProfileSourceDescriptorView } | ProfileFailure;

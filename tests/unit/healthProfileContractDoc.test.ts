@@ -257,16 +257,17 @@ describe('S36-C3 契约文档 · 既有 177 行逐字冻结 + 两新端点章节
     for (const code of PROFILE_SOURCE_DESCRIPTOR_REASON_CODES) expect(doc).toContain(`| \`${code}\` |`);
   });
 
-  it('§10 /transport：report 8 键（S37-C2/S38-C2 四键 + S39-C1 第 8 键均末尾追加）+ window 10 键入文档，运行时键集逐字相等', () => {
+  it('§10 /transport：report 9 键（S37-C2/S38-C2 四键 + S39-C1 第 8 + S40-C2 第 9 均末尾追加）+ window 10 键入文档，运行时键集逐字相等', () => {
     const doc = readDoc();
     FHIR_TRANSPORT_REPORT_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
     FHIR_TRANSPORT_WINDOW_KEYS.forEach((key, i) => expect(doc).toContain(`| ${i + 1} | \`${key}\` |`));
-    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(8);
+    expect(FHIR_TRANSPORT_REPORT_KEYS.length).toBe(9);
     expect(FHIR_TRANSPORT_REPORT_KEYS.slice(0, 5)).toEqual(['available', 'reason', 'window', 'breakerOpen', 'breakerOpenedAt']);
     expect(FHIR_TRANSPORT_REPORT_KEYS.slice(5)).toEqual([
       'breakerOpenCount',
       'breakerHalfOpenSuccess',
       'lastOperationOutcomeCode',
+      'evidenceBuckets',
     ]);
     expect(FHIR_TRANSPORT_WINDOW_KEYS.length).toBe(10);
 

@@ -82,7 +82,6 @@ export interface OperationOutcomeSummary {
   readonly unknownIssueCodes: number;
 }
 
-const MAX_SUMMARY_BYTES = FHIR_HTTP_MAX_BODY_BYTES;
 const utf8 = new TextEncoder();
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,7 +104,10 @@ function severityOf(value: unknown): OperationOutcomeSeverity | null {
  * 只看 `resourceType`、`issue`（数组长度）、`issue[0].code`、`issue[0].severity`，以及其余 issue 的 `code` **是否为白名单成员**
  * （只做成员判断，不保存任何值）。**绝不**读取/返回 `diagnostic`、`details`、`expression` 或任何自由文本字段。
  */
-export function parseOperationOutcome(bodyText: string, maxBytes: number = MAX_SUMMARY_BYTES): OperationOutcomeSummary {
+export function parseOperationOutcome(
+  bodyText: string,
+  maxBytes: number = FHIR_HTTP_MAX_BODY_BYTES,
+): OperationOutcomeSummary {
   if (typeof bodyText !== 'string' || bodyText === '') return unparseable();
   if (utf8.encode(bodyText).length > maxBytes) return unparseable();
   let parsed: unknown;

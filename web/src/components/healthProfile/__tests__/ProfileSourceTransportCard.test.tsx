@@ -256,3 +256,108 @@ describe('S35-C1 数据源与传输健康卡', () => {
     expect(container.textContent ?? '').toContain('尚未加载');
   });
 });
+
+describe('S40-C2/C3 证据码只读联动（有值才展示，绝不补假值）', () => {
+  it('有值：最近失败证据码 + 分桶逐码计数原样展示（前端不重算、不合计）', () => {
+    const { container } = renderCard({
+      transport: {
+        ok: true,
+        report: makeTransport({
+          lastOperationOutcomeCode: 'forbidden',
+          evidenceBuckets: { codes: { forbidden: 2, 'not-found': 1, OTHER: 3 }, keyCount: 3, otherCount: 3 },
+        }),
+      },
+    });
+
+    expect(screen.getByTestId('profile-transport-evidence')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-transport-last-evidence-code')).toHaveTextContent('forbidden');
+    // 逐码逐项原样：3 个键 = 3 条，计数与键名与入参逐字一致
+    const entries = screen.getAllByTestId('profile-transport-evidence-entry');
+    expect(entries.map((node) => node.getAttribute('data-code'))).toEqual(['forbidden', 'not-found', 'OTHER']);
+    expect(entries.map((node) => (node.textContent ?? '').replace(/\s+/g, ' ').trim())).toEqual([
+      'forbidden 2 次',
+      'not-found 1 次',
+      'OTHER 3 次',
+    ]);
+    // 反向：不得出现任何求和假值（2+1+3=6 只是服务端 otherCount，不得被拼成总量文案）
+    expect(textOf(container)).not.toContain('共 6');
+    expect(textOf(container)).not.toContain('合计');
+  });
+
+  it('空桶（null）且无最近证据 → 整段不渲染，无「0 次」「无证据」占位', () => {
+    const { container } = renderCard({
+      transport: { ok: true, report: makeTransport({ lastOperationOutcomeCode: null, evidenceBuckets: null }) },
+    });
+
+    expect(screen.queryByTestId('profile-transport-evidence')).toBeNull();
+    expect(screen.queryByTestId('profile-transport-last-evidence')).toBeNull();
+    expect(screen.queryByTestId('profile-transport-evidence-buckets')).toBeNull();
+    expect(textOf(container)).not.toContain('0 次');
+    expect(textOf(container)).not.toContain('最近失败证据码');
+    expect(textOf(container)).not.toContain('证据码分布');
+  });
+
+  it('桶存在但计数全为 0（异常载荷）→ 条目被过滤，整段不渲染，不出现「0 次」', () => {
+    const { container } = renderCard({
+      transport: {
+        ok: true,
+        report: makeTransport({
+          lastOperationOutcomeCode: null,
+          evidenceBuckets: { codes: { forbidden: 0, OTHER: 0 }, keyCount: 2, otherCount: 0 },
+        }),
+      },
+    });
+
+    expect(screen.queryByTestId('profile-transport-evidence')).toBeNull();
+    expect(screen.queryAllByTestId('profile-transport-evidence-entry')).toHaveLength(0);
+    expect(textOf(container)).not.toContain('0 次');
+  });
+
+  it('无样本态（window=null）：即使报告携证据码也不渲染证据段（三态段完全不出）', () => {
+    for (const reason of ['transport-not-assembled', 'no-transport-samples'] as const) {
+      const { container, unmount } = renderCard({
+        transport: {
+          ok: true,
+          report: makeTransport({
+            available: false,
+            reason,
+            window: null,
+            lastOperationOutcomeCode: 'forbidden',
+            evidenceBuckets: { codes: { forbidden: 1 }, keyCount: 1, otherCount: 0 },
+          }),
+        },
+      });
+      expect(container.querySelector('[data-testid="profile-transport-evidence"]')).toBeNull();
+      expect(textOf(container)).not.toContain('最近失败证据码');
+      unmount();
+    }
+  });
+
+  it('只有最近证据码、无分桶（上游未升级）→ 只渲染单码行，分布段不出现', () => {
+    renderCard({
+      transport: { ok: true, report: makeTransport({ lastOperationOutcomeCode: 'UNPARSEABLE', evidenceBuckets: null }) },
+    });
+
+    expect(screen.getByTestId('profile-transport-last-evidence-code')).toHaveTextContent('UNPARSEABLE');
+    expect(screen.queryByTestId('profile-transport-evidence-buckets')).toBeNull();
+  });
+
+  it('敏感字面断言：证据段文本不含令牌/请求头/诊断原文等字样', () => {
+    const { container } = renderCard({
+      transport: {
+        ok: true,
+        report: makeTransport({
+          lastOperationOutcomeCode: 'throttled',
+          evidenceBuckets: { codes: { throttled: 4, OTHER: 1 }, keyCount: 2, otherCount: 1 },
+        }),
+      },
+    });
+
+    const text = textOf(container);
+    for (const forbidden of ['TOKEN', 'Bearer', 'Authorization', 'diagnostic', '诊断原文：']) {
+      expect(text.includes(forbidden)).toBe(false);
+    }
+    // 正面口径仍在：白名单枚举 + 不补 0
+    expect(text).toContain('服务端白名单枚举，不含诊断原文');
+  });
+});

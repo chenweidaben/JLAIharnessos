@@ -33,6 +33,7 @@ import {
   sanitizeUrlForMessage,
 } from './healthProfileFhirTransport.js';
 import { markFhirTransportAssembled, recordFhirTransportOperationOutcome } from './healthProfileFhirTransportMetrics.js';
+import { recordProfileEvidenceBucket } from './healthProfileEvidenceBuckets.js';
 import { operationOutcomeEvidenceCode, parseOperationOutcome } from './healthProfileOperationOutcome.js';
 import {
   type HealthProfileBundleRead,
@@ -468,7 +469,14 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
       }
       const pageEntries = asEntryList(bundle.entry);
       entries.push(...pageEntries);
-      nextUrl = resolveNextPageUrl(bundle, nextUrl, response.linkHeader ?? null);
+      // S40-C2：分页拒绝码进入有界分桶（只在被拒时记录；拒绝即抛，绝不静默丢一页）。
+      // 纯函数 `resolveNextPageUrl` 保持无副作用，计数只在这里做（唯一调用点）。
+      try {
+        nextUrl = resolveNextPageUrl(bundle, nextUrl, response.linkHeader ?? null);
+      } catch (error) {
+        recordPaginationEvidenceBucket(error);
+        throw error;
+      }
       pageIndex += 1;
     }
 
@@ -479,6 +487,23 @@ export class FhirGatewayHealthProfileSource implements HealthProfileSourcePort {
       realDataSourceConnected: false,
       stats: null,
     };
+  }
+}
+
+/**
+ * S40-C2：把「分页拒绝」这一次失败计入证据桶。
+ *
+ * 只在错误消息里**命中固定原因码标记**时记录（两个码来自 `healthProfileFhirTransport.ts` 常量，
+ * 不按自由文本匹配）；其它异常原样放过。记录的是码表内的稳定原因码，不是 URL 或任何请求内容。
+ */
+function recordPaginationEvidenceBucket(error: unknown): void {
+  if (!isHealthProfileSourceError(error) || error.code !== 'PROFILE_READ_QUERY') return;
+  const message = error.message;
+  for (const reason of [FHIR_PAGINATION_MULTIPLE_NEXT_REASON, FHIR_PAGINATION_BUNDLE_MULTIPLE_NEXT_REASON]) {
+    if (message.includes(`[${reason}]`)) {
+      recordProfileEvidenceBucket(reason);
+      return;
+    }
   }
 }
 

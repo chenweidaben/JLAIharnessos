@@ -240,9 +240,61 @@ function TransportSegment({ result }: { result: ProfileTransportLoadResult }) {
           )}
         </Space>
       )}
+      <EvidenceSegment report={report} />
       <Text type="secondary">
-        口径：十个传输计数均由传输层真实路径累加（分页后续页计入 hops 与 requests），前端只展示、不求和、不换算；进程重启后清零（内存态），不做持久化。熔断累计两项仅在真实发生后追加展示，未启用/未发生时整行不渲染，不用 0 占位。
+        口径：十个传输计数均由传输层真实路径累加（分页后续页计入 hops 与 requests），前端只展示、不求和、不换算；进程重启后清零（内存态），不做持久化。熔断累计两项与证据码仅在真实发生后追加展示，未启用/未发生时整行不渲染，不用 0 占位。
       </Text>
+    </Space>
+  );
+}
+
+/** 证据码桶里允许直接上屏的条目（过滤 0/非正计数；被判空的对象整体不渲染） */
+function visibleEvidenceEntries(report: ProfileFhirTransportReport): [string, number][] {
+  const buckets = report.evidenceBuckets ?? null;
+  if (buckets === null) return [];
+  return Object.entries(buckets.codes ?? {}).filter(([, count]) => Number.isFinite(count) && count > 0);
+}
+
+/**
+ * S40-C2：证据码只读段（最近一次证据 + 有界分桶）。
+ *
+ * 硬约束：
+ *  - 只**格式化**服务端返回的码与计数，不重算、不求和、不推断；
+ *  - `lastOperationOutcomeCode` 为 null 且分桶为空 → **整段不渲染**（页面不出现「0 次」「无证据」占位）；
+ *  - 计数为 0 的桶被过滤，绝不渲染「0 次」；`evidenceBuckets` 缺失/为 null 视作空。
+ */
+function EvidenceSegment({ report }: { report: ProfileFhirTransportReport }) {
+  const lastCode = report.lastOperationOutcomeCode;
+  const entries = visibleEvidenceEntries(report);
+  if ((lastCode === null || lastCode === '') && entries.length === 0) return null;
+
+  return (
+    <Space direction="vertical" size={4} style={{ width: '100%' }} data-testid="profile-transport-evidence">
+      {(lastCode !== null && lastCode !== '') && (
+        <Text data-testid="profile-transport-last-evidence">
+          最近失败证据码：
+          <Text code strong data-testid="profile-transport-last-evidence-code">
+            {lastCode}
+          </Text>
+          <Text type="secondary">（服务端白名单枚举，不含诊断原文）</Text>
+        </Text>
+      )}
+      {entries.length > 0 && (
+        <Text data-testid="profile-transport-evidence-buckets">
+          证据码分布：
+          <Space size={12} wrap>
+            {entries.map(([code, count]) => (
+              <Text key={code} data-testid="profile-transport-evidence-entry" data-code={code}>
+                <Text code strong>
+                  {code}
+                </Text>
+                <Text strong> {count}</Text>
+                <Text type="secondary"> 次</Text>
+              </Text>
+            ))}
+          </Space>
+        </Text>
+      )}
     </Space>
   );
 }

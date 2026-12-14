@@ -24,6 +24,12 @@
 
 import type { HealthProfileSourceErrorCode } from './healthProfileSource.js';
 import { mapFhirHttpStatus } from './healthProfileFhirTransport.js';
+import {
+  getProfileEvidenceBucketReport,
+  recordProfileEvidenceBucket,
+  resetProfileEvidenceBuckets,
+  type ProfileEvidenceBucketReport,
+} from './healthProfileEvidenceBuckets.js';
 import { getDefaultProfileReadBreakerView } from './healthProfileReadBreaker.js';
 
 /** 只有这两种「不可用」原因：未装配 / 已装配但无样本（不可用时不返回任何计数） */
@@ -60,10 +66,17 @@ export interface FhirTransportReport {
    * 没有失败体可解析时为 null。**不改 `lastErrorCode` 语义**：错误码仍由 `FHIR_HTTP_STATUS_TO_CODE` 唯一决定。
    */
   readonly lastOperationOutcomeCode: string | null;
+  /**
+   * S40-C2：证据码有界分桶（`OperationOutcome` 证据码 + 分页拒绝码，键数上限 32，超出并入 `OTHER`）。
+   * **无任何样本时为 null**（不返回 `{}`、不补零）；进程内存态，重启清零。
+   * 落点决策：追加 `/transport` 末尾单键，不开独立端点（理由见 `healthProfileEvidenceBuckets.ts` 头注释）。
+   */
+  readonly evidenceBuckets: ProfileEvidenceBucketReport | null;
 }
 
 /**
- * report 顶层键（S36-C3：契约文档同源清单，顺序即响应键序；S37-C2 **只**在末尾追加两键）。
+ * report 顶层键（S36-C3：契约文档同源清单，顺序即响应键序；S37-C2/S38-C2/S39-C1 **只**在末尾追加；
+ * S40-C2 第 9 键 `evidenceBuckets` 同样只追加，前 8 键类型与顺序不动）。
  * 双向守护：清单与接口键互相穷举，任一侧加键不加清单即编译失败。
  */
 export const FHIR_TRANSPORT_REPORT_KEYS = [
@@ -75,6 +88,7 @@ export const FHIR_TRANSPORT_REPORT_KEYS = [
   'breakerOpenCount',
   'breakerHalfOpenSuccess',
   'lastOperationOutcomeCode',
+  'evidenceBuckets',
 ] as const;
 export type FhirTransportReportKey = (typeof FHIR_TRANSPORT_REPORT_KEYS)[number];
 
@@ -87,6 +101,7 @@ const _FHIR_TRANSPORT_REPORT_KEY_GUARD: Record<keyof FhirTransportReport, FhirTr
   breakerOpenCount: 'breakerOpenCount',
   breakerHalfOpenSuccess: 'breakerHalfOpenSuccess',
   lastOperationOutcomeCode: 'lastOperationOutcomeCode',
+  evidenceBuckets: 'evidenceBuckets',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_GUARD;
 
@@ -99,6 +114,7 @@ const _FHIR_TRANSPORT_REPORT_KEY_REVERSE: Record<FhirTransportReportKey, keyof F
   breakerOpenCount: 'breakerOpenCount',
   breakerHalfOpenSuccess: 'breakerHalfOpenSuccess',
   lastOperationOutcomeCode: 'lastOperationOutcomeCode',
+  evidenceBuckets: 'evidenceBuckets',
 };
 void _FHIR_TRANSPORT_REPORT_KEY_REVERSE;
 
@@ -178,11 +194,12 @@ let window = emptyWindow();
 /** S39-C1：最近一次 OperationOutcome 证据码（进程内存态；只存枚举级短串，绝不存原文） */
 let lastOperationOutcomeCode: string | null = null;
 
-/** 测试/装配工厂用：清空并回到「未装配」态 */
+/** 测试/装配工厂用：清空并回到「未装配」态（证据桶同一时机清零，避免跨用例串桶） */
 export function resetFhirTransportMetrics(): void {
   assembled = false;
   window = emptyWindow();
   lastOperationOutcomeCode = null;
+  resetProfileEvidenceBuckets();
 }
 
 /** 端口工厂成功装配 `fhir-gateway` 且配置合法时调用（唯一入口） */
@@ -223,6 +240,8 @@ export function recordFhirTransportFailure(kind: FhirTransportFailureKind, error
 /** 记录一次 OperationOutcome 证据码（唯一入口；调用方只能是传输/端口层，不接受外部自报） */
 export function recordFhirTransportOperationOutcome(code: string): void {
   lastOperationOutcomeCode = code;
+  // S40-C2：同一次观测同时计入有界分桶（单值展示 + 分布统计，两者互不推算）
+  recordProfileEvidenceBucket(code);
 }
 
 export function getFhirTransportReport(): FhirTransportReport {
@@ -230,7 +249,12 @@ export function getFhirTransportReport(): FhirTransportReport {
   const withBreaker = (
     report: Omit<
       FhirTransportReport,
-      'breakerOpen' | 'breakerOpenedAt' | 'breakerOpenCount' | 'breakerHalfOpenSuccess' | 'lastOperationOutcomeCode'
+      | 'breakerOpen'
+      | 'breakerOpenedAt'
+      | 'breakerOpenCount'
+      | 'breakerHalfOpenSuccess'
+      | 'lastOperationOutcomeCode'
+      | 'evidenceBuckets'
     >,
   ): FhirTransportReport => ({
     ...report,
@@ -239,6 +263,7 @@ export function getFhirTransportReport(): FhirTransportReport {
     breakerOpenCount: breaker.breakerOpenCount,
     breakerHalfOpenSuccess: breaker.breakerHalfOpenSuccess,
     lastOperationOutcomeCode,
+    evidenceBuckets: getProfileEvidenceBucketReport(),
   });
   if (!assembled) return withBreaker({ available: false, reason: 'transport-not-assembled', window: null });
   if (window.requests === 0) return withBreaker({ available: false, reason: 'no-transport-samples', window: null });

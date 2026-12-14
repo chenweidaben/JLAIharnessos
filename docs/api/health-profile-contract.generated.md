@@ -225,7 +225,7 @@ reasonCode 码表（13 个，与 runbook 值班处置节同口径）：
 
 ## 10. 传输层可观测端点（`GET /api/v1/patient-profile/transport`，S36-C3 追加）
 
-report 顶层键（8 个，顺序即契约）：
+report 顶层键（9 个，顺序即契约）：
 
 | # | 键 | 说明 |
 | --- | --- | --- |
@@ -237,6 +237,7 @@ report 顶层键（8 个，顺序即契约）：
 | 6 | `breakerOpenCount` | S38-C2 追加：熔断累计打开次数（closed→open、half-open→open 各 +1；off 时恒 0，进程重启清零） |
 | 7 | `breakerHalfOpenSuccess` | S38-C2 追加：半开探测成功并闭合的累计次数（off 时恒 0；与 breakerOpenCount 分开计数，不互相推算） |
 | 8 | `lastOperationOutcomeCode` | S39-C1 追加：最近一次失败响应里 OperationOutcome 的结构化证据——只取 FHIR issue-type 白名单 code（如 `not-found`），读不懂/未知 code 记 `UNPARSEABLE`/`UNKNOWN_ISSUE_CODE`；**绝不**取 `diagnostic`/`details.text`/`expression` 原文；无失败体为 null；**不改 `lastErrorCode`**（错误码仍由 `FHIR_HTTP_STATUS_TO_CODE` 唯一决定） |
+| 9 | `evidenceBuckets` | S40-C2 追加：证据码有界分桶（`{ codes, keyCount, otherCount }`）——只含**真实观测过**的码（OperationOutcome 证据码 + 分页拒绝的两个稳定码），键数上限 32、超出并入 `OTHER`；**无任何样本时为 null**（不返回 `{}`、不补零）；进程内存态、重启清零 |
 
 window 键（10 个，顺序即契约）：
 
@@ -271,6 +272,9 @@ window 键（10 个，顺序即契约）：
   体积判据与传输层同源（8MiB 上限），只允许 JSON 且 `resourceType=OperationOutcome`；只取 `issue[].code`（白名单）与
   `severity`，非白名单值一律不外传原文（未知 → `UNKNOWN_ISSUE_CODE`，非 JSON/超限/无 issue → `UNPARSEABLE`）；
   进程重启归零、不持久化、不写 `audit.*`。
+- `evidenceBuckets`（S40-C2 追加）是同一批观测的**分布**视图：只含真实观测过的码（`OperationOutcome` 证据码 +
+  分页拒绝的 `PAGINATION_MULTIPLE_NEXT` / `PAGINATION_BUNDLE_MULTIPLE_NEXT`），键数上限 32、超出并入 `OTHER`；
+  **无样本时为 null**（不返回 `{}`、不补零），与 `lastOperationOutcomeCode` 单值互不推算。
 
 ## 11. 读路径有界并发闸（S36-C1，追加）
 
@@ -311,4 +315,52 @@ window 键（10 个，顺序即契约）：
 拒绝语义：固定原因码 `BREAKER_OPEN`，HTTP 503 + 业务码 `SERVICE_NOT_READY`（响应文案带 `[BREAKER_OPEN]` 标记）；独立错误类型 `ProfileReadBreakerOpenError`，**不并入** §4 六类读取原因码，`byReason`（§7）零污染、读指标不计次。
 
 装配顺序：熔断在**外层**、并发闸在内层——熔断打开时连闸都不进（槽位不虚占）；真正放行的读才占用槽位。
+
+## 13. 读路由可选查询参数（`GET /api/v1/patient-profile/{patientRef}`，S40-C1 追加）
+
+本节为**追加章节**：§1–§11 与 §12 一字未改，信封本体仍为 9 键（`buildProfileContractEnvelope()` 未动），
+`asOf` / `lookbackDays` 的契约面以 `/contract` 响应的**追加段** `readQuery` 下发（信封键序不受影响）。
+
+| 参数 | 口径 | 不给时的行为 |
+| --- | --- | --- |
+| `asOf` | 带时区的 ISO-8601 时刻（`YYYY-MM-DDTHH:mm:ss[.sss](Z|±HH:MM)`）；**不得晚于当前时刻**；归一化为 UTC 后作为快照口径 | 快照 `asOf` 仍取请求时刻（与接入前逐字一致） |
+| `lookbackDays` | 十进制整数 `1..3650`；<br>必须与 `asOf` 同时给出；窗口 = `asOf - lookbackDays × 86400s` | **完全不启用**回溯：不新增任何响应段、不引入任何默认窗口 |
+
+查询参数名清单（2 个）：`asOf`、`lookbackDays`；其它未知查询参数一律忽略（不因此 400）。
+
+400 原因码字典（7 个，与 `badRequestReasons` 同源；HTTP 400 + 业务码 `BAD_REQUEST`）：
+
+| 原因码 | 语义 |
+| --- | --- |
+| `ASOF_DUPLICATE` | asOf 只允许出现一次（重复参数无法在多个值之间裁决）（asOf 重复出现（不在多个值之间裁决）） |
+| `ASOF_INVALID` | asOf 必须是带时区的 ISO-8601 时刻，例如 2026-12-13T10:00:00Z 或 2026-12-13T18:00:00+08:00（asOf 不是带时区的 ISO-8601 时刻（日期-only / 无时区 / 空格分隔一律拒绝）） |
+| `ASOF_IN_FUTURE` | asOf 不得晚于当前时刻（回溯快照不允许穿越到未来）（asOf 晚于当前时刻（回溯快照不允许穿越到未来）） |
+| `LOOKBACK_DAYS_DUPLICATE` | lookbackDays 只允许出现一次（lookbackDays 重复出现） |
+| `LOOKBACK_DAYS_NOT_INTEGER` | lookbackDays 必须是十进制整数（不接受小数、指数、正负号或空值）（lookbackDays 不是十进制整数（小数 / 指数 / 正负号 / 空值一律拒绝）） |
+| `LOOKBACK_DAYS_OUT_OF_RANGE` | lookbackDays 必须落在 1..3650（路由层不静默回落，回落只存在于纯函数层）（lookbackDays 不在 1..3650（路由层不静默回落，回落只存在于纯函数层）） |
+| `LOOKBACK_DAYS_WITHOUT_ASOF` | lookbackDays 必须与 asOf 同时提供（窗口基准时点不得由服务端时钟顶替）（lookbackDays 未与 asOf 同时给出（窗口基准时点不得由服务端时钟顶替）） |
+
+三条硬口径：
+
+1) **默认零变化**：两参数都不给时走原路径，响应体不新增任何键（`lookback` 段只在窗口开启时出现），r43 冻结快照逐字相等；
+2) **非法入参零请求**：校验发生在**触碰数据源之前**，400 时数据源读次数为 0（loopback 请求计数可反证）；
+3) **降级不静默**：路由层对越界/非整数一律 400；「回落默认 365 并记 `adjusted`」只保留在纯函数层（`healthProfileLookback.ts`），两者不混用。
+
+窗口段的计数口径（**不让前端重算**）：窗口开启时响应体追加 `lookback` 段，含
+`enabled/asOf/lookbackDays/windowStart/adjusted/totalEntries/retainedEntries/droppedFuture/droppedOlder/retainedUndated`；
+`totalEntries = retainedEntries + droppedFuture + droppedOlder`，无时间戳的条目保留并计 `retainedUndated`（不因缺时间丢数据）。
+
+## 14. 证据码有界分桶（`/transport.evidenceBuckets`，S40-C2 追加）
+
+落点决策（书面固定）：**追加 `/transport` 第 9 键**，不开独立端点。理由：证据码本就是传输层属性；另开端点需再注册静态路由于
+`:patientRef` 之前并复刻 `patient_profile:read` 权限面，收益为负；§10 冻结的是「既有键的类型与顺序」，末尾追加单键不动任何既有键。
+
+| 项 | 口径 |
+| --- | --- |
+| 桶键上限 | `32`（**含 `OTHER` 占的一席**：真实码键至多 31 个，按首次观测顺序保留，其余并入 `OTHER`） |
+| 未登记码 | 不在码表内的任意字符串**不原样入库**，直接计入 `OTHER` |
+| 零样本 | `evidenceBuckets=null`（不返回 `{}`、不补任何 0） |
+| 清零时机 | 进程重启 / `resetFhirTransportMetrics()`（与熔断计数同一时机） |
+
+可入桶码全集（35 个 = OperationOutcome 证据码 + 分页拒绝码 2 个）；因全集大于上限 32，`OTHER` 归并是可达路径而非摆设。
 
