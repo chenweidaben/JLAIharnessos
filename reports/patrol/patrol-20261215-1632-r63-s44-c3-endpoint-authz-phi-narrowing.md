@@ -114,5 +114,14 @@ runbook 棘轮 `healthProfileRunbook.test.ts` 31 例全绿（167 → 177 行）�
 
 - 代码 `ee17e1f4`：5 路径（`authz.ts`、`healthProfileSwitchWatch.ts`、`healthProfileEndpointAuthz.test.ts`（新增）、
   `healthProfileRoute.test.ts`、`healthProfileSwitchWatch.test.ts`）。
-- 简报/文档另行一笔（`docs/ops/health-profile-runbook.md` + 本文件）。
-- 三端逐字核对（`git rev-parse HEAD` + `git ls-remote`）见下节表格，待推送后回填。
+- 简报/文档 `bcd16cd4`：`docs/ops/health-profile-runbook.md` + 本文件。
+- 三端逐字核对（`git rev-parse HEAD` + `git ls-remote`，推送后实测）：
+
+| 端 | SHA |
+| --- | --- |
+| local `HEAD` | `bcd16cd4297541de6ef9c4e682494361ad735b91` |
+| origin（gitcode）`consult-agent-m86` | `bcd16cd4297541de6ef9c4e682494361ad735b91` |
+| mirror（github）`consult-agent-m86` | `bcd16cd4297541de6ef9c4e682494361ad735b91` |
+
+- 推送均为 fast-forward（`b5731859..bcd16cd4`），无 `--amend`、无强推；`heagentos` 未推。
+- 工作区剩余仅 `_s10_it_setup.sql`（临时 SQL，惯例不入库、非本轮产物）。
