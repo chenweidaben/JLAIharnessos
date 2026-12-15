@@ -41,10 +41,15 @@ export const HELPER_CALL_BASELINE = {
    * 与 r37 简报里的「75 处 / 40 文件」的差别是后者只数了三个 `has*` 成员判定助手；
    * 这里把 decideRoleAccess + isAdminSubject 一并纳入（共 +3 处 / +2 文件），
    * 使「谁能判定角色」的调用面完整可见。
+   *
+   * S45-C2 显式 +1 处 / +1 文件（78→79 / 42→43）：`src/bff/agents/authzDecisionMetrics.ts` 的
+   * `classifyDenyCause` 调 `isAdminSubject` 把「admin 无码读 PHI」归因为 `phi-admin-bypass-blocked`。
+   * 这是**对已发生判定的归因**（不改判定结果、不放行、不拒绝），但为了让「谁在判定角色」保持完整可见，
+   * 仍按 S19-C2 纪律显式上调基线而不是隐式漂移。
    */
-  callSites: 78,
+  callSites: 79,
   /** 出现 helper 调用的文件数 */
-  callFiles: 42,
+  callFiles: 43,
   /** authz.ts 内 `roles.includes/some` 的处数 */
   authzSelfBypass: AUTHZ_SELF_BYPASS_COUNT,
 } as const;

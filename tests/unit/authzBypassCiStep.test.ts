@@ -103,7 +103,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     );
     expect(switchDispatchGate?.job).toBe('unit-test');
     expect(switchDispatchGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(12);
+    // S45-C1（第 13 条）：PHI 权限面单一来源审计 —— 端点门禁唯一 + 表↔源码双向对齐 + 角色映射零 PHI 码
+    expect(runs).toContain('bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check');
+    const phiAuditGate = GATE_STEPS.find(
+      (r) => r.run === 'bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check',
+    );
+    expect(phiAuditGate?.job).toBe('unit-test');
+    expect(phiAuditGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(13);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -113,12 +120,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 十二条门禁全部定位成功（unit-test 十条 + integration-test 一条 + python-test 一条）
+    // 十三条门禁全部定位成功（unit-test 十一条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
       'unit-test',
       'unit-test',
       'unit-test',
@@ -159,14 +167,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     expect(toleratedResult.problems.join('\n')).toContain('continue-on-error');
 
     // 反证 3：删掉测试库预检 step（唯一性/存在性必须报错）
-    const removed = REAL_CI.replace(/\n      - name: 测试库预检（对象存在性 \+ 迁移文件一致性，只读）\n(?:.*\n)*?        run: bun run scripts\/ci\/check-test-db\.ts\n/, '\n');
+    const removed = REAL_CI.replace(/\n {6}- name: 测试库预检（对象存在性 \+ 迁移文件一致性，只读）\n(?:.*\n)*? {8}run: bun run scripts\/ci\/check-test-db\.ts\n/, '\n');
     const removedResult = checkCiGateText(removed);
     expect(removedResult.ok).toBe(false);
     expect(removedResult.problems.join('\n')).toContain('check-test-db.ts');
 
     // 反证 4（S21-C3）：删掉 Python 侧扫描 step —— 门禁失败必须中止
     const pyRemoved = REAL_CI.replace(
-      /\n      - name: 权限旁路扫描（Python 侧，与 TS 同源策略）\n(?:.*\n)*?        run: bun run scripts\/ci\/authz-bypass-scan\.ts --only=python\n/,
+      /\n {6}- name: 权限旁路扫描（Python 侧，与 TS 同源策略）\n(?:.*\n)*? {8}run: bun run scripts\/ci\/authz-bypass-scan\.ts --only=python\n/,
       '\n',
     );
     const pyRemovedResult = checkCiGateText(pyRemoved);
@@ -372,5 +380,29 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const switchDispatchMovedResult = checkCiGateText(switchDispatchMoved);
     expect(switchDispatchMovedResult.ok).toBe(false);
     expect(switchDispatchMovedResult.problems.join('\n')).toContain('之前');
+
+    // 反证 23（S45-C1）：删掉 PHI 权限面审计 step —— 存在性必须报错（漏挂端点不得失去机检）
+    const phiAuditRemoved = REAL_CI.replace(
+      /\n *- name: PHI 权限面单一来源审计（端点门禁唯一 \+ 表↔源码对齐 \+ 角色映射零 PHI 码）\n *run: bun run scripts\/ci\/healthProfilePhiAuthzAudit\.ts --check\n/,
+      '\n',
+    );
+    const phiAuditRemovedResult = checkCiGateText(phiAuditRemoved);
+    expect(phiAuditRemovedResult.ok).toBe(false);
+    expect(phiAuditRemovedResult.problems.join('\n')).toContain('healthProfilePhiAuthzAudit.ts');
+
+    // 反证 24（S45-C1）：审计 step 加 continue-on-error / 挪到 `bun run test:unit` 之后 —— 都必须失败
+    const phiAuditTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check',
+      'continue-on-error: true\n        run: bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check',
+    );
+    expect(checkCiGateText(phiAuditTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const phiAuditMoved = REAL_CI.replace(
+      /( *- name: PHI 权限面单一来源审计（端点门禁唯一 \+ 表↔源码对齐 \+ 角色映射零 PHI 码）\n *run: bun run scripts\/ci\/healthProfilePhiAuthzAudit\.ts --check\n)((?:.*\n)*? *- name: 运行后端单元测试\n *run: bun run test:unit\n)/,
+      '$2$1',
+    );
+    const phiAuditMovedResult = checkCiGateText(phiAuditMoved);
+    expect(phiAuditMovedResult.ok).toBe(false);
+    expect(phiAuditMovedResult.problems.join('\n')).toContain('之前');
   });
 });

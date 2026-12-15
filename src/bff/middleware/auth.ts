@@ -12,6 +12,7 @@
 
 import * as crypto from 'node:crypto';
 
+import { recordAuthzDecision } from '../agents/authzDecisionMetrics';
 import { decidePermission, decideRoleAccess } from '../authz';
 import { isProductionEnv } from '../config/runtimeEnv';
 import { sanitizeTraceId } from '../http/requestGuards';
@@ -230,14 +231,19 @@ export function requireRoleGuard(
  * 业务权限码守卫（如 imaging:view / imaging:ai:analyze / imaging:ai:review）。
  *
  * **唯一入口**（S16-C2）：判定逻辑不再内联在此，而是委托 `authz.decidePermission`
- * （admin → 显式码 → report:* 分组通配 → 拒绝），本函数只负责把结论映射成 401/403 响应。
+ * （显式码 → **PHI 收窄（admin 不直通，S44-C3）** → admin → report:* 分组通配 → 拒绝），
+ * 本函数只负责把结论映射成 401/403 响应。
  * 路由层禁止直接读 `c.user.permissions` 做判定（由 ratchet 用例守护）。
  */
 export function requirePermissionCode(c: Ctx, code: string): Response | null {
   if (!c.user) {
+    // S45-C2：401 也计数（区分「没登录」与「登录了但没码」），埋点是 best-effort，绝不影响鉴权结果
+    recordAuthzDecision(code, null, null);
     return json(fail(ErrorCode.UNAUTHORIZED, '未登录或登录已过期', c.traceId), 401);
   }
   const decision = decidePermission(c.user, code);
+  // S45-C2：把 allowed/denied 与 basis（含 PHI 收窄后的 phi-admin-bypass-blocked）计入有界计数器
+  recordAuthzDecision(code, c.user, decision);
   if (decision.allowed) return null;
   return json(
     fail<ApiResponse>(ErrorCode.FORBIDDEN, `权限不足：需要 ${code}`, c.traceId),

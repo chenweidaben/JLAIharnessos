@@ -172,6 +172,14 @@ jobs:
       # （不得 continue-on-error / if 跳过 / || true）。规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 12 条。
       - name: 画像切换闸执行器（15 场景表 + fail-closed 零装配不变式）
         run: bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check
+      # S45-C1（第 13 条）：PHI 权限面单一来源审计 —— S44-C3 收窄后主攻击面变成「哪个端点忘了挂码」，
+      # 而单元测试只覆盖已挂码的端点。本条对源码切片逐端点断言「恰好 1 处 patient_profile:read 门禁
+      # + 0 处旁路码」，并把 docs/security/phi-permission-endpoints.md 映射表与源码做双向对齐，
+      # 另加角色映射零 PHI 码、码字面仅两处声明、判定语义（admin 无码必拒）等断言。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 13 条。
+      - name: PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码）
+        run: bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check
       - name: 运行后端单元测试
         run: bun run test:unit
 

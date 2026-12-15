@@ -515,7 +515,7 @@
 | --- | --- | --- |
 | 1 | 从认证上下文提取角色集合与权限码集合 | JWT `permissions` claim 逗号分隔；角色经 `ROLE_` 前缀归一 |
 | 2 | 角色门禁判定 | 经 `RolePolicy.decideRoleAccess` / `role_policy.decide_role_access`；纯成员判定，无 admin 豁免 |
-| 3 | 权限码判定 | 经 `decidePermission` / `decide_permission`；admin 豁免仅在此处发生，basis 标识 `admin / explicit / none` |
+| 3 | 权限码判定 | 经 `decidePermission` / `decide_permission`；顺序为「显式码（含 `permissions:['*']` 视为显式全授）→ **PHI 收窄（admin 不直通）** → admin 直通 → `report:*` 分组通配 → 拒绝」，basis 标识 `admin / explicit / report-group / none`；PHI 码见 §7.6 |
 | 4 | 维度级收口（敏感维度） | risk 维度在拍板后叠加附加权限码或二次确认；未授权则该维不出域 |
 | 5 | 判定结果 | 允许 → 返回快照；拒绝 → 按既有错误口径返回；判定过程不内联到业务模块 |
 
@@ -526,6 +526,61 @@
 | 禁止项 | 不写 `audit.*` 审计链；审计链挂钩在未获授权前保持断开 |
 | 业务日志（后续） | 仅记录访问发生、访问者角色 / 权限依据、访问维度、时间戳、`patientRef` 摘要；不记录快照正文、不记录原始标识符 |
 | 留痕归属 | 业务日志口径与采样范围在权限门禁接入阶段（路线第 3 步）一并定义 |
+
+### 7.6 PHI 权限码收窄：口径反转、单一来源与可观测（S44-C3 / S45-C1/C2）
+
+> 本节是 §7.1–§7.5 的**口径修正**：早期版本写「admin 豁免只发生在权限码判定」，暗示 admin 恒可通过权限码判定；
+> 自 S44-C3 起该说法对**敏感（PHI）码**不再成立。本节同时登记「收得住 / 看得见 / 不反弹」三条工程手段，
+> 以及仍需用户拍板的三种细化路线。
+
+#### 7.6.1 口径反转：PHI 码不接受 admin 直通
+
+| 项 | 反转前（S24 起至 S44 前） | 反转后（S44-C3 起，现行） |
+| --- | --- | --- |
+| PHI 码判定 | admin 角色即放行（`basis: 'admin'`） | 必须**显式持有**该码才放行（`basis: 'explicit'`）；否则一律拒（`basis: 'none'` → 403） |
+| 分组通配 | `patient_profile` 不在任何分组域，故 `report:*` 无效 | 同前，且该「无效」与 admin 豁免的判据合并为**同一份清单** `PHI_EXPLICIT_ONLY_CODES` |
+| 非 PHI 码 | admin 直通 | **不变**（`basis: 'admin'`）—— 收窄只作用于 PHI 清单，不外溢 |
+| 理由 | — | PHI 读取适用最小必要原则：管理员是运维身份，不是数据使用权；admin 恒通过意味着任何一次 admin 账号被借出即可读全量画像，且 JWT 不留授权痕迹 |
+
+清单实现：`src/bff/authz.ts` 的 `PHI_EXPLICIT_ONLY_CODES = ['patient_profile:read']`；
+`WILDCARD_EXEMPT_CODES` **派生**自该清单（同一引用，非第二份名单），因此「把码从豁免名单摘掉、换壳走 admin 直通」不存在可分开改动的两个开关。
+该码也**不进** `ROLE_PERMISSIONS['admin']`，`PROFILE_READ_DEFAULT_ROLES` 保持为空。
+
+#### 7.6.2 残余风险：`permissions: ['*']` 仍可读 PHI（**待拍板**）
+
+判定层把 `permissions: ['*']` 视为「显式全授」（与 `hasPermission` 的通配语义同源），而演示登录路由
+`src/bff/routes/auth.ts` 对 `admin` 直接签发 `['*']`。因此：
+
+- 收窄真正生效的对象是**没有** `*` 的 admin 令牌（例如按细粒度码签发的运维账号）；
+- 带 `*` 的 admin 令牌走 `basis: 'explicit'`，在观测侧被**单独归类为 `wildcard`**（见 §7.6.3），值班可直接看到「这是通配全授，不是显式授了 PHI 码」。
+
+这不是「收窄失效」，但确实是收窄未覆盖的面。机检脚本 `scripts/ci/healthProfilePhiAuthzAudit.ts` 把此情形登记为
+`[WARN] 残余风险（待拍板）`（不判红：判红等于逼研发擅自改签发策略或擅自加白名单，两者都超出授权）。
+
+#### 7.6.3 三件工程手段（收得住 / 看得见 / 不反弹）
+
+| 目标 | 手段 | 落点 | 机检 |
+| --- | --- | --- | --- |
+| **收得住** | 「PHI 码 → 端点」映射表固化为可断言数据 | `docs/security/phi-permission-endpoints.md` | 第 13 条 CI step：每个 PHI 端点**恰好 1 处**同码门禁 + 0 处旁路码、零内联角色判定、表↔源码双向对齐、角色映射零 PHI 码、码字面仅两处声明、判定语义 13 组 |
+| **看得见** | 判定依据按**有界计数**露出（无主体标识 / 无患者标识 / 进程内 / 不持久化 / 不写 `audit.*`） | `GET /api/v1/patient-profile/authz-metrics`（复用同一 PHI 码，不新立码） | 单测 18 例（含溢出归 `other`、计数饱和、报文无主体标识）+ 端点级 33 例（含 401/403/200 与闭环） |
+| **不反弹** | 上述两项都是 CI/单测棘轮，不是一次性人工检查 | `ci.yml` / `ciWorkflowPolicy.ts GATE_STEPS` / `authzBypassCiStep.test.ts` | 反证：删站（去注释）→ 报出具体端点并 exit 1；还原后 exit 0 且文件哈希与改前一致 |
+
+**可观测口径（如实登记，不夸大）**：`/authz-metrics` 只统计「走到权限码判定的请求」。
+带鉴权路由的 401 由 `requireAuth` 在进 handler 之前短路，守卫不执行，因此 401 **不计入本窗**
+（`unauthenticated` 档只在 handler 级守卫遇到无主体时命中）。不把「401 也进了权限面」写成已覆盖。
+可观测窗口的三类维度：`byBasis`（`explicit / wildcard / admin / report-group / none`）、
+`byDenyCause`（`unauthenticated / phi-admin-bypass-blocked / phi-wildcard-exempt / no-code`）、`byCode`（上限 24，溢出归 `other`）。
+
+#### 7.6.4 细化路线：三种处置（**待用户拍板，不自行加白名单**）
+
+| 方案 | 内容 | 影响面 | 不选它的代价 |
+| --- | --- | --- | --- |
+| ① 维持现状 | 只有显式持有该码（或 `*`）才可读；admin 无码一律 403 | 零改动；值班已可用 `byDenyCause.phi-admin-bypass-blocked` 区分「被收窄挡住」 | `*` 令牌仍可读 PHI（§7.6.2）；演示环境 admin 需显式改签发 |
+| ② 仅允许部分 admin 角色 | 新增受审计的「PHI 运维」子角色（如 `admin_phi`），仅该角色在持有码时可读 | 需动 4 处：权限注册表、JWT 签发、`ROLE_PERMISSIONS` 语义、映射表与第 13 条机检；角色治理须同步院内权限台账 | 引入第二角色维度，`basis` 需再扩一档；角色膨胀带来新的「谁有这个角色」治理问题 |
+| ③ admin 需二次确认 | 保留 admin 直通入口，但读 PHI 需当次二次确认（一次性票据 / 审批留痕） | 需新建票据存储与失效机制、前端交互、审计留痕（而 `audit.*` 授权 seq1647 仍挂起）；确认记录本身即新的 PHI 侧写 | 实现面最大、跨前后端与审计链，且在审计链未授权前无法闭环留痕 |
+
+> 三种方案的影响面已列全，**本轮不落地任何一种**；在拍板前不加白名单、不改签发策略、不放宽门禁。
+> 若选 ② 或 ③，须先解决「谁来批 `admin_phi` 角色」「二次确认记录写哪里」（后者依赖 `audit.*` 授权恢复）。
 
 ## 8. 缺失原因码字典（任务点 7）
 
@@ -802,6 +857,7 @@ declare function buildHealthProfile(
 | --- | --- | --- |
 | 数据源接入方式 | 第 1 步 | FHIR 网关 / 只读视图 / 库直连只读，三选一或组合 |
 | 敏感维度二次授权 | 第 3 步 | risk 维度是否需附加权限码、二次确认或审批留痕 |
+| **PHI 码收窄的细化路线** | 第 3 步（S45 新增） | ① 维持现状（admin 必须显式持码）/ ② 仅允许部分 admin 角色 / ③ admin 需二次确认；三方案影响面见 §7.6.4，拍板前不落地 |
 | 标签版本治理归属 | 第 2 步 | 标签口径与版本升级由哪个服务 / 团队维护 |
 | FHIR 网关选型 | 第 1 步 | 标准 FHIR 服务器 vs 既有 BFF 适配层 |
 

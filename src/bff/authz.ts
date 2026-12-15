@@ -91,11 +91,24 @@ const REPORT_GROUP_DOMAINS: Record<string, ReadonlySet<string>> = {
 };
 
 /**
- * 敏感（PHI）权限码：**不接受** report 分组通配（含 `report:*`），只能显式授予。
- * 理由：分组通配是「报表口径」的便利码，不应成为绕过 PHI 授权的后门。
- * S24 起：`patient_profile:read` 属于此类；新增 PHI 码必须同步登记在此。
+ * 敏感（PHI）权限码（S44-C3）：**不接受** admin 角色直通，也不接受 report 分组通配（含 `report:*`），
+ * 只能显式授予 —— `permissions` 里显式持有该码，或 `'*'` 显式全授。
+ *
+ * 依据：PHI 读取适用最小必要原则 —— 「管理员」是运维身份，不是数据使用权；
+ * 若沿用 admin 恒通过，任何一次 admin 账号被借出即可读全量患者画像，且 JWT 里不会留下授权痕迹。
+ * 其余非 PHI 码仍保持 admin 直通（`basis='admin'`）不变 —— 单入口不变，只在「PHI 收窄」这一处有差异。
+ *
+ * **单一来源（S45-C1）**：`WILDCARD_EXEMPT_CODES` 直接由此派生，新增 PHI 码只改这里一处，
+ * 不存在「两条豁免路径各有一份名单、被分别改坏」的可能。
  */
-export const WILDCARD_EXEMPT_CODES: readonly string[] = ['patient_profile:read'];
+export const PHI_EXPLICIT_ONLY_CODES: readonly string[] = ['patient_profile:read'];
+
+/**
+ * 分组通配豁免清单：**派生**自 PHI 清单（S45-C1 单一来源，勿单独维护第二份名单）。
+ * 同一组码既不吃 `report:*`/分组通配，也不吃 admin 直通：两条豁免路径的判据必须是同一份名单，
+ * 否则「把码从豁免名单摘掉、换壳走 admin 直通」会出现两个可被分别改动的开关。
+ */
+export const WILDCARD_EXEMPT_CODES: readonly string[] = PHI_EXPLICIT_ONLY_CODES;
 
 /**
  * v5.0试点扩展（P1权限码收敛）：分组码通配判定。
@@ -200,17 +213,8 @@ export function decideRoleAccess(
 }
 
 /**
- * PHI 权限码白名单（S44-C3）：这些码**不接受 admin 角色直通**，必须显式持有。
+ * PHI 收窄判据（S44-C3，声明在文件上半部 `PHI_EXPLICIT_ONLY_CODES` 单一来源处）。
  *
- * 依据：PHI 读取适用最小必要原则 —— 「管理员」是运维身份，不是数据使用权；
- * 若沿用 admin 恒通过，任何一次 admin 账号被借出即可读全量患者画像，且 JWT 里不会留下授权痕迹。
- * 因此本清单内的码：admin 也必须在 `permissions` 里显式持有（`basis='explicit'`）；
- * 其余码仍保持 admin 直通（`basis='admin'`）不变 —— 单入口不变，只在「PHI 收窄」这一处有差异。
- * `permissions` 含 `'*'` 视为**显式全授**（与 `hasPermission` 通配语义同源），属显式持有而非角色豁免。
- */
-export const PHI_EXPLICIT_ONLY_CODES: readonly string[] = ['patient_profile:read'];
-
-/**
  * 权限码判定（纯函数）：显式码 > PHI 收窄（admin 不直通）> admin > report:* 分组通配 > 拒绝。
  *
  * 注意：入参允许 null（未登录），此时一律拒绝；401 由调用方根据登录态自行返回，

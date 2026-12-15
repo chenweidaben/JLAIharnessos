@@ -29,6 +29,7 @@ import {
 } from '../agents/profileAccessLog.js';
 import { PROFILE_LABEL_REGISTRY_VERSION } from '../agents/healthProfileLabels.js';
 import { getProfileReadMetricsReport, recordProfileReadOutcome } from '../agents/profileReadMetrics.js';
+import { getAuthzDecisionReport } from '../agents/authzDecisionMetrics.js';
 import { getFhirTransportReport } from '../agents/healthProfileFhirTransportMetrics.js';
 import { describeProfileSource } from '../agents/healthProfileSourceDescriptor.js';
 import {
@@ -159,6 +160,9 @@ function recordProfileAccess(
 /** /source 与 /transport 的端点标识（S35-C2；审计 `source` 字段写 `endpoint:<path>`） */
 const SOURCE_ENDPOINT_PATH = '/api/v1/patient-profile/source';
 const TRANSPORT_ENDPOINT_PATH = '/api/v1/patient-profile/transport';
+
+/** S45-C2：权限判定可观测端点（只读；同一 PHI 权限码，不新立码以保单一来源） */
+export const AUTHZ_METRICS_ENDPOINT_PATH = '/api/v1/patient-profile/authz-metrics';
 
 /**
  * S35-C2：运维只读端点的访问审计（患者维度**不适用**）。
@@ -423,6 +427,25 @@ export const healthProfileContractRoutes: RouteDef[] = [
       return json(
         ok({ ...buildProfileContractEnvelope(), readQuery: buildProfileReadQueryContract() }, 'ok', c.traceId),
       );
+    },
+  },
+  /**
+   * S45-C2：权限判定可观测（只读）。回答「403 / 401 为什么」：
+   * `byBasis`（explicit / wildcard / admin / report-group / none）+ `byDenyCause`
+   * （`phi-admin-bypass-blocked` 即 S44-C3 收窄的预期结果 / `phi-wildcard-exempt` / `no-code` / `unauthenticated`）。
+   *
+   * 为什么挂 `patient_profile:read` 而不新立权限码：本视图只含**计数**（无主体标识、无患者标识、无 JWT），
+   * 语义上仍属「能读画像的人才可看画像授权状况」；新立一个码会让权限注册表与旁路策略各多一处同步点，
+   * 违背「单一来源」。契约文档不覆盖本端点（366 行与前 177 行指纹不受影响）。
+   */
+  {
+    method: 'GET',
+    path: AUTHZ_METRICS_ENDPOINT_PATH,
+    auth: true,
+    handle: (c: Ctx): Response => {
+      const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
+      if (denied) return denied;
+      return json(ok(getAuthzDecisionReport(), 'ok', c.traceId));
     },
   },
 ];

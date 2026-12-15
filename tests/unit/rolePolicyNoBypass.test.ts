@@ -104,7 +104,7 @@ describe('角色策略全仓盘点（服务端零旁路）', () => {
 });
 
 describe('helper 调用面基线（S19-C2：新增/删除都必须显式改基线）', () => {
-  it('调用点数量与文件数必须等于基线（当前 78 处 / 42 文件）', () => {
+  it('调用点数量与文件数必须等于基线（当前 79 处 / 43 文件）', () => {
     expect(SCAN.callSites.length).toBe(HELPER_CALL_BASELINE.callSites);
     expect(SCAN.callFiles).toBe(HELPER_CALL_BASELINE.callFiles);
   });

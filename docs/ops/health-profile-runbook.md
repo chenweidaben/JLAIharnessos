@@ -209,6 +209,7 @@
    `EVIDENCE_STALE` → 当轮重跑演练；`LIMIT_*` → 改配置到允许区间；`PROBE_NON_LOOPBACK` → 查探针目标；
    `STATUS_UNCLASSIFIED` → 补映射表；`ROLLBACK_UNPROVEN` → 先演练回滚；`FHIR_*` → 修网关配置）。
    **不得**通过把证据写死为 true、放宽常量上限、或跳过该 step 消红。
+
 ## PHI 权限码收窄与端点鉴权一致性（S44-C3）
 
 画像读路径（`patient_profile:read`）自 S44-C3 起**不接受 admin 角色直通**：`authz.decidePermission` 的判定顺序为
@@ -216,8 +217,33 @@
 
 1. **值班可知**：admin 账号访问 `/api/v1/patient-profile/*` 得 403 且 `basis=none`，属**预期**结果，不是故障；
    放行方式只有一种 —— 给该账号显式授予 `patient_profile:read`（或 `*`），**不得**改回「admin 角色恒通过」。
-2. **单一判定点**：五个画像端点（`:patientRef` / `source` / `transport` / `metrics` / `contract`）全部走
+2. **单一判定点**：六个画像端点（`:patientRef` / `source` / `transport` / `metrics` / `contract` / S45 新增的 `authz-metrics`）全部走
    `requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ)`；路由表本身不携带权限码字段，禁止在 handler 内内联角色判断。
-3. **机检口径**：`tests/unit/healthProfileEndpointAuthz.test.ts` 断言 5 端点 × 4 身份（无令牌 401 / 缺码 403 / admin 缺码 403 / 持码 200）
-   + 通配与相邻码 403 + 源码级同码计数；`healthProfileRoute.test.ts` 守「非 PHI 码的 admin 直通不变」。
+3. **机检口径**：`tests/unit/healthProfileEndpointAuthz.test.ts` 断言 6 端点 × 4 身份（无令牌 401 / 缺码 403 / admin 缺码 403 / 持码 200）
+   + 通配与相邻码 403 + 源码级同码计数 + S45-C2 观测闭环（400 之外的 403 归因计数可见）；`healthProfileRoute.test.ts` 守「非 PHI 码的 admin 直通不变」。
 4. **不得**为了让演示账号恢复读权限而回退收窄，或把 `patient_profile:read` 加进 `ROLE_PERMISSIONS['admin']`（那就是换壳的角色直通）。
+
+## PHI 权限面审计与判定可观测（S45-C1/C2）
+
+> 收窄之后主攻击面从「谁能拿到 admin」变成「**哪个端点忘了挂码**」，因此本阶段把「PHI 码 → 端点」固化成
+> 可断言数据（`docs/security/phi-permission-endpoints.md`），并让「403 为什么 403」在值班侧可见。
+> 判定依据的完整口径修正见设计文档 §7.6。
+
+1. **第 13 条 CI 硬门禁**：`bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check` 扫源码切片，逐端点要求
+   「恰好 1 处 `patient_profile:read` 门禁 + 0 处其他权限码」、零内联角色判定、映射表 ↔ 源码双向对齐、
+   `WILDCARD_EXEMPT_CODES` 派生自 `PHI_EXPLICIT_ONLY_CODES`、角色映射零 PHI 码、判定语义 13 组全绿。任一不符 exit=1。
+   反证口径：删掉某一端点的门禁行 → 打印**具体端点**并 exit 1；逐字还原后 exit 0 且文件哈希与改前一致。
+2. **新增/删除 PHI 端点必须三处同改**：`PHI_EXPLICIT_ONLY_CODES`（若是新码）→ 路由挂 `requirePermissionCode` → 映射表加/删行。
+   只改其中一两处会被第 13 条门禁拦下；**不得**用改表格列语义（写 0 处或加「豁免」列）的方式消红。
+3. **观测端点**：`GET /api/v1/patient-profile/authz-metrics`（同一 PHI 码，只读，进程内，不持久化，不写 `audit.*`）。
+   报文只含计数：`byBasis`（`explicit` / `wildcard` / `admin` / `report-group` / `none`）、
+   `byDenyCause`（`unauthenticated` / `phi-admin-bypass-blocked` / `phi-wildcard-exempt` / `no-code`）、
+   `byCode`（上限 24，溢出归 `other` 并累加 `overflowedCodes`）；无样本时 `available=false` + `window=null`（不编造假零）。
+4. **值班读法**：`phi-admin-bypass-blocked` 上升 = admin 账号在无码状态下试图读画像（收窄按预期生效，属**治理信号**，
+   不是故障；处置是补显式授权或收回账号）；`phi-wildcard-exempt` = 只有分组通配码的人被挡（分组码对 PHI 无效）；
+   `wildcard` 档非零 = 有人持 `*` 在读 PHI（**待拍板残余风险**，见下条）。
+5. **口径如实**：本窗只统计「走到权限码判定的请求」；带鉴权路由的 401 由 `requireAuth` 先短路，守卫不执行，故 401 不计入本窗。
+   值班**不得**把本窗的 `decisions=0` 当作「没人访问过画像」的证据 —— 它只说明没人走到判定点。
+6. **待拍板（不自行处置）**：`permissions: ['*']` 主体仍可读 PHI（观测侧归 `wildcard`），三种细化路线
+   （维持现状 / 仅允许部分 admin 角色 / admin 需二次确认）与影响面见设计文档 §7.6.4。拍板前**不加白名单、
+   不改签发策略、不放宽门禁**。

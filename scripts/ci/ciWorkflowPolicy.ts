@@ -143,6 +143,16 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S45-C1（第 13 条）：PHI 权限面单一来源审计 —— S44-C3 收窄后，「哪个端点忘了挂码」成为主攻击面，
+    // 单元测试只对已挂码的端点有效。本条把「PHI 码 → 端点」做成可机器断言的数据面：每个 PHI 端点
+    // 恰好 1 处同码门禁 + 0 处旁路码、零内联角色判定、映射表 ↔ 源码双向对齐、码字面仅两处声明、
+    // 角色映射不含 PHI 码、判定语义（admin 无码必拒 / 非 PHI 直通不变）全绿，任一不符即 exit=1。
+    job: 'unit-test',
+    name: 'PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码）',
+    run: 'bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

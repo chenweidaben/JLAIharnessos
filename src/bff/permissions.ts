@@ -248,9 +248,11 @@ export const ALL_ANCHOR_REVIEW_PERMISSION_CODES: readonly string[] =
  * 口径（与设计文档 §7 对齐）：
  *  - 临床角色**默认不含**该码（`PROFILE_READ_DEFAULT_ROLES` 为空），须显式授权；
  *  - 该码不参与 report 分组通配（资源名 `patient_profile` 不在任何分组域集合内），
- *    只能靠显式授权或 admin 权限码豁免；
- *  - admin 豁免**只发生在权限码判定**（`decidePermission` 的 basis='admin'），
- *    角色门禁仍然零豁免。
+ *    也**不接受 admin 角色直通** —— S44-C3 起该码已登记进 `PHI_EXPLICIT_ONLY_CODES`，
+ *    admin 若未显式持有该码，`decidePermission` 返回 `{allowed:false, basis:'none'}`（403）；
+ *  - 该码也不进 `ROLE_PERMISSIONS['admin']`：把码塞进角色映射等同于换壳直通，门禁
+ *    `scripts/ci/healthProfilePhiAuthzAudit.ts` 会报红；
+ *  - 唯一的 `decidePermission` 出口仍是单入口，角色门禁（`requireRole`）仍然零豁免。
  * ========================================================================= */
 export const HEALTH_PROFILE_PERMISSIONS = {
   READ: 'patient_profile:read',
