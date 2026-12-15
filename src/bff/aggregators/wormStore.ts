@@ -274,15 +274,29 @@ export class FileWormStore implements WormStore {
 
 let _store: WormStore | null = null;
 let _loggedBackend = false;
+
+/**
+ * 缺省 WORM 落盘目录的**唯一**解析入口（S47 单一真相收口）。
+ *
+ * 此前自动调度 / 检索索引用 `store instanceof FileWormStore ? store.dir : path.join('logs','worm-store')`
+ * 各自兜底，绕过了 `WORM_STORE_DIR`：memory 后端（单测与 CLI 的缺省后端）下
+ * 写入的是仓库内 `logs/worm-store`，而读侧（`getWormBackendInfo`、工厂）解析的是
+ * `WORM_STORE_DIR`——同一个逻辑存储目录存在两套解析结果，导致
+ * 「写 A 目录、读/清理 B 目录」，`_history.json` / `_index.json` 越积越多。
+ * 统一为：环境变量优先，未设才落仓库缺省 `logs/worm-store`（生产缺省语义不变）。
+ */
+export function resolveDefaultWormStoreDir(): string {
+  return process.env.WORM_STORE_DIR ?? path.join('logs', 'worm-store');
+}
 export function getWormBackendInfo(): { backend: 'fs' | 'memory' | 's3'; dir: string } {
   const backend = process.env.WORM_BACKEND ?? 'memory';
   if (backend === 'fs') {
-    const dir = path.resolve(process.env.WORM_STORE_DIR ?? path.join('logs', 'worm-store'));
+    const dir = path.resolve(resolveDefaultWormStoreDir());
     return { backend: 'fs', dir };
   }
   if (backend === 's3') {
     const bucket = process.env.S3_BUCKET ?? '(missing S3_BUCKET)';
-    const dir = path.resolve(process.env.WORM_STORE_DIR ?? path.join('logs', 'worm-store'));
+    const dir = path.resolve(resolveDefaultWormStoreDir());
     return { backend: 's3', dir: `s3://${bucket} + local fs ${dir}` };
   }
   return { backend: 'memory', dir: '(in-process memory; not persisted)' };

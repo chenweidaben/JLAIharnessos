@@ -201,8 +201,10 @@ export function validateGateSummary(raw: unknown): { ok: boolean; problems: Summ
   }
 
   const overall = computeOverall(steps);
-  if (summary.ok !== overall.ok) {
-    push('SUMMARY_OK_INCONSISTENT', `ok=${String(summary.ok)} 与明细（实算 ${overall.ok}）不符`);
+  // report-sync 不进 steps（避免自指环），但它的失败必须把整体拉红
+  const expectedOk = overall.ok && summary.reportSync?.status !== 'fail';
+  if (summary.ok !== expectedOk) {
+    push('SUMMARY_OK_INCONSISTENT', `ok=${String(summary.ok)} 与明细（实算 ${expectedOk}）不符`);
   }
   if (Array.isArray(summary.failed)) {
     const declaredFailed = summary.failed as string[];

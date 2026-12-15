@@ -18,6 +18,10 @@
  */
 
 import { afterAll, beforeEach } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { closeDbForTest } from '../../src/db/pool.js';
 
 const REAL_MODE = process.env.TEST_REAL === '1';
@@ -25,6 +29,46 @@ const REAL_MODE = process.env.TEST_REAL === '1';
 if (!REAL_MODE) {
   process.env.DEMO_MODE = '1';
 }
+
+// 真库隔离（r66 gate:all 三次红盘的真正根因，取证见 _exp_launch_out.txt 系列）。
+//
+// 机制：`bun` 会自动载入仓库 `.env`（其中含 `DATABASE_URL` 与 `NODE_ENV`），而
+// gate:all 编排器由 bun 启动、子步骤继承它的进程环境 → 单测进程里
+// `DATABASE_URL` 存在时 `getAuditStore()` 按 auditEventStore.ts:310 选 PgAuditStore，
+// 于是单测读到的是**真实库里的历史审计行**（实测 total=3603），
+// 「GET 请求不记录 → total=0」「verify-chain 全绿」这类断言必然红。
+// 同一批文件用 `node scripts/ci/run-unit-tests.mjs` 直接跑（不经 bun、不载 .env）则全绿，
+// 这就是「同代码同文件、只在编排器下红」的唯一解释。
+//
+// 处理：非 REAL 模式下把审计后端显式降级到内存（auditEventStore.ts:308 认定的
+// 显式降级唯一入口 `AUDIT_STORE=memory`），并摘掉 `DATABASE_URL`，
+// 让单测不可能连真库（也避免测试写坏真实数据）。REAL 模式（TEST_REAL=1）不受影响。
+if (!REAL_MODE) {
+  process.env.AUDIT_STORE = 'memory';
+  delete process.env.DATABASE_URL;
+}
+
+// 可写状态目录的进程级隔离（S47-C2 反证暴露的既有缺陷的根治）。
+//
+// 背景：`FileWormStore` 缺省目录是仓库内的 `logs/worm-store`，审计降级落盘缺省是
+// `logs/`（见 src/bff/aggregators/wormStore.ts:144 与 auditEventStore.ts:72）。
+// 单元测试若沿用这两个缺省值，就成了「跨批次、跨文件的共享可变目录」：
+//  - 该目录里长期堆积历史段与 `_key-ops-*.jsonl`（每次运行都在写），
+//  - 于是「首段 prevSegmentHash = GENESIS」「keys/purge refs===2」「verify-chain 全绿」
+//    这类断言会随目录内容与 mtime 精度漂移，r66 实测在 gate:all 编排下 3 个批次
+//    共 50 例红、单跑同一批次却全绿（同一份代码、同一批文件，只差执行时序）。
+//
+// 处理方式与 DEMO_MODE 同理：只在**测试进程**里把缺省目录改到本进程私有的临时目录，
+// 不动生产缺省（生产仍落 `logs/`）、不动任何用例断言、不放宽任何阈值；
+// 用例自身显式指定 dir 时（mkdtemp / 随机子目录）不受影响。
+if (!process.env.WORM_STORE_DIR) {
+  process.env.WORM_STORE_DIR = mkdtempSync(join(tmpdir(), 'jl-test-worm-'));
+}
+if (!process.env.AUDIT_FALLBACK_DIR) {
+  process.env.AUDIT_FALLBACK_DIR = mkdtempSync(join(tmpdir(), 'jl-test-audit-'));
+}
+const TEST_WORM_DIR = process.env.WORM_STORE_DIR;
+const TEST_AUDIT_DIR = process.env.AUDIT_FALLBACK_DIR;
 
 // 全局用例进入前兜底复位演示模式。
 //
@@ -57,4 +101,12 @@ beforeEach(() => {
 // 池上查询会永久挂起），故兜底只挂进程末尾 afterAll，不介入用例之间。
 afterAll(async () => {
   await closeDbForTest();
+  // 清理本进程的临时状态目录（best-effort：Windows 上文件可能仍被占用，失败不影响结论）
+  for (const dir of [TEST_WORM_DIR, TEST_AUDIT_DIR]) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* 忽略 */
+    }
+  }
 });

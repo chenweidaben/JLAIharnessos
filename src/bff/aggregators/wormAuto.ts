@@ -20,7 +20,7 @@ import * as path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { AuditEvent } from './auditEventAggregator.js';
 import { getSegmentEvents, seal, queryAuditEventsCount } from './wormArchiveAggregator.js';
-import { getWormStore, FileWormStore } from './wormStore.js';
+import { getWormStore, FileWormStore, resolveDefaultWormStoreDir } from './wormStore.js';
 
 export interface AutoConfig {
   enabled: boolean;
@@ -38,7 +38,7 @@ const DEFAULT_CONFIG: AutoConfig = {
 
 function autoFilePath(): string {
   const store = getWormStore();
-  const dir = store instanceof FileWormStore ? store.dir : path.join('logs', 'worm-store');
+  const dir = store instanceof FileWormStore ? store.dir : resolveDefaultWormStoreDir();
   mkdirSync(dir, { recursive: true });
   return path.join(dir, '_auto.json');
 }
@@ -99,7 +99,7 @@ export function __resetTickHistory(): void { tickHistory.length = 0; }
 
 function historyFilePath(): string {
   const store = getWormStore();
-  const dir = store instanceof FileWormStore ? store.dir : path.join('logs', 'worm-store');
+  const dir = store instanceof FileWormStore ? store.dir : resolveDefaultWormStoreDir();
   mkdirSync(dir, { recursive: true });
   return path.join(dir, '_history.json');
 }
@@ -201,7 +201,7 @@ export interface SegmentIndexEntry {
 
 function indexFilePath(): string {
   const store = getWormStore();
-  const dir = store instanceof FileWormStore ? store.dir : path.join('logs', 'worm-store');
+  const dir = store instanceof FileWormStore ? store.dir : resolveDefaultWormStoreDir();
   mkdirSync(dir, { recursive: true });
   return path.join(dir, '_index.json');
 }

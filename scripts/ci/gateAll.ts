@@ -279,7 +279,9 @@ function main(): void {
   const generatedAt = new Date().toISOString();
   const records = executePlanSteps(plan, { keepGoing: options.keepGoing, timeoutMs: options.timeoutMs });
 
-  // 摘要第一次落盘（report-sync 记为 pending）
+  // 摘要只在第一次落盘后逐次覆盖；report-sync 的结果记在 reportSync 字段里而**不进 steps**：
+  // 若把 report-sync 也当一步，则「渲染区块 → 跑 report-sync → 再落盘」会让摘要的 totals 在区块写入之后变化，
+  // 区块必然 STALE（自指环）。所以 report-sync 只影响 ok，不进入明细与 totals。
   const buildSummary = (reportSync?: GateSummary['reportSync']): GateSummary => {
     const totals = computeTotals(records);
     const overall = computeOverall(records);
@@ -293,7 +295,7 @@ function main(): void {
       partial: annotations.filtered.length > 0,
       keepGoing: options.keepGoing,
       steps: records,
-      ok: overall.ok,
+      ok: overall.ok && reportSync?.status !== 'fail',
       failed: overall.failed,
       blocked: overall.blocked,
       totals,
@@ -322,19 +324,13 @@ function main(): void {
   const reportSyncStep = plan.steps.find((step) => step.id === REPORT_SYNC_STEP_ID);
   if (reportSyncStep) {
     if (!options.reportPath) {
-      records.push({
-        id: reportSyncStep.id,
-        kind: reportSyncStep.kind,
-        name: reportSyncStep.name,
-        run: `${reportSyncStep.run} --report=（未提供）`,
-        exitCode: null,
-        durationMs: 0,
-        status: 'blocked',
-        blocked: 'context',
-        blockedReason: '未提供 --report=<简报路径>：本轮无从校验简报与摘要一致性',
-        inReport: false,
-      } as GateStepRecord);
-      summary = buildSummary({ reportPath: '', status: 'skipped' });
+      // 不静默跳过：reportSync 字段里记 blocked:context + 原因（不进 steps，见 buildSummary 注释）
+      console.log('[gate-all] 未提供 --report=<简报路径>：report-sync 记 blocked:context（本轮无从校验简报与摘要一致性）');
+      summary = buildSummary({
+        reportPath: '',
+        status: 'skipped',
+        message: '未提供 --report=<简报路径>（blocked:context）：本轮无从校验简报与摘要一致性',
+      });
       persist();
     } else {
       const sync = syncReportBlock(
@@ -355,22 +351,16 @@ function main(): void {
         options.timeoutMs,
       );
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
-      records.push({
-        id: reportSyncStep.id,
-        kind: reportSyncStep.kind,
-        name: reportSyncStep.name,
-        run: `${reportSyncStep.run} --report=${options.reportPath}`,
-        exitCode: outcome.exitCode,
-        durationMs,
-        status: outcome.exitCode === 0 ? 'pass' : 'fail',
-        inReport: false,
-      } as GateStepRecord);
       console.log(`[gate-all] ${reportSyncStep.id.padEnd(24)} exit=${outcome.exitCode} ${(durationMs / 1000).toFixed(1)}s`);
-      summary = buildSummary({
+      const nextReportSync: GateSummary['reportSync'] = {
         reportPath: options.reportPath,
         status: outcome.exitCode === 0 ? 'ok' : 'fail',
-        message: outcome.exitCode === 0 ? undefined : `report-sync exit=${outcome.exitCode}`,
-      });
+        message:
+          outcome.exitCode === 0
+            ? `exit=0｜${(durationMs / 1000).toFixed(1)}s`
+            : `exit=${outcome.exitCode}｜${(durationMs / 1000).toFixed(1)}s`,
+      };
+      summary = buildSummary(nextReportSync);
       persist();
     }
   }

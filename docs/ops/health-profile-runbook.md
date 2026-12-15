@@ -282,3 +282,17 @@
 7. **简报只许引用摘要**：`--report=reports/patrol/patrol-*.md` 时，编排器把 `<!-- gate-summary:begin/end -->` 区块注入简报（标记外人类文字一字不动），最后一步 `report-sync` 跑 `gateSummaryReportCheck --check --latest`：区块与最新摘要不一致、区块外手抄数字、摘要为红却写「全 PASS」→ 全部 exit=1。**简报里任何门禁数字都必须来自该区块**。
 8. **调试过滤**：`--only=` / `--skip=` 会把其余步骤标 `filteredOut`（摘要 `partial=true`）。注意：过滤掉被依赖的步骤（如 `gate-2`、`typecheck-root`）会被计划校验判 `PLAN_DEP_SKIPPED` 并拒绝执行 —— 这是有意的，防止「只跑一条就宣布全绿」。
 9. **反证常驻**：`tests/unit/gateAll.test.ts` 36 例覆盖四类反证（计划顺序/完整性/阻塞语义、摘要伪造字段、红步骤 fail-fast、简报与摘要不一致）。改这块逻辑先看它。
+
+### 单测状态隔离：两个「同代码同文件、只在编排器下红」的真因（r66 附带修复）
+
+`gate:all` 头三次实跑都以 `unit-full` 红收场（第 1、2 次 50 例，第 3 次 51 例），同一批文件单独跑却全绿。两个独立真因，都不是本轮代码引入：
+
+**真因一（主因）：`bun` 自动载入 `.env`，单测连到了真库。** `gate:all` 由 `bun` 启动，`.env` 里的 `DATABASE_URL` 进入编排器进程并被每个步骤继承；`getAuditStore()` 见 `DATABASE_URL` 即选 `PgAuditStore`（`auditEventStore.ts:310`），于是单测读到真实库里的历史审计行（实测 `total=3603`），`GET 请求不记录 → total=0`、`verify-chain 全绿` 这类断言必然红。用 `node scripts/ci/run-unit-tests.mjs` 直接跑（不经 bun、不载 `.env`）则全绿 —— 这是「只在编排器下红」的唯一解释。
+处理：`tests/support/testEnv.ts`（bunfig `[test].preload`）在非 `TEST_REAL=1` 时显式 `AUDIT_STORE=memory`（`auditEventStore.ts:308` 认定的显式降级唯一入口）并摘掉 `DATABASE_URL`，单测不可能连真库、也不会写坏真实数据。
+
+**真因二（并发项）：同一个逻辑存储目录两套解析。** 写侧（`wormAuto.ts` 的 `_auto.json` / `_history.json` / `_index.json`）在非 `FileWormStore` 后端下兜底成字面量 `logs/worm-store`，绕过了 `WORM_STORE_DIR`；读侧（`getWormBackendInfo`、`wormStoreFactory`）走 `WORM_STORE_DIR` → 「写 A 目录、读/清理 B 目录」，`_history.json` 与数百个 `_key-ops-*.jsonl` 越积越多。
+处理：`wormStore.ts` 导出唯一入口 `resolveDefaultWormStoreDir()`（`WORM_STORE_DIR` 优先，未设才落 `logs/worm-store`），`wormAuto.ts` 三处兜底与 `getWormBackendInfo` 全部改走它；`testEnv.ts` 再把 `WORM_STORE_DIR` / `AUDIT_FALLBACK_DIR` 指到本进程私有临时目录（`jl-test-worm-*` / `jl-test-audit-*`），进程结束 best-effort 清理。
+
+两条都**不放宽 testTimeout、不删用例、不改断言、不动生产缺省**。反证常驻：`tests/unit/wormStoreDirSingleSource.test.ts` 3 例（env 生效 / 自动调度配置落盘跟随 env / 未设 env 回落仓库缺省）。
+
+**复现口径（下轮照此验证）**：用 `bun` 启动（而非 `node`）跑 `scripts/ci/run-unit-tests.mjs` 才是 gate:all 的真实条件；只用 `node` 直跑会掩盖 `.env` 泄漏。
