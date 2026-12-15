@@ -131,13 +131,33 @@ jobs:
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 7 条，run 行整行相等）。
       - name: 画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）
         run: bun run scripts/ci/healthProfileContractCompat.ts --check
-      # S41-C3（第 8 条）：关键不变量轻量 smoke —— CI=1 只跑断言不跑计时，覆盖并发 1/2 两档、
+      # S41-C3（第 8 条）+ S42-C2：关键不变量轻量 smoke —— CI=1 只跑断言不跑计时，覆盖并发 1/2 两档、
       # 熔断 off/on（注入时钟）、peakActive<=limit、queued=0、过载拒绝率 0.5、冷却期增量 0、
-      # 半开探测恰 1、证据桶只记真实码、externalRequests=0；任一项 FAIL 即 exit=1。
-      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 半开探测恰 1、证据桶只记真实码、externalRequests=0；S42-C2 追加 5 项 lookbackDays 窗口边界
+      # （无参顶层 5 键与 r43 基线逐字相等 / 当日纳入且提前一日剔除、Z 与 +08:00 同结论 /
+      # retained+dropped 自洽 / 非法参数 400 且回环 mock 零请求 / 窗口后 redaction 与六维不变形）。
+      # 任一项 FAIL 即 exit=1。失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 8 条，run 行整行相等）。
-      - name: 画像关键不变量轻量 smoke（8 项断言表，任一项 FAIL 即失败）
+      - name: 画像关键不变量轻量 smoke（13 项断言表，含窗口边界，任一项 FAIL 即失败）
         run: bun run scripts/ci/healthProfileInvariantSmoke.ts
+      # S42-C1（第 9 条）：契约产物（generated.md / baseline.json）必须与生成器同批提交 ——
+      # 只看提交图：产物被改而本批未出现生成器（或以 import 静态解析出的契约导出模块）变更即 exit=1；
+      # 范围取 BASE_SHA..HEAD（PR 用 base.sha，push 用 event.before），缺范围按 fail-closed 退出，不静默绿。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 9 条，run 行整行相等）。
+      - name: 画像契约产物随生成器同批（提交图机检，缺生成器即失败）
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: bun run scripts/ci/healthProfileContractBaselineSync.ts
+      # S42-C3（第 10 条）：画像敏感字面扫描 —— 六类禁止字面（OperationOutcome diagnostic 原文 /
+      # details.text / Authorization / `Bearer ` / patientRef 明文拼进 message / token 直出）
+      # 逐个文件扫 src/bff 画像域与 web 画像域；白名单只认三类（type / outbound-header / test）
+      # 且必须带行内 `pii-scan-allow: [category] <reason>`（reason ≥8 字、禁占位词）；
+      # 白名单条数按类别双向棘轮（新增未同步基线、删了未下调都失败）。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 10 条，run 行整行相等）。
+      - name: 画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败）
+        run: bun run scripts/ci/healthProfilePiiScan.ts --check
       - name: 运行后端单元测试
         run: bun run test:unit
 

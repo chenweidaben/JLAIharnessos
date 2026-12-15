@@ -8,7 +8,7 @@
  *  - 输出 Markdown 表 `| # | 不变量 | 结果 | 证据 |`；全部 PASS 打印 `[invariant-smoke] PASS` 并
  *    `exit 0`；任一项 FAIL 打印 FAIL 行并 `exit 1`（不 `|| true`、不 try/catch 吞断言）。
  *
- * 覆盖的 8 条硬不变量（每条独立编号、独立证据）：
+ * 覆盖的 13 条硬不变量（每条独立编号、独立证据）：
  *  1) 并发档位 limit=1 / limit=2：峰值 `peakActive <= limit`；
  *  2) 排队恒为 0：`queued === 0`（队列容量 0，达到上限立即快失败，不做无界排队）；
  *  3) 过载拒绝率 = 0.5：limit=1 同时打进 2 个读 → 恰好 1 个 BUSY 拒绝、1 个成功（真实计数计算）；
@@ -16,7 +16,12 @@
  *  5) 熔断 on + 冷却期：冷却期内数据源与传输层调用增量**恰好 0**（注入时钟，不 sleep 真实 60s）；
  *  6) 半开恰好 1 次探测：在途探测恒 ≤1，其余请求立即 BREAKER_OPEN 拒绝、不排队；
  *  7) 证据桶只记真实码：未登记自由文本归 `OTHER`，序列化不含原文；零样本桶为 null；
- *  8) externalRequests=0：全程仅 127.0.0.1 回环。
+ *  8) externalRequests=0：全程仅 127.0.0.1 回环；
+ *  9) 两参数皆不给：响应顶层键恰好 5 个且逐字列名，快照与 r43 基线逐字相等；
+ *  10) 窗口边界打界：恰在 `asOf - lookbackDays` 当日纳入、提前一日剔除；`Z` 与 `+08:00` 同一时刻结论一致；
+ *  11) 三计数自洽：`retained + droppedFuture + droppedOlder === totalEntries`，dropped 两段与构造吻合；
+ *  12) 非法参数（未来 asOf / lookbackDays=0 / lookbackDays=3651）各回 400，回环 mock 请求数恰为 0；
+ *  13) 窗口开启后 redaction 字段集合、六维 completeness 与缺失标签逐字不变形。
  *
  * 用法：`bun run scripts/ci/healthProfileInvariantSmoke.ts`
  *
@@ -42,12 +47,41 @@ import {
   getFhirTransportReport,
   resetFhirTransportMetrics,
 } from '../../src/bff/agents/healthProfileFhirTransportMetrics';
-import { resolveHealthProfileSourcePort } from '../../src/bff/agents/healthProfileSourcePort';
+import {
+  filterBundleByLookback,
+  type ProfileLookbackStats,
+} from '../../src/bff/agents/healthProfileLookback';
+import { resolveProfileReadQuery } from '../../src/bff/agents/healthProfileReadQuery';
+import { resetProfileReadMetrics } from '../../src/bff/agents/profileReadMetrics';
+import {
+  resolveHealthProfileSourcePort,
+  asReadSource,
+} from '../../src/bff/agents/healthProfileSourcePort';
 import {
   HealthProfileSourceError,
+  MemoryHealthProfileSource,
   type HealthProfileBundleRead,
   type HealthProfileSource,
 } from '../../src/bff/agents/healthProfileSource';
+import {
+  _setHealthProfileSourceForTest,
+  allHealthProfileRoutes,
+} from '../../src/bff/routes/healthProfile';
+import {
+  attachUser,
+  newCtx,
+  requireAuth,
+  requireRole,
+  signJwt,
+} from '../../src/bff/middleware/auth';
+import { withErrorHandler } from '../../src/bff/middleware/error';
+import { withIdempotency } from '../../src/bff/middleware/idempotency';
+import { withSecurityHeaders } from '../../src/bff/middleware/securityHeaders';
+import { decideAccess, STAFF_ONLY_ROLES } from '../../src/bff/routing/accessPolicy';
+import { buildRouteIndex, matchRoute } from '../../src/bff/routing/routeMatcher';
+import { ErrorCode, fail, json } from '../../src/bff/types';
+import baseline from '../../tests/fixtures/health-profile-r43-baseline.json';
+import { RICH_AS_OF, RICH_BUNDLE } from '../../tests/fixtures/healthProfileRichBundle';
 
 /** CI=1：只跑断言、不出计时与基线数值（不跳过任何不变量） */
 const CI = process.env.CI === '1';
@@ -158,6 +192,8 @@ interface LoopbackMock {
   readonly origin: string;
   readonly hosts: () => string[];
   readonly external: () => number;
+  /** 只读请求计数：回环 mock 实际收到的请求数（非法入参零请求反证用） */
+  readonly requests: () => number;
   readonly stop: () => void;
 }
 
@@ -165,10 +201,12 @@ interface LoopbackMock {
 function startLoopbackMock(): LoopbackMock {
   const hosts: string[] = [];
   let external = 0;
+  let requests = 0;
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     fetch(request: Request): Response {
+      requests += 1;
       const url = new URL(request.url);
       hosts.push(url.hostname);
       if (url.hostname !== '127.0.0.1') external += 1;
@@ -182,9 +220,223 @@ function startLoopbackMock(): LoopbackMock {
     origin: `http://127.0.0.1:${server.port}`,
     hosts: () => [...hosts],
     external: () => external,
+    requests: () => requests,
     stop: () => {
       void server.stop(true);
     },
+  };
+}
+
+/** 响应顶层 5 个固定键（顺序即路由契约，逐字冻结） */
+const EXPECTED_PROFILE_DATA_KEYS = ['source', 'realDataSourceConnected', 'contract', 'read', 'snapshot'];
+
+/** 跨时区等价输入：同一时刻的 `Z` 与 `+08:00` 写法 */
+const BOUNDARY_AS_OF_Z = '2026-12-13T10:00:00.000Z';
+const BOUNDARY_AS_OF_OFFSET = '2026-12-13T18:00:00.000+08:00';
+const BOUNDARY_LOOKBACK_DAYS = 30;
+
+/**
+ * 边界打界专用 Bundle：
+ *  - `o-start` 恰在窗口起点（asOf - 30d）当日 → 纳入；
+ *  - `o-day-before` 提前一日 → 剔除；
+ *  - `o-future` 晚于 asOf → droppedFuture；
+ *  - Patient 无可解析事件时间 → retainedUndated。
+ */
+const BOUNDARY_BUNDLE = {
+  resourceType: 'Bundle',
+  type: 'collection',
+  entry: [
+    {
+      resource: {
+        resourceType: 'Patient',
+        id: 'p-bound',
+        birthDate: '1977-01-02',
+        gender: 'male',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Observation',
+        id: 'o-start',
+        category: [{ coding: [{ code: 'laboratory' }] }],
+        code: { coding: [{ system: 'http://loinc.org', code: '2339-0' }] },
+        valueQuantity: { value: 5.4, unit: 'mmol/L' },
+        effectiveDateTime: '2026-11-13T10:00:00.000Z',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Observation',
+        id: 'o-day-before',
+        category: [{ coding: [{ code: 'laboratory' }] }],
+        code: { coding: [{ system: 'http://loinc.org', code: '2339-0' }] },
+        valueQuantity: { value: 7.1, unit: 'mmol/L' },
+        effectiveDateTime: '2026-11-12T10:00:00.000Z',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Observation',
+        id: 'o-future',
+        category: [{ coding: [{ code: 'laboratory' }] }],
+        code: { coding: [{ system: 'http://loinc.org', code: '718-7' }] },
+        valueQuantity: { value: 14.2, unit: 'g/dL' },
+        effectiveDateTime: '2026-12-14T10:00:00.000Z',
+      },
+    },
+  ],
+} as const;
+
+/**
+ * 第 13 项专用 Bundle：每个维度在窗口内都保留至少一条有效条目，
+ * 使「窗口开启前后」六维 completeness 不被清空翻转；窗口仅剔除各维度内更旧的冗余条目。
+ */
+const STABLE_BUNDLE = {
+  resourceType: 'Bundle',
+  type: 'collection',
+  entry: [
+    {
+      resource: {
+        resourceType: 'Patient',
+        id: 'p-13',
+        birthDate: '1977-01-02',
+        gender: 'male',
+        identifier: [{ system: 'urn:jl:pid', value: '13' }],
+        name: [{ text: '张三' }],
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Condition',
+        id: 'c1',
+        code: { coding: [{ system: 'http://hl7.org/fhir/sid/icd-10', code: 'E11.9' }] },
+        onsetDateTime: '2026-11-20T00:00:00.000Z',
+        clinicalStatus: { coding: [{ code: 'active' }] },
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Condition',
+        id: 'c2',
+        code: { coding: [{ system: 'http://hl7.org/fhir/sid/icd-10', code: 'I10' }] },
+        onsetDateTime: '2020-05-01',
+        clinicalStatus: { coding: [{ code: 'active' }] },
+      },
+    },
+    {
+      resource: {
+        resourceType: 'MedicationStatement',
+        id: 'm1',
+        medicationCodeableConcept: { coding: [{ system: 'http://www.nlm.nih.gov/research/umls/rxnorm', code: '860975' }] },
+        status: 'active',
+        effectiveDateTime: '2026-11-25T01:00:00.000Z',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'MedicationStatement',
+        id: 'm2',
+        medicationCodeableConcept: { coding: [{ system: 'http://www.nlm.nih.gov/research/umls/rxnorm', code: '123' }] },
+        status: 'active',
+        effectiveDateTime: '2020-03-01T01:00:00.000Z',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Observation',
+        id: 'o1',
+        category: [{ coding: [{ code: 'laboratory' }] }],
+        code: { coding: [{ system: 'http://loinc.org', code: '2339-0' }] },
+        valueQuantity: { value: 5.4, unit: 'mmol/L' },
+        effectiveDateTime: '2026-12-01T02:00:00.000Z',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'Appointment',
+        id: 'a1',
+        status: 'booked',
+        start: '2027-01-10T01:00:00.000Z',
+      },
+    },
+    {
+      resource: {
+        resourceType: 'RiskAssessment',
+        id: 'r1',
+        code: { coding: [{ system: 'http://snomed.info/sct', code: 'high_risk' }] },
+        prediction: [{ qualitativeRisk: { coding: [{ code: 'high' }] }, probabilityDecimal: 0.82 }],
+      },
+    },
+  ],
+} as const;
+
+/** 进程内路由索引（与 server.ts 同序；不绑端口、不连库） */
+const routeIndex = buildRouteIndex(allHealthProfileRoutes);
+const SMOKE_TOKEN = signJwt({
+  sub: 'doc-smoke',
+  name: '画像 smoke 探针',
+  roles: ['doctor'],
+  permissions: ['patient_profile:read'],
+});
+
+async function dispatchInProcess(req: Request): Promise<Response> {
+  const url = new URL(req.url);
+  const ctx = newCtx(req, {}, url.searchParams, null, '127.0.0.1');
+  attachUser(ctx);
+  const matched = matchRoute(routeIndex, req.method, url.pathname);
+  if (matched.kind !== 'hit') {
+    return json(fail(ErrorCode.NOT_FOUND, '路由不存在：', ctx.traceId), 404);
+  }
+  const { def, params } = matched;
+  ctx.params = params;
+  const access = decideAccess(def, url.pathname);
+  if (access.requiresAuth) {
+    const denied = requireAuth(ctx);
+    if (denied) return denied;
+    if (access.requiresStaffRole) {
+      const roleDenied = requireRole(ctx, ...STAFF_ONLY_ROLES);
+      if (roleDenied) return roleDenied;
+    }
+  }
+  const wrapped = withErrorHandler((c) => withIdempotency(c, () => def.handle(c)));
+  return withSecurityHeaders(await wrapped(ctx));
+}
+
+async function httpGet(path: string): Promise<Response> {
+  return dispatchInProcess(
+    new Request(`http://127.0.0.1:8080${path}`, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${SMOKE_TOKEN}` },
+    }),
+  );
+}
+
+/** 深比较：序列化逐字相等（键序一致；本脚本构造对象时固定顺序） */
+function serializedEqual(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+type BoundaryEntry = { resource: { id: string } };
+
+function entryIds(bundle: unknown): string[] {
+  const entries = (bundle as { entry: BoundaryEntry[] }).entry;
+  return entries.map((e) => e.resource.id);
+}
+
+/** 快照「不受窗口过滤影响」的受保护视图：redaction 字段集合、六维 completeness、缺失标签 */
+function protectedSnapshotView(snapshot: {
+  redaction: { strippedFields: string[] };
+  completeness: Record<string, string>;
+  missing: { dimension: string; code: string }[];
+}): {
+  redaction: { strippedFields: string[] };
+  completeness: Record<string, string>;
+  missingTags: string[];
+} {
+  return {
+    redaction: snapshot.redaction,
+    completeness: snapshot.completeness,
+    missingTags: snapshot.missing.map((m) => `${m.dimension}:${m.code}`),
   };
 }
 
@@ -364,6 +616,156 @@ export async function runInvariantSmoke(): Promise<{ rows: InvariantRow[]; passe
     pass: networkOk,
     evidence: `hosts=${[...new Set(hosts)].join('|')}；externalRequests=${externalRequests}；回环读取成功=${loopbackReadOk}`,
   });
+
+  // ------------------------------------------------------------ 9) 两参数皆不给：顶层 5 键 + 基线逐字相等
+  const richMap = new Map<string, Record<string, unknown>>([
+    ['p-rich', RICH_BUNDLE as unknown as Record<string, unknown>],
+  ]);
+  _setHealthProfileSourceForTest(new MemoryHealthProfileSource(richMap));
+  const res9 = await httpGet('/api/v1/patient-profile/p-rich');
+  const body9 = await res9.json();
+  const keys9: string[] = Object.keys(body9.data as Record<string, unknown>);
+  const expectedBaseline9 = { ...baseline, asOf: (body9.data.snapshot as { asOf: string }).asOf };
+  const baselineIdentical9 = serializedEqual(body9.data.snapshot, expectedBaseline9);
+  const keysOk9 = keys9.length === 5 && serializedEqual(keys9, EXPECTED_PROFILE_DATA_KEYS);
+  rows.push({
+    item: 9,
+    name: '两参数皆不给：响应顶层键恰好 5 个，快照与 r43 基线逐字相等',
+    pass: keysOk9 && baselineIdentical9,
+    evidence: `keys=${JSON.stringify(keys9)}；count=${keys9.length}；identical=${baselineIdentical9}`,
+  });
+
+  // ------------------------------------------------------------ 10) 窗口边界打界 + 跨时区等价
+  const boundaryMap = new Map<string, Record<string, unknown>>([
+    ['p-bound', BOUNDARY_BUNDLE as unknown as Record<string, unknown>],
+  ]);
+  _setHealthProfileSourceForTest(new MemoryHealthProfileSource(boundaryMap));
+  const boundaryZ = filterBundleByLookback(BOUNDARY_BUNDLE, {
+    asOf: BOUNDARY_AS_OF_Z,
+    lookbackDays: BOUNDARY_LOOKBACK_DAYS,
+  });
+  const keptIdsZ = entryIds(boundaryZ.bundle);
+  const boundaryOffset = filterBundleByLookback(BOUNDARY_BUNDLE, {
+    asOf: BOUNDARY_AS_OF_OFFSET,
+    lookbackDays: BOUNDARY_LOOKBACK_DAYS,
+  });
+  const keptIdsOffset = entryIds(boundaryOffset.bundle);
+  const paramsZ = new URLSearchParams();
+  paramsZ.set('asOf', BOUNDARY_AS_OF_Z);
+  paramsZ.set('lookbackDays', String(BOUNDARY_LOOKBACK_DAYS));
+  const paramsOffset = new URLSearchParams();
+  paramsOffset.set('asOf', BOUNDARY_AS_OF_OFFSET);
+  paramsOffset.set('lookbackDays', String(BOUNDARY_LOOKBACK_DAYS));
+  const queryZ = resolveProfileReadQuery(paramsZ);
+  const queryOffset = resolveProfileReadQuery(paramsOffset);
+  const normalizedAsOfSame =
+    queryZ.ok && queryOffset.ok && queryZ.asOf === queryOffset.asOf;
+  const keptSetSame = serializedEqual(keptIdsZ, keptIdsOffset);
+  const statsSame =
+    boundaryZ.stats.enabled === boundaryOffset.stats.enabled &&
+    boundaryZ.stats.lookbackDays === boundaryOffset.stats.lookbackDays &&
+    boundaryZ.stats.windowStart === boundaryOffset.stats.windowStart &&
+    boundaryZ.stats.adjusted === boundaryOffset.stats.adjusted &&
+    boundaryZ.stats.totalEntries === boundaryOffset.stats.totalEntries &&
+    boundaryZ.stats.retainedEntries === boundaryOffset.stats.retainedEntries &&
+    boundaryZ.stats.droppedFuture === boundaryOffset.stats.droppedFuture &&
+    boundaryZ.stats.droppedOlder === boundaryOffset.stats.droppedOlder &&
+    boundaryZ.stats.retainedUndated === boundaryOffset.stats.retainedUndated;
+  const startIncluded = keptIdsZ.includes('o-start');
+  const dayBeforeExcluded = !keptIdsZ.includes('o-day-before');
+  // HTTP 级跨时区等价：同一时刻两种写法，快照逐字一致
+  const res10z = await httpGet(
+    `/api/v1/patient-profile/p-bound?asOf=${encodeURIComponent(BOUNDARY_AS_OF_Z)}&lookbackDays=${BOUNDARY_LOOKBACK_DAYS}`,
+  );
+  const res10off = await httpGet(
+    `/api/v1/patient-profile/p-bound?asOf=${encodeURIComponent(BOUNDARY_AS_OF_OFFSET)}&lookbackDays=${BOUNDARY_LOOKBACK_DAYS}`,
+  );
+  const body10z = await res10z.json();
+  const body10off = await res10off.json();
+  const httpTzSame =
+    res10z.status === 200 && res10off.status === 200 &&
+    serializedEqual(body10z.data.snapshot, body10off.data.snapshot);
+  const boundaryOk =
+    startIncluded && dayBeforeExcluded && normalizedAsOfSame && keptSetSame && statsSame && httpTzSame;
+  const bzStats = boundaryZ.stats;
+  rows.push({
+    item: 10,
+    name: '窗口边界打界（当日纳入 / 提前一日剔除）；Z 与 +08:00 同一时刻结论一致',
+    pass: boundaryOk,
+    evidence: `kept=${JSON.stringify(keptIdsZ)}；当日纳入=${startIncluded}；提前一日剔除=${dayBeforeExcluded}；归一asOf同值=${normalizedAsOfSame}；stats=${JSON.stringify(bzStats)}；HTTP跨时区快照一致=${httpTzSame}`,
+  });
+
+  // ------------------------------------------------------------ 11) 三计数自洽
+  _setHealthProfileSourceForTest(new MemoryHealthProfileSource(richMap));
+  const res11 = await httpGet(
+    `/api/v1/patient-profile/p-rich?asOf=${encodeURIComponent(RICH_AS_OF)}&lookbackDays=${BOUNDARY_LOOKBACK_DAYS}`,
+  );
+  const body11 = await res11.json();
+  const lb11 = body11.data.lookback as ProfileLookbackStats;
+  const countSum = lb11.retainedEntries + lb11.droppedFuture + lb11.droppedOlder;
+  const countSelfConsistent =
+    countSum === lb11.totalEntries &&
+    lb11.totalEntries === RICH_BUNDLE.entry.length;
+  rows.push({
+    item: 11,
+    name: '三计数自洽（retained + droppedFuture + droppedOlder = totalEntries，dropped 两段吻合）',
+    pass: countSelfConsistent,
+    evidence: `total=${lb11.totalEntries} retained=${lb11.retainedEntries} future=${lb11.droppedFuture} older=${lb11.droppedOlder} undated=${lb11.retainedUndated}；retained+dropped=${countSum}`,
+  });
+
+  // ------------------------------------------------------------ 12) 非法参数 400 + 回环 mock 零请求
+  const mock12 = startLoopbackMock();
+  const port12 = resolveHealthProfileSourcePort({
+    kind: 'fhir-gateway',
+    fhirBaseUrl: `${mock12.origin}/r4/`,
+    fhirToken: DRILL_TOKEN,
+  });
+  _setHealthProfileSourceForTest(asReadSource(port12));
+  const futureAsOf = new Date(Date.now() + 3_600_000).toISOString();
+  const illegalPaths = [
+    `/api/v1/patient-profile/p-rich?asOf=${encodeURIComponent(futureAsOf)}`,
+    `/api/v1/patient-profile/p-rich?asOf=${encodeURIComponent(RICH_AS_OF)}&lookbackDays=0`,
+    `/api/v1/patient-profile/p-rich?asOf=${encodeURIComponent(RICH_AS_OF)}&lookbackDays=3651`,
+  ];
+  const statuses12: number[] = [];
+  for (const illegalPath of illegalPaths) {
+    const resIllegal = await httpGet(illegalPath);
+    statuses12.push(resIllegal.status);
+  }
+  const mockRequests12 = mock12.requests();
+  const illegalOk = statuses12.every((s) => s === 400) && mockRequests12 === 0;
+  rows.push({
+    item: 12,
+    name: '非法参数各回 400（未来 asOf / lookbackDays=0 / 3651），回环 mock 请求数恰为 0',
+    pass: illegalOk,
+    evidence: `statuses=${JSON.stringify(statuses12)}；mockRequests=${mockRequests12}`,
+  });
+  mock12.stop();
+
+  // ------------------------------------------------------------ 13) redaction / 六维 completeness / 标签不变形
+  const stableMap = new Map<string, Record<string, unknown>>([
+    ['p-13', STABLE_BUNDLE as unknown as Record<string, unknown>],
+  ]);
+  _setHealthProfileSourceForTest(new MemoryHealthProfileSource(stableMap));
+  const res13a = await httpGet('/api/v1/patient-profile/p-13');
+  const res13b = await httpGet(
+    `/api/v1/patient-profile/p-13?asOf=${encodeURIComponent(RICH_AS_OF)}&lookbackDays=${BOUNDARY_LOOKBACK_DAYS}`,
+  );
+  const body13a = await res13a.json();
+  const body13b = await res13b.json();
+  const view13a = protectedSnapshotView(body13a.data.snapshot);
+  const view13b = protectedSnapshotView(body13b.data.snapshot);
+  const protectedSame13 = serializedEqual(view13a, view13b);
+  rows.push({
+    item: 13,
+    name: '窗口开启后 redaction 字段集合、六维 completeness 与缺失标签逐字不变形',
+    pass: protectedSame13,
+    evidence: `redaction=${JSON.stringify(view13b.redaction)}；completeness=${JSON.stringify(view13b.completeness)}；missingTags=${JSON.stringify(view13b.missingTags)}；逐字一致=${protectedSame13}`,
+  });
+
+  _setHealthProfileSourceForTest(null);
+  resetProfileReadMetrics();
+  resetFhirTransportMetrics();
 
   const passed = rows.every((row) => row.pass);
   return { rows, passed, externalRequests };

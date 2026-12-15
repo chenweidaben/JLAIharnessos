@@ -100,9 +100,28 @@ export const GATE_STEPS: readonly GateStepRule[] = [
   {
     // S41-C3（第 8 条）：关键不变量轻量 smoke —— CI=1 只跑断言不跑计时（并发/熔断/证据桶/回环），
     // 任一项 FAIL 即 exit=1；它守的是「口径不变量」，与切换演练（守「切换前 6 项证据」）互补。
+    // S42-C2 起扩到 13 项（追加 5 项 lookbackDays 窗口边界不变量），仍 CI=1 不计时。
     job: 'unit-test',
-    name: '画像关键不变量轻量 smoke（8 项断言表，任一项 FAIL 即失败）',
+    name: '画像关键不变量轻量 smoke（13 项断言表，含窗口边界，任一项 FAIL 即失败）',
     run: 'bun run scripts/ci/healthProfileInvariantSmoke.ts',
+    mustPrecede: ['bun run test:unit'],
+  },
+  {
+    // S42-C1（第 9 条）：产物（契约文档 / 兼容基线）必须随生成器同批提交 —— 只看提交图，
+    // 补第 7 条（当前工作树兼容性）与文档 --check（当前渲染漂移）都管不到的「历史脱钩入库」。
+    job: 'unit-test',
+    name: '画像契约产物随生成器同批（提交图机检，缺生成器即失败）',
+    run: 'bun run scripts/ci/healthProfileContractBaselineSync.ts',
+    mustPrecede: ['bun run test:unit'],
+  },
+  {
+    // S42-C3（第 10 条）：画像敏感字面扫描 —— 六类禁止字面（diagnostic 原文 / details.text /
+    // Authorization / `Bearer ` / patientRef 明文拼进 message / token 直出），白名单只认三类
+    // （type / outbound-header / test）且必须带 reason（≥8 字、禁占位词），条数按类别双向棘轮。
+    // 补第 9 条（提交图）与兼容门禁（结构）都管不到的「凭据/诊断原文随响应或日志外泄」。
+    job: 'unit-test',
+    name: '画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败）',
+    run: 'bun run scripts/ci/healthProfilePiiScan.ts --check',
     mustPrecede: ['bun run test:unit'],
   },
 ];

@@ -77,7 +77,19 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const smokeGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileInvariantSmoke.ts');
     expect(smokeGate?.job).toBe('unit-test');
     expect(smokeGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(8);
+    // S42-C1（第 9 条）：产物随生成器同批（提交图机检）—— 必须是真实前置 step，缺生成器即 exit=1
+    expect(runs).toContain('bun run scripts/ci/healthProfileContractBaselineSync.ts');
+    const baselineSyncGate = GATE_STEPS.find(
+      (r) => r.run === 'bun run scripts/ci/healthProfileContractBaselineSync.ts',
+    );
+    expect(baselineSyncGate?.job).toBe('unit-test');
+    expect(baselineSyncGate?.mustPrecede).toEqual(['bun run test:unit']);
+    // S42-C3（第 10 条）：敏感字面扫描 —— 六类禁止字面 + 分类白名单棘轮，违规即 exit=1
+    expect(runs).toContain('bun run scripts/ci/healthProfilePiiScan.ts --check');
+    const piiScanGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfilePiiScan.ts --check');
+    expect(piiScanGate?.job).toBe('unit-test');
+    expect(piiScanGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(10);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -87,12 +99,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 八条门禁全部定位成功（unit-test 六条 + integration-test 一条 + python-test 一条）
+    // 十条门禁全部定位成功（unit-test 八条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
+      'unit-test',
       'unit-test',
       'unit-test',
       'unit-test',
@@ -226,9 +240,9 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     expect(compatMovedResult.ok).toBe(false);
     expect(compatMovedResult.problems.join('\n')).toContain('之前');
 
-    // 反证 13（S41-C3）：删掉不变量 smoke step —— 存在性必须报错
+    // 反证 13（S41-C3 / S42-C2）：删掉不变量 smoke step —— 存在性必须报错
     const smokeRemoved = REAL_CI.replace(
-      /\n *- name: 画像关键不变量轻量 smoke（8 项断言表，任一项 FAIL 即失败）\n *run: bun run scripts\/ci\/healthProfileInvariantSmoke\.ts\n/,
+      /\n *- name: 画像关键不变量轻量 smoke（13 项断言表，含窗口边界，任一项 FAIL 即失败）\n *run: bun run scripts\/ci\/healthProfileInvariantSmoke\.ts\n/,
       '\n',
     );
     const smokeRemovedResult = checkCiGateText(smokeRemoved);
@@ -243,5 +257,56 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const smokeOredResult = checkCiGateText(smokeOred);
     expect(smokeOredResult.ok).toBe(false);
     expect(smokeOredResult.problems.join('\n')).toContain('必须恰好 1 次');
+
+    // 反证 15（S42-C1）：删掉「产物随生成器同批」step —— 存在性必须报错，历史脱钩不得悄悄回潮
+    const baselineSyncRemoved = REAL_CI.replace(
+      /\n *- name: 画像契约产物随生成器同批（提交图机检，缺生成器即失败）\n(?:.*\n)*? *run: bun run scripts\/ci\/healthProfileContractBaselineSync\.ts\n/,
+      '\n',
+    );
+    const baselineSyncRemovedResult = checkCiGateText(baselineSyncRemoved);
+    expect(baselineSyncRemovedResult.ok).toBe(false);
+    expect(baselineSyncRemovedResult.problems.join('\n')).toContain('healthProfileContractBaselineSync.ts');
+
+    // 反证 16（S42-C1）：同批门禁加 continue-on-error / 挪到 `bun run test:unit` 之后 —— 都必须失败
+    const baselineSyncTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfileContractBaselineSync.ts',
+      'continue-on-error: true\n        run: bun run scripts/ci/healthProfileContractBaselineSync.ts',
+    );
+    expect(checkCiGateText(baselineSyncTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const baselineSyncMoved = REAL_CI.replace(
+      /( *- name: 画像契约产物随生成器同批（提交图机检，缺生成器即失败）\n *env:\n(?:.*\n)*? *run: bun run scripts\/ci\/healthProfileContractBaselineSync\.ts\n)((?:.*\n)*? *- name: 运行后端单元测试\n *run: bun run test:unit\n)/,
+      '$2$1',
+    );
+    const baselineSyncMovedResult = checkCiGateText(baselineSyncMoved);
+    expect(baselineSyncMovedResult.ok).toBe(false);
+    expect(baselineSyncMovedResult.problems.join('\n')).toContain('之前');
+
+    // 反证 17（S42-C3）：删掉敏感字面扫描 step —— 存在性必须报错（凭据外泄面不得悄悄放开）
+    const piiRemoved = REAL_CI.replace(
+      /\n *- name: 画像敏感字面扫描（六类禁止字面 \+ 分类白名单棘轮，违规即失败）\n *run: bun run scripts\/ci\/healthProfilePiiScan\.ts --check\n/,
+      '\n',
+    );
+    const piiRemovedResult = checkCiGateText(piiRemoved);
+    expect(piiRemovedResult.ok).toBe(false);
+    expect(piiRemovedResult.problems.join('\n')).toContain('healthProfilePiiScan.ts');
+
+    // 反证 18（S42-C3）：扫描 step 加 `|| true` 或改 --list（非校验模式）—— 必须失败
+    const piiOred = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfilePiiScan.ts --check',
+      'run: bun run scripts/ci/healthProfilePiiScan.ts --check || true',
+    );
+    const piiOredResult = checkCiGateText(piiOred);
+    expect(piiOredResult.ok).toBe(false);
+    expect(piiOredResult.problems.join('\n')).toContain('必须恰好 1 次');
+
+    const piiDowngraded = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfilePiiScan.ts --check',
+      'run: bun run scripts/ci/healthProfilePiiScan.ts --list',
+    );
+    const piiDowngradedResult = checkCiGateText(piiDowngraded);
+    // 改 --list 后 run 行不再整行相等：唯一性 + 存在性双红（缺校验模式 = 缺门禁）
+    expect(piiDowngradedResult.ok).toBe(false);
+    expect(piiDowngradedResult.problems.join('\n')).toContain('必须恰好 1 次');
   });
 });

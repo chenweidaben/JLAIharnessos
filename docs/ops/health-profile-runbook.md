@@ -153,3 +153,38 @@
 3. **`--write` 之后必须立刻 `--check`**：`--check` 通过分支会再做一次**字节级比对**（基线文本必须逐字等于渲染结果），任何「格式漂移/手工缩进/换行差异」都会失败 —— 这是防手改的第二道锁。
 4. **真降级要走版本化**：确需删键/收窄枚举（例如下线某字段），必须先出 `baselineVersion` 升级与兼容窗口方案，再在同一批提交里同步基线版本号与契约文档，不允许「先删再补文档」。
 5. **值班处置**：CI 报 `[contract-compat] FAIL 共 N 条不兼容变更` 时，按打印的 `path` 定位到具体 surface/键/枚举项；**不得**通过删基线键、放宽比对规则、加 `continue-on-error` 消红。若确认是「期望的破坏性变更」，按第 4 条走版本化，而不是改脚本规则。
+
+## 契约产物随生成器同批纪律（S42-C1）
+
+> `scripts/ci/healthProfileContractBaselineSync.ts` 是 CI 第 9 条硬门禁：它**只看提交图**，
+> 不看当前工作树、也不看渲染是否漂移（那两条分别由第 2 条 `gen-health-profile-contract-doc.ts --check`
+> 与第 7 条 `healthProfileContractCompat.ts --check` 负责）。本条堵的是「产物单独入库」的历史脱钩。
+> 产物 = `docs/api/health-profile-contract.generated.md` + `docs/api/health-profile-contract.baseline.json`；
+> 生成器集合 = 两个生成器入口 ∪ 其静态 import 解析出的契约导出源（`src/bff/agents/healthProfileContract.ts` 等）。
+
+1. **判定口径**：本批内产物有变更 ⇒ 同批必须有生成器（或契约导出源）变更。同提交 = `same-commit`（最强）；
+   跨提交但在同一 range 内 = `batch-pair`（PR 批次）；只有产物无生成器 = **exit 1**；只有生成器无产物 = PASS（带提示）；都无 = PASS（`skip 无产物变更`）。
+2. **范围来源**：CI 传 `BASE_SHA`（PR 取 `github.event.pull_request.base.sha`，push 取 `github.event.before`），脚本按 `BASE_SHA..HEAD` 取提交；
+   本地可用 `--range=A..B`（含 `A...B` 走 merge-base）或 `--staged`（把暂存区视作一笔待提交提交）。
+3. **fail-closed**：范围缺失、非 git 仓库一律 **exit 1**（不得静默绿）；`git rev-list --no-merges` 跳合并提交，`diff-tree --root` 覆盖首提交。
+4. **提交纪律**：改生成器 ⇒ 同一笔提交里带 `--write` 重生成的产物；改契约源 ⇒ 同批带产物重生成。**禁止**「先单独提交基线/文档，下一笔再提交生成器」。
+5. **值班处置**：CI 报 `[baseline-sync] FAIL 产物变更与生成器脱钩（N 条）` 时，按打印的产物路径与 `sha12` 找到那一笔；
+   处置方式是把生成器/契约源改动**与产物合成一笔**（`git reset --soft` 后重提，仅限未推送的本地提交），
+   或按需补齐生成器改动后重跑 `--write`；**禁止**加 `continue-on-error`、改脚本规则或跳 step 消红。
+
+## 敏感字面扫描纪律（S42-C3）
+
+> `scripts/ci/healthProfilePiiScan.ts --check` 是 CI 第 10 条硬门禁：逐文件扫画像域代码，禁止六类字面进入
+> 响应 / 日志 / 错误消息路径 —— ① `diagnostic`（OperationOutcome 原文直出）② `details.text`
+> ③ `Authorization` ④ `` `Bearer ` ``（含尾随空格）⑤ `patientRef` 明文拼进 message ⑥ `token` 直出。
+> 白名单只认三类：`type`（类型/字段/形参声明）、`outbound-header`（出站 FHIR 请求头构造）、`test`（测试断言与 mock）。
+
+1. **白名单写法**：只在命中行行内注释 `// pii-scan-allow: [category] <reason>`；`reason` 必须 ≥8 字、不得为占位词
+   （`ok`/`todo`/`later`/`allow`/`whitelist`/`-`），缺 reason 一律 `invalid-allow` = exit 1。
+2. **双向棘轮**：脚本内 `ALLOW_BASELINE` 记录白名单总数与分类计数。**新增** allow 必须同步上调基线并给出理由；
+   **删除** allow 必须同步下调基线。实际 ≠ 基线（上或下）都 exit 1 —— 白名单只许显式变动，不许漂移。
+3. **编码包装不算直出**：经 `JSON.stringify` / `encodeURIComponent` 等编码处理的入参不判违规（见 `healthProfileSourcePort.ts` 的校验回显）；
+   但**任何**把 `patientRef`/`token` 裸插值（`${patientRef}`）拼进 `throw`/`message:`/`reason:`/`detail:`/`console.*` 的写法都判违规。
+4. **禁止替代手段**：不得用 `// eslint-disable`、字符串拼接、改变量名规避扫描；确有边界用法必须走第 1 条显式白名单 + 第 2 条基线。
+5. **值班处置**：CI 报 `[pii-scan] FAIL N 个问题` 时，先看规则名（`patientRef-leak` / `diagnostic` / `authorization` / `bearer` / `details-text` / `token-leak`），
+   改代码而不是改扫描；确认是误报则按第 1 条加带 reason 的白名单并同批上调基线（**同批**提交，不可分两笔）。
