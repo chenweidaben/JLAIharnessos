@@ -21,9 +21,15 @@ import {
   planHealthProfileSwitch,
   SWITCH_PLAN_ITEM_IDS,
   SWITCH_PLAN_LOOPBACK_HOSTS,
+  SWITCH_PLAN_REASON_CODES,
   SWITCH_PLAN_REQUIRED_STATUSES,
   type SwitchPlanInput,
 } from '../../src/bff/agents/healthProfileSwitchPlan.js';
+import {
+  dispatchAssignmentFor,
+  SWITCH_DISPATCH_OWNERS,
+  SWITCH_DISPATCH_SLAS,
+} from '../../src/bff/agents/healthProfileSwitchTriage.js';
 import { parseNumberedItems, SWITCH_CHECKLIST_ITEMS } from './healthProfileRunbookPolicy.js';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
@@ -195,6 +201,23 @@ export function runSwitchPlanCheck(): { ok: boolean; problems: string[]; rows: R
   const allowPlan = planHealthProfileSwitch(baseInput());
   if (!allowPlan.allItemsOk || allowPlan.items.length !== SWITCH_PLAN_ITEM_IDS.length) {
     problems.push(`allow 场景下 six-item 断言失败：allItemsOk=${allowPlan.allItemsOk} items=${allowPlan.items.length}`);
+  }
+
+  // 4) 分流映射全覆盖：每个阻断码都有固定 owner / SLA / 处置动作；非阻断码空动作
+  for (const code of SWITCH_PLAN_REASON_CODES) {
+    const assignment = dispatchAssignmentFor(code);
+    const nonBlocking = code === 'PLAN_ALLOW' || code === 'PLAN_NOOP';
+    if (nonBlocking) {
+      if (assignment.action !== '') problems.push(`非阻断码 ${code} 不应有处置动作`);
+      continue;
+    }
+    if (!SWITCH_DISPATCH_OWNERS.includes(assignment.owner)) {
+      problems.push(`分流码 ${code} 的 owner 未登记：${assignment.owner}`);
+    }
+    if (!SWITCH_DISPATCH_SLAS.includes(assignment.sla)) {
+      problems.push(`分流码 ${code} 的 SLA 未登记：${assignment.sla}`);
+    }
+    if (assignment.action.trim() === '') problems.push(`分流码 ${code} 缺处置动作`);
   }
 
   return { ok: problems.length === 0, problems, rows };
