@@ -165,6 +165,13 @@ jobs:
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 11 条，run 行整行相等）。
       - name: 画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败）
         run: bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check
+      # S44-C1（第 12 条）：切换闸**执行层** —— 消费决策层结论，断言 15 个执行场景
+      # （allow/block/noop × dry-run/apply/rollback × 相位/端点/目标/状态损坏），并守住
+      # 「计划未 PASS 即零装配动作」的 fail-closed 不变式与 networkUsed=false / 纯函数性。
+      # 与第 11 条互补：那条证明「该不该切」，这条证明「切得安全」。失败即中止本作业
+      # （不得 continue-on-error / if 跳过 / || true）。规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 12 条。
+      - name: 画像切换闸执行器（15 场景表 + fail-closed 零装配不变式）
+        run: bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check
       - name: 运行后端单元测试
         run: bun run test:unit
 

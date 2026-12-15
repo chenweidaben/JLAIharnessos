@@ -133,6 +133,16 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S44-C1（第 12 条）：切换闸**执行层** —— 决策层回答「该不该切」，本条证明「切得安全」：
+    // 15 个执行场景表（allow/block/noop × dry-run/apply/rollback × 相位/端点/目标/状态损坏），
+    // 并守住「计划未 PASS 即零装配动作」的 fail-closed 不变式（block × 三模式一律不得出现
+    // assemble / verify-read / rollback-memory），外加 networkUsed=false 与纯函数性。
+    job: 'unit-test',
+    name: '画像切换闸执行器（15 场景表 + fail-closed 零装配不变式）',
+    run: 'bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

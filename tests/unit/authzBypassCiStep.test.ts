@@ -96,7 +96,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     );
     expect(switchPlanGate?.job).toBe('unit-test');
     expect(switchPlanGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(11);
+    // S44-C1（第 12 条）：切换闸执行层 —— 15 场景表 + fail-closed 零装配不变式，违规即 exit=1
+    expect(runs).toContain('bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check');
+    const switchDispatchGate = GATE_STEPS.find(
+      (r) => r.run === 'bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check',
+    );
+    expect(switchDispatchGate?.job).toBe('unit-test');
+    expect(switchDispatchGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(12);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -106,12 +113,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 十一条门禁全部定位成功（unit-test 九条 + integration-test 一条 + python-test 一条）
+    // 十二条门禁全部定位成功（unit-test 十条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
       'unit-test',
       'unit-test',
       'unit-test',
@@ -340,5 +348,29 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const switchPlanMovedResult = checkCiGateText(switchPlanMoved);
     expect(switchPlanMovedResult.ok).toBe(false);
     expect(switchPlanMovedResult.problems.join('\n')).toContain('之前');
+
+    // 反证 21（S44-C1）：删掉切换闸执行器 step —— 存在性必须报错（切得安全不得失去机检）
+    const switchDispatchRemoved = REAL_CI.replace(
+      /\n *- name: 画像切换闸执行器（15 场景表 \+ fail-closed 零装配不变式）\n *run: bun run scripts\/ci\/healthProfileSwitchDispatchCheck\.ts --check\n/,
+      '\n',
+    );
+    const switchDispatchRemovedResult = checkCiGateText(switchDispatchRemoved);
+    expect(switchDispatchRemovedResult.ok).toBe(false);
+    expect(switchDispatchRemovedResult.problems.join('\n')).toContain('healthProfileSwitchDispatchCheck.ts');
+
+    // 反证 22（S44-C1）：执行器 step 加 continue-on-error / 挪到 `bun run test:unit` 之后 —— 都必须失败
+    const switchDispatchTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check',
+      'continue-on-error: true\n        run: bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check',
+    );
+    expect(checkCiGateText(switchDispatchTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const switchDispatchMoved = REAL_CI.replace(
+      /( *- name: 画像切换闸执行器（15 场景表 \+ fail-closed 零装配不变式）\n *run: bun run scripts\/ci\/healthProfileSwitchDispatchCheck\.ts --check\n)((?:.*\n)*? *- name: 运行后端单元测试\n *run: bun run test:unit\n)/,
+      '$2$1',
+    );
+    const switchDispatchMovedResult = checkCiGateText(switchDispatchMoved);
+    expect(switchDispatchMovedResult.ok).toBe(false);
+    expect(switchDispatchMovedResult.problems.join('\n')).toContain('之前');
   });
 });
