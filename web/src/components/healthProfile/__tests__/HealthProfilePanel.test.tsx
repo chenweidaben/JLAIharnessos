@@ -24,7 +24,7 @@ vi.mock('@/api/healthProfile', async (importOriginal) => {
 });
 
 import * as api from '@/api/healthProfile';
-import HealthProfilePanel from '../HealthProfilePanel';
+import HealthProfilePanel, { type FieldProvenanceView } from '../HealthProfilePanel';
 
 const mocked = vi.mocked(api, true);
 
@@ -380,5 +380,67 @@ describe('S29-C2 截断/接近上限联动与脱敏类别化', () => {
     for (const raw of [rawName, rawPhone, rawId]) {
       expect(text.includes(raw)).toBe(false);
     }
+  }, 30000);
+});
+
+describe('S43-C3 字段来源区块（只读展示）', () => {
+  const PROVENANCE: FieldProvenanceView = {
+    rows: [
+      { dimension: 'demographics', field: 'gender', source: 'label-registry', reason: 'LABEL_REGISTRY_SOURCE_FIELD', version: 'v1' },
+      { dimension: 'medications', field: 'authoredOn', source: 'fhir-mapping', reason: 'FHIR_MAPPING_ENFORCE', version: null },
+      { dimension: 'labs', field: null, source: 'evidence-bucket', reason: 'NO_ENTRIES', version: null },
+    ],
+    counts: { 'source-port': 0, 'fhir-mapping': 1, 'label-registry': 1, 'evidence-bucket': 1 },
+    truncated: false,
+    maxRows: 200,
+  };
+
+  it('有来源条目时渲染区块，条目数与来源标签正确', async () => {
+    mocked.loadPatientProfile.mockResolvedValue(okResult());
+
+    render(<HealthProfilePanel patientRef="p-prov" fieldProvenance={PROVENANCE} />);
+
+    const block = await screen.findByTestId('profile-provenance');
+    expect(block.querySelectorAll('[data-testid="profile-provenance-row"]')).toHaveLength(3);
+    expect(block).toHaveTextContent('标签 registry');
+    expect(block).toHaveTextContent('FHIR 映射');
+    expect(block).toHaveTextContent('证据桶');
+    expect(block).toHaveTextContent('原因 LABEL_REGISTRY_SOURCE_FIELD');
+    expect(block).toHaveTextContent('原因 FHIR_MAPPING_ENFORCE');
+    expect(block).toHaveTextContent('原因 NO_ENTRIES');
+    expect(block).toHaveTextContent('registry v1');
+  }, 30000);
+
+  it('未传 prop 或条目为空时不渲染该区块（不占位、不写「未知」）', async () => {
+    mocked.loadPatientProfile.mockResolvedValue(okResult());
+    const { unmount } = render(<HealthProfilePanel patientRef="p-prov-none" />);
+    await screen.findByText('患者维度画像快照');
+    expect(screen.queryByTestId('profile-provenance')).toBeNull();
+    unmount();
+
+    mocked.loadPatientProfile.mockResolvedValue(okResult());
+    render(
+      <HealthProfilePanel
+        patientRef="p-prov-empty"
+        fieldProvenance={{ rows: [], counts: { 'source-port': 0, 'fhir-mapping': 0, 'label-registry': 0, 'evidence-bucket': 0 }, truncated: false, maxRows: 200 }}
+      />,
+    );
+    await screen.findByText('患者维度画像快照');
+    expect(screen.queryByTestId('profile-provenance')).toBeNull();
+  }, 30000);
+
+  it('区块文本不含 patientRef / 姓名等 PHI（只展示维度、字段、来源与原因码）', async () => {
+    mocked.loadPatientProfile.mockResolvedValue(okResult());
+
+    const { container } = render(<HealthProfilePanel patientRef="p-prov-secret" fieldProvenance={PROVENANCE} />);
+    await screen.findByText('患者维度画像快照');
+
+    const block = screen.getByTestId('profile-provenance');
+    const blockText = block.textContent ?? '';
+    expect(blockText).not.toContain('p-prov-secret');
+    expect(blockText).not.toContain('p-s25');
+    expect(blockText).not.toContain('Patient/');
+    // 整个面板也不回显来源区块以外的患者标识原值（既有脱敏口径保持）
+    expect(container.textContent ?? '').not.toContain('p-prov-secret');
   }, 30000);
 });

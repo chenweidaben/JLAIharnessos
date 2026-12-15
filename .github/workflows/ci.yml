@@ -158,6 +158,13 @@ jobs:
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 10 条，run 行整行相等）。
       - name: 画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败）
         run: bun run scripts/ci/healthProfilePiiScan.ts --check
+      # S43-C1（第 11 条）：切换闸决策层 —— runbook 6 项与代码条目逐项对齐（改项/删项/增项即红），
+      # 再用 11 个固定场景断言 decision / blockingReason（缺证据、越界、非回环、未分类、回滚未证明、
+      # 目标未知、配置非法、证据过期、令牌缺失），并断言 networkUsed=false 与纯函数性。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 11 条，run 行整行相等）。
+      - name: 画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败）
+        run: bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check
       - name: 运行后端单元测试
         run: bun run test:unit
 

@@ -72,6 +72,37 @@ const RISK_LEVEL_LABEL: Record<string, string> = {
   high: '高危',
 };
 
+/** 字段来源标注行展示模型（与 BFF `buildFieldProvenance` 输出同构；只读、不带任何取值 / PHI） */
+export interface FieldProvenanceRowView {
+  readonly dimension: ProfileDimension | null;
+  readonly field: string | null;
+  readonly source: 'source-port' | 'fhir-mapping' | 'label-registry' | 'evidence-bucket';
+  readonly reason: string;
+  readonly version?: string | null;
+}
+
+/** 字段来源标注展示模型（与 BFF `buildFieldProvenance` 输出同构；只读、不带任何取值 / PHI） */
+export interface FieldProvenanceView {
+  readonly rows: FieldProvenanceRowView[];
+  readonly counts: Readonly<Record<'source-port' | 'fhir-mapping' | 'label-registry' | 'evidence-bucket', number>>;
+  readonly truncated: boolean;
+  readonly maxRows: number;
+}
+
+const PROVENANCE_SOURCE_LABEL: Record<FieldProvenanceView['rows'][number]['source'], string> = {
+  'source-port': '端口直连',
+  'fhir-mapping': 'FHIR 映射',
+  'label-registry': '标签 registry',
+  'evidence-bucket': '证据桶',
+};
+
+const PROVENANCE_SOURCE_COLOR: Record<FieldProvenanceView['rows'][number]['source'], string> = {
+  'source-port': 'default',
+  'fhir-mapping': 'blue',
+  'label-registry': 'geekblue',
+  'evidence-bucket': 'orange',
+};
+
 /**
  * S29-C2：已剥离字段 → **类别名**（白名单）。
  * 只展示类别，绝不回显被剥离字段的原始取值（姓名/电话/证件号等）；
@@ -140,7 +171,10 @@ function DimensionCard(props: {
 }
 
 /** 纯展示：数据全部来自 props（供测试与复用） */
-export function HealthProfileBody({ payload }: { payload: PatientProfileResponse }): ReactElement {
+export function HealthProfileBody({
+  payload,
+  fieldProvenance,
+}: { payload: PatientProfileResponse; fieldProvenance?: FieldProvenanceView }): ReactElement {
   const { snapshot, source, realDataSourceConnected } = payload;
 
   return (
@@ -383,6 +417,40 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
         <Text type="secondary" data-testid="profile-redaction">
           已剥离的直接标识字段类别：{snapshot.redaction.strippedFields.length === 0 ? '无' : strippedCategoriesOf(snapshot.redaction.strippedFields).join('、')}（仅展示类别，不回显任何原值）
         </Text>
+
+        {fieldProvenance !== undefined && fieldProvenance.rows.length > 0 && (
+          <Card size="small" title="字段来源" data-testid="profile-provenance">
+            <Space direction="vertical" size={6} style={{ width: '100%' }}>
+              <Text type="secondary">
+                仅标注字段可证明的来源口径；无法判定来源的字段不出现在本表，不补值、不写「未知」占位。
+              </Text>
+              <List
+                size="small"
+                dataSource={fieldProvenance.rows}
+                renderItem={(row) => (
+                  <List.Item data-testid="profile-provenance-row">
+                    <Space size={6} wrap>
+                      <Tag color={PROVENANCE_SOURCE_COLOR[row.source]}>
+                        {PROVENANCE_SOURCE_LABEL[row.source]}
+                      </Tag>
+                      <Text>
+                        {row.dimension === null ? '维度级说明' : DIMENSION_LABEL[row.dimension]}
+                        {row.field === null ? '' : ` · ${row.field}`}
+                      </Text>
+                      <Text type="secondary">原因 {row.reason}</Text>
+                      {row.source === 'label-registry' && row.version !== null && row.version !== undefined && (
+                        <Text type="secondary">registry {row.version}</Text>
+                      )}
+                    </Space>
+                  </List.Item>
+                )}
+              />
+              {fieldProvenance.truncated && (
+                <Text type="secondary">来源条目超过上限 {fieldProvenance.maxRows}，已截断展示。</Text>
+              )}
+            </Space>
+          </Card>
+        )}
       </Space>
     </div>
   );
@@ -392,7 +460,8 @@ export function HealthProfileBody({ payload }: { payload: PatientProfileResponse
 export default function HealthProfilePanel({
   patientRef,
   query,
-}: { patientRef: string; query?: PatientProfileReadQuery }): ReactElement {
+  fieldProvenance,
+}: { patientRef: string; query?: PatientProfileReadQuery; fieldProvenance?: FieldProvenanceView }): ReactElement {
   const [payload, setPayload] = useState<PatientProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<ProfileFailure | null>(null);
@@ -455,5 +524,5 @@ export default function HealthProfilePanel({
     );
   }
 
-  return <HealthProfileBody payload={payload} />;
+  return <HealthProfileBody payload={payload} fieldProvenance={fieldProvenance} />;
 }

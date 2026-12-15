@@ -124,6 +124,15 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/healthProfilePiiScan.ts --check',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S43-C1（第 11 条）：切换闸**决策层** —— 把 runbook「切换数据源前必须过的 6 项」算成可断言的计划对象
+    // （逐项 reason 码、缺证据/证据过期/上限越界/非回环/未分类/回滚未证明一律 fail-closed）。
+    // 与第 5 条（演练=执行层证据）互补：那条证明「跑得通」，这条证明「该不该切」算得清。
+    job: 'unit-test',
+    name: '画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败）',
+    run: 'bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

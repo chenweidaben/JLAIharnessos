@@ -38,6 +38,8 @@
 6. **回滚到 memory 一行装配**：回滚不需要改代码——`HEALTH_PROFILE_SOURCE` 置回 `memory`（或直接删除该项）并重启 BFF，`kind` 即回到内存源；FHIR 网关回滚等于「不设置 `FHIR_GATEWAY_BASE_URL`/`FHIR_GATEWAY_TOKEN`」且不装配端口。证据：回滚后 `GET /api/v1/patient-profile/contract` 的 `mappingMode=off`、`labelRegistryVersion=v1`，并跑 `bun run scripts/ci/gen-health-profile-contract-doc.ts --check`。
 
 > **可执行演练（S34-C3）**：`bun run scripts/ci/healthProfileSwitchDrill.ts` 会在进程内起 loopback FHIR mock 网关，逐项跑上面 6 项并打印 PASS/FAIL 表；期间真实外网 0 次（探针断言 host 仅 `127.0.0.1`），演练结束恢复 memory 装配，不写库、不落 `.env`。任一项 FAIL 即 `exit=1`，可直接作为切换前的必过证据。
+>
+> **决策层机检（S43-C1）**：`bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check`（CI 第 11 条）把上面 6 项算成可断言的计划对象 —— 逐项 reason 码、11 个固定场景、`networkUsed=false` 与纯函数性；本节的编号项与代码 `SWITCH_PLAN_ITEM_IDS` **逐项顺序绑定**，改项/删项/增项都会红。演练证明「跑得通」，本条证明「该不该切算得清」。
 
 ## 运维只读端点（S34）
 
@@ -188,3 +190,22 @@
 4. **禁止替代手段**：不得用 `// eslint-disable`、字符串拼接、改变量名规避扫描；确有边界用法必须走第 1 条显式白名单 + 第 2 条基线。
 5. **值班处置**：CI 报 `[pii-scan] FAIL N 个问题` 时，先看规则名（`patientRef-leak` / `diagnostic` / `authorization` / `bearer` / `details-text` / `token-leak`），
    改代码而不是改扫描；确认是误报则按第 1 条加带 reason 的白名单并同批上调基线（**同批**提交，不可分两笔）。
+
+## 切换闸决策层纪律（S43-C1）
+
+> `scripts/ci/healthProfileSwitchPlanCheck.ts --check` 是 CI 第 11 条硬门禁。它算的是「这一批证据够不够切」，
+> 不碰网络、不碰库、不读环境变量：所有输入（含 `now` 与证据时刻）都显式传入，纯函数可复跑。
+
+1. **六项逐项 reason 码**：`construct-fail-closed` / `read-only-dual-proof` / `read-limits-bounded` /
+   `probe-loopback-only` / `error-classification-complete` / `rollback-one-line`，任一项缺证据即 `decision=block`，
+   `blockingReason` 指向第一处缺口 —— 不得用一句「大致就绪」代替逐项结论。
+2. **证据时效 24h**：`evidenceAt` 必须带时区；缺失、格式非法、晚于 `now`、或超过 24h 一律阻断（`证据必须当轮可复跑`）。
+3. **上限对照既有常量**：`timeoutMs ≤ PROFILE_READ_TIMEOUT_MAX_MS(30000)`、`maxRows` 正整数、
+   `maxBodyBytes ≤ FHIR_HTTP_MAX_BODY_BYTES(8MiB)`、`paginationHops ≤ FHIR_HTTP_MAX_PAGINATION_HOPS(3)`；
+   超界**阻断**而不是回落默认（回落只存在于纯函数层的既有实现）。
+4. **探针只认回环**：`loopbackProbeHosts` 必须非空且每个 host ∈ {`127.0.0.1`, `::1`}；出现任何公网 host 即
+   `PROBE_NON_LOOPBACK` 阻断。错误分类必须覆盖 `FHIR_HTTP_STATUS_TO_CODE` 的全部状态键，且 `unclassifiedStatuses` 必须为空。
+5. **值班处置**：`decision=block` 时按 `blockingReason` 分流（`EVIDENCE_MISSING` → 补跑对应证据；
+   `EVIDENCE_STALE` → 当轮重跑演练；`LIMIT_*` → 改配置到允许区间；`PROBE_NON_LOOPBACK` → 查探针目标；
+   `STATUS_UNCLASSIFIED` → 补映射表；`ROLLBACK_UNPROVEN` → 先演练回滚；`FHIR_*` → 修网关配置）。
+   **不得**通过把证据写死为 true、放宽常量上限、或跳过该 step 消红。

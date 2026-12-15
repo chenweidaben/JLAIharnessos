@@ -89,7 +89,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const piiScanGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfilePiiScan.ts --check');
     expect(piiScanGate?.job).toBe('unit-test');
     expect(piiScanGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(10);
+    // S43-C1（第 11 条）：切换闸决策层 —— 6 项计划 + 场景表，缺证据即 exit=1
+    expect(runs).toContain('bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check');
+    const switchPlanGate = GATE_STEPS.find(
+      (r) => r.run === 'bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check',
+    );
+    expect(switchPlanGate?.job).toBe('unit-test');
+    expect(switchPlanGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(11);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -99,12 +106,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 十条门禁全部定位成功（unit-test 八条 + integration-test 一条 + python-test 一条）
+    // 十一条门禁全部定位成功（unit-test 九条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
       'unit-test',
       'unit-test',
       'unit-test',
@@ -308,5 +316,29 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     // 改 --list 后 run 行不再整行相等：唯一性 + 存在性双红（缺校验模式 = 缺门禁）
     expect(piiDowngradedResult.ok).toBe(false);
     expect(piiDowngradedResult.problems.join('\n')).toContain('必须恰好 1 次');
+
+    // 反证 19（S43-C1）：删掉切换闸决策层 step —— 存在性必须报错（该不该切不得失去机检）
+    const switchPlanRemoved = REAL_CI.replace(
+      /\n *- name: 画像切换闸决策层（6 项计划 \+ 11 场景表，缺证据即失败）\n *run: bun run scripts\/ci\/healthProfileSwitchPlanCheck\.ts --check\n/,
+      '\n',
+    );
+    const switchPlanRemovedResult = checkCiGateText(switchPlanRemoved);
+    expect(switchPlanRemovedResult.ok).toBe(false);
+    expect(switchPlanRemovedResult.problems.join('\n')).toContain('healthProfileSwitchPlanCheck.ts');
+
+    // 反证 20（S43-C1）：决策层 step 加 continue-on-error / 挪到 `bun run test:unit` 之后 —— 都必须失败
+    const switchPlanTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check',
+      'continue-on-error: true\n        run: bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check',
+    );
+    expect(checkCiGateText(switchPlanTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const switchPlanMoved = REAL_CI.replace(
+      /( *- name: 画像切换闸决策层（6 项计划 \+ 11 场景表，缺证据即失败）\n *run: bun run scripts\/ci\/healthProfileSwitchPlanCheck\.ts --check\n)((?:.*\n)*? *- name: 运行后端单元测试\n *run: bun run test:unit\n)/,
+      '$2$1',
+    );
+    const switchPlanMovedResult = checkCiGateText(switchPlanMoved);
+    expect(switchPlanMovedResult.ok).toBe(false);
+    expect(switchPlanMovedResult.problems.join('\n')).toContain('之前');
   });
 });

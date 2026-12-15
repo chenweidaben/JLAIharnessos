@@ -16,7 +16,7 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError, ApiErrorCode } from '@/api/client';
@@ -177,10 +177,20 @@ const TRANSPORT_NOT_ASSEMBLED: ProfileTransportLoadResult = {
   },
 };
 
+/** 路由位置探针：记录渲染时的 pathname/search，用于断言页面不会改写 URL */
+const locationProbe = { current: { pathname: '', search: '' } };
+
+function LocationProbe() {
+  const loc = useLocation();
+  locationProbe.current = { pathname: loc.pathname, search: loc.search };
+  return null;
+}
+
 /** 与真实 router 同构的最小路由骨架：/403 用标记文案代替真实页面 */
 function renderShell(initialPath: string) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
+      <LocationProbe />
       <Routes>
         <Route path="/403" element={<div data-testid="forbidden-page">权限不足</div>} />
         <Route
@@ -349,6 +359,50 @@ describe('S29-C2 截断 / 接近上限横幅（沿用既有固定文案）', () 
     const text = textOf(container).toLowerCase();
     for (const field of ['snapshot', 'diagnoses', 'medications', 'labs', 'followups', 'demographics', 'payload']) {
       expect(text).not.toContain(field);
+    }
+  });
+});
+
+describe('S43-C2 深链解析 · patientRef 形状与 PHI 拒挂', () => {
+  it('非法 ref：不挂载画像面板、零画像请求，固定文案上屏', async () => {
+    renderShell('/patient-profile/foo$bar');
+
+    const alert = await screen.findByTestId('patient-link-invalid');
+    expect(alert).toHaveAttribute('data-reason', 'PATIENT_REF_INVALID');
+    expect(alert).toHaveTextContent('字母数字与 . _ : -');
+    expect(screen.queryByText('患者维度画像快照')).toBeNull();
+    expect(mocked.getPatientProfile).not.toHaveBeenCalled();
+    expect(mocked.loadPatientProfile).not.toHaveBeenCalled();
+  });
+
+  it('查询串携带 PHI 键：整链拒挂、固定文案、URL 不被改写、零画像请求', async () => {
+    renderShell('/patient-profile/p-s28?name=zhang&address=hangzhou');
+
+    const alert = await screen.findByTestId('patient-link-invalid');
+    expect(alert).toHaveAttribute('data-reason', 'LINK_CARRIES_PHI');
+    expect(alert).toHaveTextContent('PHI');
+    expect(screen.queryByText('患者维度画像快照')).toBeNull();
+    expect(mocked.getPatientProfile).not.toHaveBeenCalled();
+    expect(mocked.loadPatientProfile).not.toHaveBeenCalled();
+    // 页面不得因为拒挂而改写或重定向当前 URL
+    expect(locationProbe.current.pathname).toBe('/patient-profile/p-s28');
+    expect(locationProbe.current.search).toBe('?name=zhang&address=hangzhou');
+  });
+
+  it('合法深链：挂载面板，请求查询体只含 asOf / lookbackDays，不携带任何 PHI 键', async () => {
+    renderShell('/patient-profile/p-s28?asOf=2026-12-13T10:00:00Z&lookbackDays=30');
+
+    expect(await screen.findByText('患者维度画像快照')).toBeInTheDocument();
+    expect(mocked.getPatientProfile).toHaveBeenCalled();
+    const [ref, signal, query] = mocked.getPatientProfile.mock.calls[0];
+    expect(ref).toBe('p-s28');
+    expect(signal).toBeUndefined();
+    expect(Object.keys(query as Record<string, unknown>).sort()).toEqual(['asOf', 'lookbackDays']);
+    for (const phiKey of [
+      'name', 'patientName', 'idCard', 'idNumber', 'phone',
+      'mobile', 'tel', 'address', 'birthDate', 'ssn', 'email',
+    ]) {
+      expect(query as Record<string, unknown>).not.toHaveProperty(phiKey);
     }
   });
 });

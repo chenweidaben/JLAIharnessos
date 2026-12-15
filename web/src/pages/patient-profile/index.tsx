@@ -10,6 +10,10 @@
  *  - 非法入参在本地拦截，给出固定文案，且不触发画像读取请求；
  *  - 口径与 BFF `src/bff/agents/healthProfileReadQuery.ts` 逐字对齐。
  *
+ * S43-C2：`patientRef` 形状校验与深链解析下沉到纯函数模块 `./patientRefLink`
+ * （无 DOM 依赖、可同构复用）；本页只做挂载决策：非法 ref / 深链携带 PHI / 查询参数非法
+ * 均不挂载画像面板、不发画像请求；合法时透传参数与现状逐字一致。
+ *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 import { useEffect, useState } from 'react';
@@ -29,87 +33,27 @@ import HealthProfilePanel from '@/components/healthProfile/HealthProfilePanel';
 import ProfileReadHealthCard from '@/components/healthProfile/ProfileReadHealthCard';
 import ProfileSourceTransportCard from '@/components/healthProfile/ProfileSourceTransportCard';
 
+import {
+  PATIENT_REF_RE,
+  QUERY_INVALID_TEXT,
+  resolvePatientProfileLink,
+  type PatientProfileLinkQuery,
+  type PatientRefLinkReason,
+} from './patientRefLink';
+
 const { Title, Text } = Typography;
 
-/** 与后端 `PATIENT_REF_RE` 同口径：只允许字母数字与 . _ : -，长度 1-64 */
-const PATIENT_REF_RE = /^[A-Za-z0-9._:-]{1,64}$/;
-
-/** 读路由查询参数的本地校验原因码（与 BFF `PROFILE_READ_QUERY_BAD_REQUEST_REASONS` 同源） */
-type ProfileQueryInvalidReason =
-  | 'ASOF_DUPLICATE'
-  | 'ASOF_INVALID'
-  | 'ASOF_IN_FUTURE'
-  | 'LOOKBACK_DAYS_DUPLICATE'
-  | 'LOOKBACK_DAYS_NOT_INTEGER'
-  | 'LOOKBACK_DAYS_OUT_OF_RANGE'
-  | 'LOOKBACK_DAYS_WITHOUT_ASOF';
-
-/** 原因码 → 固定文案（与 BFF `PROFILE_READ_QUERY_BAD_REQUEST_TEXT` 逐字对齐；不含入参原文） */
-const QUERY_INVALID_TEXT: Readonly<Record<ProfileQueryInvalidReason, string>> = {
-  ASOF_DUPLICATE: 'asOf 只允许出现一次（重复参数无法在多个值之间裁决）',
-  ASOF_INVALID:
-    'asOf 必须是带时区的 ISO-8601 时刻，例如 2026-12-13T10:00:00Z 或 2026-12-13T18:00:00+08:00',
-  ASOF_IN_FUTURE: 'asOf 不得晚于当前时刻（回溯快照不允许穿越到未来）',
-  LOOKBACK_DAYS_DUPLICATE: 'lookbackDays 只允许出现一次',
-  LOOKBACK_DAYS_NOT_INTEGER: 'lookbackDays 必须是十进制整数（不接受小数、指数、正负号或空值）',
-  LOOKBACK_DAYS_OUT_OF_RANGE: 'lookbackDays 必须落在 1..3650（路由层不静默回落，回落只存在于纯函数层）',
-  LOOKBACK_DAYS_WITHOUT_ASOF: 'lookbackDays 必须与 asOf 同时提供（窗口基准时点不得由服务端时钟顶替）',
-};
-
-/** 带时区 ISO-8601 时刻（不允许日期-only / 无时区 / 空格分隔），与 BFF 同一正则 */
-const ISO_INSTANT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
-/** 十进制整数字面量（不允许 `+1` / `1.0` / `1e3` / 空白），与 BFF 同一正则 */
-const DECIMAL_INT_RE = /^\d+$/;
-
-/** 窗口天数区间（与 BFF `PROFILE_READ_QUERY_LOOKBACK_MIN/MAX_DAYS` 同源） */
-const LOOKBACK_MIN_DAYS = 1;
-const LOOKBACK_MAX_DAYS = 3650;
-
-type ResolvedReadQuery =
-  | { readonly ok: true; readonly query: PatientProfileReadQuery | null }
-  | { readonly ok: false; readonly reason: ProfileQueryInvalidReason; readonly message: string };
-
-function invalid(reason: ProfileQueryInvalidReason): ResolvedReadQuery {
-  return { ok: false, reason, message: QUERY_INVALID_TEXT[reason] };
+/** 查询参数非法原因码（其余深链原因码为链接层；此处仅用于选择告警壳与文案口径） */
+function isQueryInvalidReason(reason: PatientRefLinkReason): boolean {
+  return reason in QUERY_INVALID_TEXT;
 }
 
-/**
- * 查询串 → 本地校验结果（纯函数，不读时钟以外状态、不产生请求）。
- * 通过时 `asOf` 保持查询串原文原样透传，前端不做归一化改写；两个参数都不给时 `query=null`。
- * @param now 判定「未来值」的基准时刻；测试可传入固定时刻
- */
-function resolveReadQuery(search: URLSearchParams, now: Date = new Date()): ResolvedReadQuery {
-  const asOfRaw = search.getAll('asOf');
-  const lookbackRaw = search.getAll('lookbackDays');
-
-  if (asOfRaw.length > 1) return invalid('ASOF_DUPLICATE');
-  if (lookbackRaw.length > 1) return invalid('LOOKBACK_DAYS_DUPLICATE');
-
-  let asOf: string | null = null;
-  if (asOfRaw.length === 1) {
-    const raw = asOfRaw[0].trim();
-    if (!ISO_INSTANT_RE.test(raw)) return invalid('ASOF_INVALID');
-    const ms = Date.parse(raw);
-    if (Number.isNaN(ms)) return invalid('ASOF_INVALID');
-    if (ms > now.getTime()) return invalid('ASOF_IN_FUTURE');
-    asOf = raw;
-  }
-
-  let lookbackDays: number | null = null;
-  if (lookbackRaw.length === 1) {
-    if (asOf === null) return invalid('LOOKBACK_DAYS_WITHOUT_ASOF');
-    const raw = lookbackRaw[0].trim();
-    if (!DECIMAL_INT_RE.test(raw)) return invalid('LOOKBACK_DAYS_NOT_INTEGER');
-    const days = Number(raw);
-    if (!Number.isSafeInteger(days)) return invalid('LOOKBACK_DAYS_NOT_INTEGER');
-    if (days < LOOKBACK_MIN_DAYS || days > LOOKBACK_MAX_DAYS) return invalid('LOOKBACK_DAYS_OUT_OF_RANGE');
-    lookbackDays = days;
-  }
-
-  const query: PatientProfileReadQuery = {};
-  if (asOf !== null) query.asOf = asOf;
-  if (lookbackDays !== null) query.lookbackDays = lookbackDays;
-  return { ok: true, query: Object.keys(query).length === 0 ? null : query };
+/** 纯函数放行后的字符串查询 → 面板契约查询（`lookbackDays` 转回十进制整数） */
+function toPanelQuery(query: PatientProfileLinkQuery): PatientProfileReadQuery | undefined {
+  const panel: PatientProfileReadQuery = {};
+  if (query.asOf !== undefined) panel.asOf = query.asOf;
+  if (query.lookbackDays !== undefined) panel.lookbackDays = Number(query.lookbackDays);
+  return Object.keys(panel).length === 0 ? undefined : panel;
 }
 
 export default function PatientProfilePage() {
@@ -147,12 +91,10 @@ export default function PatientProfilePage() {
     };
   }, []);
 
-  const patientRef = (routeRef ?? '').trim();
+  // 深链解析/校验（纯函数：不读时钟以外状态、不产生请求）
+  const resolved = resolvePatientProfileLink({ param: routeRef ?? null, search: searchParams.toString() });
 
-  // 查询参数本地校验：非法时不挂载画像面板，避免触发任何读取请求
-  const resolved = resolveReadQuery(searchParams);
-
-  if (patientRef === '') {
+  if (resolved.ok === false && resolved.reason === 'PATIENT_REF_MISSING') {
     const submit = (): void => {
       const value = draft.trim();
       if (!PATIENT_REF_RE.test(value)) {
@@ -200,7 +142,7 @@ export default function PatientProfilePage() {
           患者维度画像（只读）
         </Title>
         <Text type="secondary">
-          患者引用：{patientRef} · 数据来源与合规口径由服务端返回，前端零重算
+          患者引用：{resolved.ok ? resolved.patientRef : '—'} · 数据来源与合规口径由服务端返回，前端零重算
         </Text>
       </Space>
       <ProfileSourceTransportCard source={source} transport={transport} loading={source === null || transport === null} />
@@ -209,13 +151,13 @@ export default function PatientProfilePage() {
         <Alert
           type="warning"
           showIcon
-          data-testid="profile-query-invalid"
+          data-testid={isQueryInvalidReason(resolved.reason) ? 'profile-query-invalid' : 'patient-link-invalid'}
           data-reason={resolved.reason}
-          message="读取参数不合法"
-          description={resolved.message}
+          message={isQueryInvalidReason(resolved.reason) ? '读取参数不合法' : '患者引用或深链不合法'}
+          description={resolved.text}
         />
       ) : (
-        <HealthProfilePanel patientRef={patientRef} query={resolved.query ?? undefined} />
+        <HealthProfilePanel patientRef={resolved.patientRef} query={toPanelQuery(resolved.query)} />
       )}
     </div>
   );
