@@ -209,3 +209,15 @@
    `EVIDENCE_STALE` → 当轮重跑演练；`LIMIT_*` → 改配置到允许区间；`PROBE_NON_LOOPBACK` → 查探针目标；
    `STATUS_UNCLASSIFIED` → 补映射表；`ROLLBACK_UNPROVEN` → 先演练回滚；`FHIR_*` → 修网关配置）。
    **不得**通过把证据写死为 true、放宽常量上限、或跳过该 step 消红。
+## PHI 权限码收窄与端点鉴权一致性（S44-C3）
+
+画像读路径（`patient_profile:read`）自 S44-C3 起**不接受 admin 角色直通**：`authz.decidePermission` 的判定顺序为
+「显式码 → PHI 收窄（`PHI_EXPLICIT_ONLY_CODES`）→ admin → `report:*` 分组通配 → 拒绝」，`permissions` 含 `*` 视为**显式全授**。
+
+1. **值班可知**：admin 账号访问 `/api/v1/patient-profile/*` 得 403 且 `basis=none`，属**预期**结果，不是故障；
+   放行方式只有一种 —— 给该账号显式授予 `patient_profile:read`（或 `*`），**不得**改回「admin 角色恒通过」。
+2. **单一判定点**：五个画像端点（`:patientRef` / `source` / `transport` / `metrics` / `contract`）全部走
+   `requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ)`；路由表本身不携带权限码字段，禁止在 handler 内内联角色判断。
+3. **机检口径**：`tests/unit/healthProfileEndpointAuthz.test.ts` 断言 5 端点 × 4 身份（无令牌 401 / 缺码 403 / admin 缺码 403 / 持码 200）
+   + 通配与相邻码 403 + 源码级同码计数；`healthProfileRoute.test.ts` 守「非 PHI 码的 admin 直通不变」。
+4. **不得**为了让演示账号恢复读权限而回退收窄，或把 `patient_profile:read` 加进 `ROLE_PERMISSIONS['admin']`（那就是换壳的角色直通）。
