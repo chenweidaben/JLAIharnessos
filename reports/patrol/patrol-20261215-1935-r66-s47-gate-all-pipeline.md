@@ -126,4 +126,17 @@
 
 ## 7. 三端 SHA 逐字核对
 
-（推送后回填，见 r66 回填提交）
+实测命令：`git rev-parse HEAD` ＋ 对 `origin` / `mirror` 各做一次 `git ls-remote <remote> refs/heads/consult-agent-m86` 后取 40 位 SHA。逐字结果：
+
+- local（`git rev-parse HEAD`）：`8701b7d52b85007680552ca8212a325d2ff95bc9`
+- origin（gitcode.com:weixin_46642356/JLMEDAIOS）：`8701b7d52b85007680552ca8212a325d2ff95bc9`
+- mirror（ssh.github.com:chenweidaben/JLAIharnessos）：`8701b7d52b85007680552ca8212a325d2ff95bc9`
+
+三端一致。本次追加提交链（均 ff，无 `--amend`、无强推）：
+
+- `536d1eb4` S47-C1/C2/C3：`gate:all` 编排器 + 反证 36 例 + 简报与摘要解耦（首笔，含简报骨架）
+- `5475a9c3` S47-C2/C3 收口：单测真库隔离 + 存储目录单一解析 + 编排器口径修正
+- `8701b7d5` r66 简报（本节回填前的 tip，即上面三端实测值）
+
+说明：第 2 节摘要里记录的 `HEAD=536d1eb4`、`dirty=true` 是**实跑那一刻**的仓库状态（首笔已提交、收口改动尚未提交），如实保留；该次运行之后代码没有再改，仅把这批改动提交入库。
+
