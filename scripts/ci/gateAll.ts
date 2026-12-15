@@ -379,6 +379,11 @@ function main(): void {
         const reading = readMaxSeq(watchConfig);
         watchLast = reading;
         const verdict = evaluateStepWatch(watchBaseline.value, reading.value);
+        // r70/S51：逐步读数逐条留痕（不再只在异常时打印）——简报 §7 要能写"哪一步读到多少"
+        const mark = verdict.hit ? '命中' : reading.value === null ? '不可用' : '与基线一致';
+        console.log(
+          `[gate-all] 看门狗读数（${stepId}）：max_seq=${reading.value ?? 'n/a'}（${reading.code}）｜${mark}`,
+        );
         if (verdict.hit) watchHits.push({ stepId, from: verdict.before ?? 0, to: verdict.after ?? 0 });
         return { ...verdict, detail: reading.detail };
       }
