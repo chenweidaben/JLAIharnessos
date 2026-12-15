@@ -136,7 +136,19 @@ r67 的取证被用户接受（809 行写库是事实），本轮**不再讨论"
 
 ## 13. 三端 SHA
 
-见文末机器渲染区块与本次提交后的 `ls-remote` 实测（提交后回填）。
+本轮产出分两笔提交（代码与简报分开，遵纪律）：
+
+| 提交 | SHA | 内容 |
+| --- | --- | --- |
+| 代码 | `a72c0e4f1030567b6b124b22f61831b10ca22273` | 15 文件（`+1760 / -24`）：第 14 条门禁、隔离纯函数、看门狗、pool fail-closed、C3 模块与用例 |
+| 文档 | `52aa753266be9e4d1e97faed8ab2c9566c6855cc` | 4 文件（简报、C2 决策包、门禁摘要、看门狗基线快照） |
+
+推送后三端 `ls-remote` 实测（`git rev-parse HEAD` + 对 `origin`/`mirror` 各取 `refs/heads/consult-agent-m86`）：
+
+- 本地 `52aa753266be9e4d1e97faed8ab2c9566c6855cc`
+- `origin`（gitcode `weixin_46642356/JLMEDAIOS`）`52aa753266be9e4d1e97faed8ab2c9566c6855cc`
+- `mirror`（GitHub `chenweidaben/JLAIharnessos`）`52aa753266be9e4d1e97faed8ab2c9566c6855cc`
+- 结论：**三端一致**（`8faf7d2c..52aa7532` ff 推送，无 `--amend`、无强推）。本节的 SHA 回填提交紧随其后，三端仍以最后一次 `ls-remote` 为准。
 
 <!-- gate-summary:begin -->
 摘要：`reports/gate-runs/gate-all-20261215-1746.json`｜HEAD `8faf7d2c`｜branch `consult-agent-m86`｜dirty=true｜partial=false｜steps=30｜pass=27｜fail=0｜blocked=3｜skipped=0｜总耗时=1374.6s｜区间=8faf7d2cee2a1777d958b93ce06d8387481e60da..8faf7d2cee2a1777d958b93ce06d8387481e60da｜开始于 2026-12-15T17:46:28.146Z
