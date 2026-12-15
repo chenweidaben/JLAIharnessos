@@ -194,3 +194,6 @@ PG 由用户恢复后，r69 的唯一环境红步 `gate-3` 转绿；本轮全量
 - mirror（`git@ssh.github.com:chenweidaben/JLAIharnessos.git`）= `b5ccdccd222b0a3bcf6b15b8efd460dc5c9a58f1`
 - 三端一致：是（推送区间 `5cc8085c..b5ccdccd`，两远端均 fast-forward）。`heagentos` 未推。
 
+> 本表之后仅追加一笔"本节 SHA 回填"文档提交（同一分支、同批推送，两远端保持同值）；任何时刻以 `git rev-parse HEAD` 与两条 `ls-remote` 的逐字比对为准，不以本表列举的提交号为当前 HEAD。
+
+
