@@ -4,6 +4,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import { guardAuditWrite } from '../auditWriteGuard.js';
 import { getDb, type Sql } from '../pool.js';
 import { dynamicSelect, QueryBuilder, toJson } from './helpers.js';
 
@@ -25,6 +26,8 @@ export interface AuditLogCreateInput {
 
 export async function writeAuditLog(entry: AuditLogCreateInput, sql?: Sql): Promise<void> {
   const db = sql ?? getDb();
+  // r69/S50-C1：写前守卫（目标库身份 → 纯判定 → 命中院内主库即拒绝；不做任何库操作，只拒绝）
+  await guardAuditWrite(db);
   await db`
     INSERT INTO audit.audit_log (trace_id, user_id, username, action, resource_type, resource_id, patient_id, ip_address, user_agent, request_method, request_path, status_code, detail)
     VALUES (${entry.traceId ?? null}, ${entry.userId ?? null}, ${entry.username ?? null},

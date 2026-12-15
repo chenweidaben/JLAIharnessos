@@ -13,7 +13,8 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { getDb, type DbExecutor } from '../../db/pool.js';
+import { guardAuditWrite } from '@/db/auditWriteGuard.js';
+import { getDb, type DbExecutor } from '@/db/pool.js';
 import { isDemoModeEnabled, isProductionEnv } from '../config/runtimeEnv';
 import type { Ctx } from '../types';
 import { maskBody } from '../utils/mask.js';
@@ -32,6 +33,9 @@ let _tableEnsured = false;
  */
 export async function ensureOperationLogTable(db: DbExecutor = getDb()): Promise<void> {
   if (_tableEnsured) return;
+  // r69/S50-C1：建表也是 audit.* 写路径（DDL），必须同样先过目标库身份守卫。
+  // 守卫自己不做任何库操作，只回答"这个库能不能写"，不合格就抛（fail-closed）。
+  await guardAuditWrite(db);
   await db`
     CREATE TABLE IF NOT EXISTS audit.operation_log (
       id          bigserial PRIMARY KEY,
@@ -66,6 +70,8 @@ export async function recordOperationLog(c: Ctx, db: DbExecutor = getDb()): Prom
   }
 
   await ensureOperationLogTable(db);
+  // r69/S50-C1：每次写入都过守卫（表已建好时 ensure 会早退，不能靠它兜底）
+  await guardAuditWrite(db);
   // body 序列化为 JSON 文本参数化绑定（避免 postgres.json 严格泛型在边界的类型摩擦）
   const bodyJson = JSON.stringify(maskedBody);
   await db`

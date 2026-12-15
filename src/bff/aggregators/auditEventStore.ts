@@ -16,6 +16,8 @@
 
 import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { guardAuditWrite } from '@/db/auditWriteGuard.js';
+import type { DbExecutor } from '@/db/pool.js';
 import type { AuditEvent } from './auditEventAggregator';
 
 /**
@@ -187,6 +189,10 @@ export class PgAuditStore implements AuditEventStore {
   }
 
   async append(evt: AuditEvent): Promise<AppendResult> {
+    // r69/S50-C1：写前守卫（目标库身份 → 纯判定 → 命中院内主库即拒绝）。
+    // 刻意放在 try 之外：若放进 try，拒绝会被"pg 故障 → 文件 fallback"吞掉，
+    // 红线就又漏了。守卫抛错意味着"这一笔不允许落库"，调用方必须看到。
+    await guardAuditWrite(this.sql as unknown as DbExecutor);
     try {
       // 事务内拿 advisory lock，锁在 COMMIT 时自动释放。
       // 锁内只做：取 MAX(seq)+1 + INSERT，不做 SM3、不写文件、不查别的表。

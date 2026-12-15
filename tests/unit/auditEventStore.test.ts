@@ -45,14 +45,20 @@ const sampleInput = {
  *  - sql.unsafe(frag) 原样返回片段（与真实 postgres.js 语义一致）
  * 任何 .query() 调用都会立刻 TypeError，确保生产代码不退回错误形态。
  */
-function makeFakeSql(opts: { throwOnTemplate?: boolean; capturedSql?: string[] } = {}) {
+function makeFakeSql(
+  opts: { throwOnTemplate?: boolean; capturedSql?: string[]; database?: string | null } = {},
+) {
   const sql = ((strings: TemplateStringsArray | string, ...values: unknown[]) => {
     if (typeof strings === 'string') return strings; // join 兜底
-    if (opts.capturedSql) {
-      opts.capturedSql.push(strings.reduce(
-        (acc, s, i) => acc + s + (i < values.length ? String(values[i]) : ''),
-        '',
-      ));
+    const rendered = strings.reduce(
+      (acc, s, i) => acc + s + (i < values.length ? String(values[i]) : ''),
+      '',
+    );
+    if (opts.capturedSql) opts.capturedSql.push(rendered);
+    // r69/S50-C1：审计写目标守卫会先问一次 current_database()，
+    // fake 必须如实回答，否则守卫按 UNRESOLVED fail-closed（那是正确行为，但会掩盖本文件的断言目标）
+    if (/current_database/iu.test(rendered)) {
+      return [{ db: opts.database === undefined ? 'jl_s10_it' : opts.database }] as any[];
     }
     if (opts.throwOnTemplate) throw new Error('connection refused');
     return [] as any[];

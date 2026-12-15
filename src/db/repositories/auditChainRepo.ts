@@ -17,6 +17,7 @@
  */
 
 import type postgres from 'postgres';
+import { guardAuditWrite } from '../auditWriteGuard.js';
 import { getDb, type DbExecutor, type Sql } from '../pool.js';
 import { toJson } from './helpers.js';
 
@@ -103,6 +104,9 @@ export async function recordChainAudit(input: ChainAuditInput, tx?: DbExecutor):
     ...(input.visitRef ? { visitRef: input.visitRef } : {}),
     ...(input.detail ?? {}),
   });
+  // r69/S50-C1：写前守卫。传入 tx 时用调用方事务句柄判定（同一连接、同一库），
+  // 未传时用全局池判定 —— 两条路径都不允许命中院内主库后继续写。
+  await guardAuditWrite(tx ?? getDb());
   if (tx) {
     // 调用方事务内：先取 advisory 锁（与并发写入串行化），
     // 残余冲突由唯一约束抛出（调用方回滚/重试）
