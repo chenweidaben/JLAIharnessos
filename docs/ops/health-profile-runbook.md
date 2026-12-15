@@ -290,9 +290,18 @@
 **真因一（主因）：`bun` 自动载入 `.env`，单测连到了真库。** `gate:all` 由 `bun` 启动，`.env` 里的 `DATABASE_URL` 进入编排器进程并被每个步骤继承；`getAuditStore()` 见 `DATABASE_URL` 即选 `PgAuditStore`（`auditEventStore.ts:310`），于是单测读到真实库里的历史审计行（实测 `total=3603`），`GET 请求不记录 → total=0`、`verify-chain 全绿` 这类断言必然红。用 `node scripts/ci/run-unit-tests.mjs` 直接跑（不经 bun、不载 `.env`）则全绿 —— 这是「只在编排器下红」的唯一解释。
 处理：`tests/support/testEnv.ts`（bunfig `[test].preload`）在非 `TEST_REAL=1` 时显式 `AUDIT_STORE=memory`（`auditEventStore.ts:308` 认定的显式降级唯一入口）并摘掉 `DATABASE_URL`，单测不可能连真库、也不会写坏真实数据。
 
+**r67 只读实测更正：这条泄漏不止「连上并读」，它真的写了 809 行。** 2026-12-15 取证（`psql -d postgres://postgres@127.0.0.1:5433/jlmedaios`，会话级 `PGOPTIONS='-c default_transaction_read_only=on'`，仅 `select`）：
+
+- `audit."events"` 今日插入区间为 `seq 2895–3703`，**809 行**；`pg_stat_user_tables` 旁证 `n_tup_ins=810 / n_tup_upd=0 / n_tup_del=0`（只追加，无改删）；
+- 构成为：3 次 `gate:all` 的 `unit-full` 各 234 行（149 行今日时间 + 85 行回填 11-01…11-09 的 cpoe 夹具 `D10/D11/D20/D21`）、1 次本地复刻实验 97 行、前序滞留 7 行；
+- 四张业务表（`clinical.patients=80`、`clinical.appointments=0`、`clinical.orders=20`、`iam.users=22`）与 `audit.audit_logs`（10 行，`max=2026-10-17`）三个时点**零变化** → 风险面是「污染审计流水」而非「改坏业务账」；
+- 写入在 `tests/support/testEnv.ts` 的 preload 隔离落盘（21:41:44）之后**归零**：其后 21:49–22:13 的 `gate:all`（含全量 `unit-full`）与全量复刻实验新增 0 行（`max_seq` 停在 3703）。
+
+**因此本小节的定性要修正**：`delete DATABASE_URL` 只挡住「连真库」，挡不住「已经连上之后的写」；而且 13 条门禁脚本（`bun run scripts/ci/*.ts`）不走 `[test].preload`，仍会载入 `.env`。这条路径的彻底解法是**门禁级前置断言**（生效 `DATABASE_URL` 命中院内主库即整条流水线 `fail`，非 `blocked`、非 warn），而不是再改一行 preload —— 该步（`env-isolation-guard`）因 r67 发现真实写入而按指令冻结，待授权解冻后再落地。
+
 **真因二（并发项）：同一个逻辑存储目录两套解析。** 写侧（`wormAuto.ts` 的 `_auto.json` / `_history.json` / `_index.json`）在非 `FileWormStore` 后端下兜底成字面量 `logs/worm-store`，绕过了 `WORM_STORE_DIR`；读侧（`getWormBackendInfo`、`wormStoreFactory`）走 `WORM_STORE_DIR` → 「写 A 目录、读/清理 B 目录」，`_history.json` 与数百个 `_key-ops-*.jsonl` 越积越多。
 处理：`wormStore.ts` 导出唯一入口 `resolveDefaultWormStoreDir()`（`WORM_STORE_DIR` 优先，未设才落 `logs/worm-store`），`wormAuto.ts` 三处兜底与 `getWormBackendInfo` 全部改走它；`testEnv.ts` 再把 `WORM_STORE_DIR` / `AUDIT_FALLBACK_DIR` 指到本进程私有临时目录（`jl-test-worm-*` / `jl-test-audit-*`），进程结束 best-effort 清理。
 
 两条都**不放宽 testTimeout、不删用例、不改断言、不动生产缺省**。反证常驻：`tests/unit/wormStoreDirSingleSource.test.ts` 3 例（env 生效 / 自动调度配置落盘跟随 env / 未设 env 回落仓库缺省）。
 
-**复现口径（下轮照此验证）**：用 `bun` 启动（而非 `node`）跑 `scripts/ci/run-unit-tests.mjs` 才是 gate:all 的真实条件；只用 `node` 直跑会掩盖 `.env` 泄漏。
+**复现口径（下轮照此验证）**：用 `bun` 启动（而非 `node`）跑 `scripts/ci/run-unit-tests.mjs` 才是 gate:all 的真实条件；只用 `node` 直跑会掩盖 `.env` 泄漏。跑前跑后各取一次只读计数（`psql -d postgres://postgres@127.0.0.1:5433/jlmedaios -A -t -c "select count(*) from audit.events"`，务必带只读开关），**两次相同才算“没写”**；只看断言全绿不能证明没写库。
