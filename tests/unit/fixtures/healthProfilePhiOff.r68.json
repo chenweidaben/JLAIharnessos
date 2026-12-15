@@ -1,0 +1,206 @@
+{
+  "source": {
+    "status": 200,
+    "body": {
+      "code": 0,
+      "message": "ok",
+      "data": {
+        "kind": "memory",
+        "transport": "none",
+        "authMode": "none",
+        "configured": true,
+        "servingReads": true,
+        "timeoutMs": 3000,
+        "maxRows": 500,
+        "limitsEnforced": false,
+        "writePolicy": "read-only",
+        "baseOrigin": null,
+        "tokenPresent": false,
+        "reasonCode": null
+      },
+      "timestamp": "2026-12-15T19:16:17.332Z",
+      "traceId": "fixture-trace-r68"
+    }
+  },
+  "transport": {
+    "status": 200,
+    "body": {
+      "code": 0,
+      "message": "ok",
+      "data": {
+        "available": false,
+        "reason": "transport-not-assembled",
+        "window": null,
+        "breakerOpen": false,
+        "breakerOpenedAt": null,
+        "breakerOpenCount": 0,
+        "breakerHalfOpenSuccess": 0,
+        "lastOperationOutcomeCode": null,
+        "evidenceBuckets": null
+      },
+      "timestamp": "2026-12-15T19:16:17.335Z",
+      "traceId": "fixture-trace-r68"
+    }
+  },
+  "metrics": {
+    "status": 200,
+    "body": {
+      "code": 0,
+      "message": "ok",
+      "data": {
+        "available": false,
+        "reason": "no-reads-yet",
+        "window": null
+      },
+      "timestamp": "2026-12-15T19:16:17.335Z",
+      "traceId": "fixture-trace-r68"
+    }
+  },
+  "contract": {
+    "status": 200,
+    "body": {
+      "code": 0,
+      "message": "ok",
+      "data": {
+        "contractVersion": "v1",
+        "snapshotKeys": [
+          "version",
+          "patientRef",
+          "asOf",
+          "demographics",
+          "diagnoses",
+          "medications",
+          "labs",
+          "followups",
+          "risk",
+          "missing",
+          "completeness",
+          "redaction"
+        ],
+        "dimensions": [
+          "demographics",
+          "diagnoses",
+          "medications",
+          "labs",
+          "followups",
+          "risk"
+        ],
+        "dimensionFields": {
+          "demographics": [
+            "birthDate",
+            "gender",
+            "ageYears"
+          ],
+          "diagnoses": [
+            "code",
+            "system",
+            "display",
+            "onsetDate",
+            "clinicalStatus"
+          ],
+          "medications": [
+            "code",
+            "system",
+            "display",
+            "status",
+            "authoredOn"
+          ],
+          "labs": [
+            "code",
+            "display",
+            "value",
+            "unit",
+            "effectiveAt",
+            "conflict"
+          ],
+          "followups": [
+            "plannedAt",
+            "status",
+            "kind"
+          ],
+          "risk": [
+            "level",
+            "score",
+            "basis"
+          ]
+        },
+        "missingFields": [
+          "dimension",
+          "code",
+          "detail"
+        ],
+        "missingCodes": [
+          "NO_ENTRIES",
+          "UNSUPPORTED_RESOURCE",
+          "CONFLICTING_VALUES",
+          "INVALID_FIELD"
+        ],
+        "redactionFields": [
+          "strippedFields"
+        ],
+        "mappingMode": "off",
+        "labelRegistryVersion": "v1",
+        "readQuery": {
+          "params": [
+            "asOf",
+            "lookbackDays"
+          ],
+          "lookbackRange": {
+            "minDays": 1,
+            "maxDays": 3650
+          },
+          "requiresAsOfForLookback": true,
+          "badRequestReasons": [
+            "ASOF_DUPLICATE",
+            "ASOF_INVALID",
+            "ASOF_IN_FUTURE",
+            "LOOKBACK_DAYS_DUPLICATE",
+            "LOOKBACK_DAYS_NOT_INTEGER",
+            "LOOKBACK_DAYS_OUT_OF_RANGE",
+            "LOOKBACK_DAYS_WITHOUT_ASOF"
+          ]
+        }
+      },
+      "timestamp": "2026-12-15T19:16:17.336Z",
+      "traceId": "fixture-trace-r68"
+    }
+  },
+  "authz-metrics": {
+    "status": 200,
+    "body": {
+      "code": 0,
+      "message": "ok",
+      "data": {
+        "available": true,
+        "reason": null,
+        "window": {
+          "codeCap": 24,
+          "countCap": 1000000000,
+          "decisions": 1,
+          "allowed": 1,
+          "denied": 0,
+          "byBasis": {
+            "explicit": 1,
+            "wildcard": 0,
+            "admin": 0,
+            "report-group": 0,
+            "none": 0
+          },
+          "byDenyCause": {
+            "unauthenticated": 0,
+            "phi-admin-bypass-blocked": 0,
+            "phi-wildcard-exempt": 0,
+            "no-code": 0
+          },
+          "byCode": {
+            "patient_profile:read": 1
+          },
+          "overflowedCodes": 0,
+          "lastDecisionAt": "2026-12-15T19:16:17.336Z"
+        }
+      },
+      "timestamp": "2026-12-15T19:16:17.336Z",
+      "traceId": "fixture-trace-r68"
+    }
+  }
+}

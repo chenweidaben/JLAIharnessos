@@ -163,15 +163,15 @@ const SOURCE_ENDPOINT_PATH = '/api/v1/patient-profile/source';
 const TRANSPORT_ENDPOINT_PATH = '/api/v1/patient-profile/transport';
 
 /**
- * S49-C3（r68）：PHI 收窄追加闸 —— 在 `patient_profile:read` 码门禁**通过之后**再判一次。
+ * S49-C3（r68）/ C3（r69）：PHI 收窄追加闸 —— 在 `patient_profile:read` 码门禁**通过之后**再判一次。
  *
  * 默认 `off`：直接返回 null（**现状一字不变**，`permissions:['*']` 的 admin 仍可读）。
  * 三种收窄模式（`explicit-code` / `admin-phi-role` / `step-up-confirm`）由
  * `MEDMUSE_PROFILE_PHI_NARROWING` 显式打开，未知值一律回落 `off`；判定全部在
  * `agents/profilePhiNarrowing.ts` 的纯函数里完成，本函数只负责把拒绝翻成 HTTP 403。
  *
- * 本轮只接主读端点（`GET /api/v1/patient-profile/:patientRef`）—— 其余端点（source/transport/
- * authz-metrics/snapshot）在模式拍板后同步接线，未接线前仍由既有码门禁负责（现状）。
+ * 接线范围：主读端点（`GET /api/v1/patient-profile/:patientRef`）+ 五个只读端点
+ * （source / transport / metrics / contract / authz-metrics）；未接线前的既有码门禁口径不变。
  */
 function denyPhiNarrowing(c: Ctx): Response | null {
   const decision = evaluatePhiNarrowing({
@@ -393,6 +393,12 @@ export const healthProfileContractRoutes: RouteDef[] = [
         recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'PERMISSION_DENIED');
         return denied;
       }
+      // S49-C3/C3：码门禁通过后追加 PHI 收窄判定（默认 off → 恒 null，现状不变）
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, SOURCE_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return narrowed;
+      }
       let report: ReturnType<typeof describeProfileSource>;
       try {
         report = describeProfileSource({
@@ -433,6 +439,12 @@ export const healthProfileContractRoutes: RouteDef[] = [
         recordEndpointAccess(c, TRANSPORT_ENDPOINT_PATH, 'PERMISSION_DENIED');
         return denied;
       }
+      // S49-C3/C3：码门禁通过后追加 PHI 收窄判定（默认 off → 恒 null，现状不变）
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, TRANSPORT_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return narrowed;
+      }
       const report = getFhirTransportReport();
       recordEndpointAccess(c, TRANSPORT_ENDPOINT_PATH, 'OK');
       return json(ok(report, 'ok', c.traceId));
@@ -449,6 +461,12 @@ export const healthProfileContractRoutes: RouteDef[] = [
     handle: (c: Ctx): Response => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
       if (denied) return denied;
+      // S49-C3/C3：码门禁通过后追加 PHI 收窄判定（默认 off → 恒 null，现状不变）
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, '/api/v1/patient-profile/metrics', 'PERMISSION_DENIED');
+        return narrowed;
+      }
       return json(ok(getProfileReadMetricsReport(), 'ok', c.traceId));
     },
   },
@@ -459,6 +477,12 @@ export const healthProfileContractRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
       if (denied) return denied;
+      // S49-C3/C3：码门禁通过后追加 PHI 收窄判定（默认 off → 恒 null，现状不变）
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, '/api/v1/patient-profile/contract', 'PERMISSION_DENIED');
+        return narrowed;
+      }
       // S40-C1：查询参数面（`asOf` / `lookbackDays` + 400 原因码）作为**追加段**下发。
       // 信封本体仍为 9 键（`buildProfileContractEnvelope()` 不动），因此 §8 冻结句与前 177 行指纹逐字不变。
       return json(
@@ -482,6 +506,12 @@ export const healthProfileContractRoutes: RouteDef[] = [
     handle: (c: Ctx): Response => {
       const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
       if (denied) return denied;
+      // S49-C3/C3：码门禁通过后追加 PHI 收窄判定（默认 off → 恒 null，现状不变）
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, AUTHZ_METRICS_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return narrowed;
+      }
       return json(ok(getAuthzDecisionReport(), 'ok', c.traceId));
     },
   },
