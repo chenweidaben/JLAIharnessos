@@ -1,0 +1,449 @@
+# 环境解封执行手册（r69 / C2）
+
+> 适用范围：本机（`D:\jianlan-repos\JLAIharnessos`，分支 `consult-agent-m86`，HEAD `a6c2cb93cc0c171d11504fa37b4dd7584d34f1cb`）上三类环境阻塞的解封操作——① JDK21 安装与 Java 集成批次开闸；② Smart App Control（SAC）拦截 `plpgsql.dll` 的三条处置路径；③ 5433 PostgreSQL 实例启动与 `anchor-a` / `anchor-b` / `profile-a` 三批集成复跑。
+>
+> **纪律红线（先于一切步骤）**
+>
+> 1. 本手册只写步骤与可复现命令，**手册作者未执行其中任何一条命令**；执行前由值班人员在本机核对。
+> 2. 任何环境阻塞导致的未跑/失败，一律如实标注「未跑 / 环境阻塞」，**不许写成通过**；不许放宽断言、不许跳过步骤消红。
+> 3. 全文不出现密码 / token / 连接串明文；数据库连接位置一律写作 `<本地回环连接串>` 占位。测试库名 `jl_s10_it`、回环主机 `127.0.0.1`、端口 `5433` 非凭据，可直接书写。
+> 4. 本手册不执行 `git add / commit / push`，不改仓库其它文件；所有命令给出绝对路径与工作目录。
+
+## 0. 环境事实与工具链基线（只读核实）
+
+| 项 | 值 / 路径 | 核实来源 |
+| --- | --- | --- |
+| 仓库根 | `D:\jianlan-repos\JLAIharnessos` | 本机目录 |
+| 分支 / HEAD | `consult-agent-m86` / `a6c2cb93cc0c171d11504fa37b4dd7584d34f1cb` | 任务上下文 |
+| JDK17（在用） | `C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`；当前会话 `JAVA_HOME` 指向该目录 | 本机只读核实；常量见 `scripts/ci/ciWorkflowPolicy.ts`（`JAVA_HOME_17`） |
+| Maven | `C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd` | `scripts/ci/ciWorkflowPolicy.ts`（`MVN`） |
+| Bun（不在 PATH） | `C:\Users\lenovo\.bun\bin\bun.exe` | `scripts/ci/gateAll.ts`（`BUN_BIN_DIR`）；`package.json` |
+| Node | `C:\Program Files\nodejs\node.exe` | 任务上下文 |
+| PG 安装目录 | `C:\postgres\pgsql`（`bin\` 下 `pg_ctl.exe` / `psql.exe` / `pg_isready.exe` / `initdb.exe` / `postgres.exe` 均在） | 本机只读核实 |
+| PG 数据目录 | `C:\postgres\data2`（`PG_VERSION` = 16）；被拦文件 `C:\postgres\pgsql\lib\plpgsql.dll` 存在 | 本机只读核实；与 `docs/ops/health-profile-runbook.md`「集成测试库前置检查」一致 |
+| PG 实例现状 | `127.0.0.1:5433` **现已停机**（connection refused）；任何连库命令此刻都会失败，不得当作「跑通了」 | 任务上下文 |
+| 聚合工程 Java 版本 | 17（`services-java/pom.xml`：`java.version=17`，source/target=17） | 仓库 pom |
+| 单体模块 Java 版本 | 21（`services-java/jlmedaios-monolith/pom.xml`：`java.version=21`，source/target=21，Spring Boot 3.5.3） | 仓库 pom |
+
+---
+
+## 1. JDK21 安装与开闸
+
+### 1.1 做什么：用 winget 安装 Microsoft Build of OpenJDK 21
+
+**命令（在 PowerShell 7 中执行；本手册未执行）：**
+
+```powershell
+winget install --id Microsoft.OpenJDK.21 --exact --accept-source-agreements --accept-package-agreements
+```
+
+- 包 id `Microsoft.OpenJDK.21` 对应 Microsoft 官方 OpenJDK 21（与现有 JDK17 同发行线，并存安装互不覆盖）。
+- 安装后默认落到 `C:\Program Files\Microsoft\jdk-21.0.<patch>.<hotspot>-hotspot\`，**版本后缀以安装后实际目录为准**，先用下面命令列出真实目录再替换路径。
+
+**怎么算成功（逐条核对）：**
+
+1. 列出 JDK21 目录，确认存在 `bin\java.exe`：
+
+```powershell
+Get-ChildItem -LiteralPath 'C:\Program Files\Microsoft' -Directory | Select-Object Name
+```
+
+2. 直接调用该 `java.exe` 看版本，**首行必须看到 `21.`**（形如 `openjdk 21.0.x 2025-xx-xx`）：
+
+```powershell
+& 'C:\Program Files\Microsoft\jdk-21.0.<版本后缀>-hotspot\bin\java.exe' -version
+```
+
+- 判定标准：版本主版本号 = 21；若仍显示 17.x，说明调用的是旧路径，未装成功。
+- 不要求把 JDK21 塞进系统 `PATH`；本手册按「按目录显式调用 + 会话级 `JAVA_HOME`」组织命令。
+
+### 1.2 做什么：与 JDK17 并存的环境变量安排（不覆盖既有常量）
+
+**不改的项：**
+
+| 项 | 现状 | 说明 |
+| --- | --- | --- |
+| 仓库 `JAVA_HOME_17` 常量 | `scripts/ci/ciWorkflowPolicy.ts` 内 `JAVA_HOME_17 = 'C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot'` | **保持原样，不要改、不要删**；聚合工程编译步骤继续用它 |
+| JDK17 安装目录 | `C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot` | 不动 |
+| 默认 `JAVA_HOME` | 当前会话指向 JDK17 | 不全局重定向到 21；聚合编译门禁预期跑在 JDK17 上 |
+
+**新增的项（仅作 JDK21 路径引用，不替换默认 `JAVA_HOME`）：**
+
+| 变量 | 取值 | 作用域 |
+| --- | --- | --- |
+| `JAVA_HOME_21` | JDK21 安装目录（`1.1` 核实出的真实路径，去掉尾部 `\bin`） | 建议设为「用户」或「机器」环境变量，持久保留；只作引用 |
+
+持久化设置示例（PowerShell 7；执行前把路径换成 `1.1` 核实出的真实目录）：
+
+```powershell
+# 用户级持久变量（不需要管理员；注销后仍在）
+[Environment]::SetEnvironmentVariable('JAVA_HOME_21', 'C:\Program Files\Microsoft\jdk-21.0.<版本后缀>-hotspot', 'User')
+```
+
+> 说明：仓库代码里目前只引用 `JAVA_HOME_17`，不存在 `JAVA_HOME_21` 常量；本手册新增的 `JAVA_HOME_21` 是本机环境引用，不构成仓库变更。要让 `gate:all` 流水线本身把单体步骤跑在 21 上，需另走仓库变更（修改注册表步骤的 env），不在本手册范围。
+
+### 1.3 做什么：两个被阻塞的 Java 批次从 `blocked:env` 变成真跑
+
+**先对齐注册表事实**（来源：`scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS`）：
+
+| 步骤 id | 注册表 cwd | 注册表命令 | 注册表 env | 阻塞原因（原文） |
+| --- | --- | --- | --- | --- |
+| `java-monolith-it` | `services-java` | `"C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd" -B verify -DskipTests=false` | `JAVA_HOME=JAVA_HOME_17` | 本机无 JDK21（monolith 集成批次要求 JDK21 运行时），本轮不跑，不得写成通过 |
+| `monolith-mvn-test` | `services-java/jlmedaios-monolith` | `"C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd" -B test` | `JAVA_HOME=JAVA_HOME_17` | 同上：无 JDK21 |
+
+**仓库侧版本口径（来源：两个 pom）：**
+
+- 聚合工程 `services-java/pom.xml` 是 Java 17；单体模块 `services-java/jlmedaios-monolith/pom.xml` 是 Java 21（source/target=21）。
+- CI 作业 `java-monolith-it`（`.github/workflows/ci.yml`）在 `services-java/jlmedaios-monolith` 下顺序执行 `mvn -B test-compile -DskipTests` → `mvn -B test`，并在跑测试前硬校验 JDK 主版本 = 21。
+
+**开闸步骤（按顺序；每条命令给出 cwd 与绝对路径）：**
+
+1. **前置：确认 JDK21 已装并可调用**（回到 `1.1` 判据）。
+2. **聚合工程 verify（Java 17，不切 `JAVA_HOME`）**——cwd = `D:\jianlan-repos\JLAIharnessos\services-java`：
+
+```powershell
+& 'C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd' -B verify -DskipTests=false
+```
+
+- 环境变量：沿用既有 `JAVA_HOME_17`；本步**不要**把 `JAVA_HOME` 指到 21。
+- 怎么算成功：Maven 结尾打印 `BUILD SUCCESS`；进程 exit 0。
+
+3. **单体模块测试（Java 21，会话级覆盖 `JAVA_HOME`）**——新开一个 PowerShell 7 窗口，cwd = `D:\jianlan-repos\JLAIharnessos\services-java\jlmedaios-monolith`：
+
+```powershell
+# 会话级覆盖：仅当前窗口生效，关闭窗口即失效；不改默认 JAVA_HOME
+$env:JAVA_HOME = $env:JAVA_HOME_21
+
+# 先 test-compile（依赖解析即失败的信号最清晰，与 CI 顺序一致）
+& 'C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd' -B test-compile -DskipTests
+
+# 再跑 @SpringBootTest 集成测试
+& 'C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd' -B test
+```
+
+- 环境变量：`JAVA_HOME` 必须指向 JDK21；聚合工程那条仍用 JDK17，不要混在同一个窗口里交替跑。
+- 怎么算成功：
+  - `test-compile` 阶段 `BUILD SUCCESS`，exit 0；
+  - `test` 阶段 surefire 汇总行形如 `Tests run: N, Failures: 0, Errors: 0, Skipped: 0`，Maven 结尾 `BUILD SUCCESS`，进程 exit 0。
+
+**不得写成通过的情形（继续如实标注）：**
+
+- 本机仍未装 JDK21 时，`java-monolith-it` / `monolith-mvn-test` 在 `gate:all` 摘要里保持 `status=blocked`、`exitCode=null`；
+- 会话里 `JAVA_HOME` 指错版本（用 17 跑单体 21 模块）导致编译报「不支持发行版本 21」，属环境错误，不是代码红，也不是假绿；
+- 注册表步骤当前仍把这两步 env 绑到 `JAVA_HOME_17`；在完成仓库变更让流水线本身跑 21 之前，本地手动等价执行的结果**不得**回填为流水线步骤通过。
+
+### 1.4 回滚：卸载 JDK21 / 切回 JDK17
+
+**做什么：** 撤销 `1.1`–`1.3` 的本机变更；JDK17 全程未动，无需恢复。
+
+**命令（PowerShell 7；本手册未执行）：**
+
+```powershell
+# 1) 卸载 JDK21（包 id 与安装时一致）
+winget uninstall --id Microsoft.OpenJDK.21 --exact
+
+# 2) 删除持久化的 JAVA_HOME_21（若不再需要）
+[Environment]::SetEnvironmentVariable('JAVA_HOME_21', $null, 'User')
+```
+
+**切回 JDK17 的核对：**
+
+```powershell
+# 确认默认 JAVA_HOME 仍为 JDK17（新开窗口后读取）
+$env:JAVA_HOME
+& 'C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot\bin\java.exe' -version
+```
+
+- 怎么算回滚成功：`java -version` 首行回到 `17.`；`C:\Program Files\Microsoft\` 下不再有 `jdk-21*` 目录；聚合工程编译门禁按 JDK17 口径恢复。
+- 可逆性：本块所有操作可逆；JDK17 安装目录与仓库 `JAVA_HOME_17` 常量自始至终未被覆盖。
+
+---
+
+## 2. Smart App Control 拦 `plpgsql.dll` 的三条处置路径
+
+### 2.0 背景与被拦对象
+
+| 项 | 内容 |
+| --- | --- |
+| 被拦文件 | `C:\postgres\pgsql\lib\plpgsql.dll`（本机 PG 16 发行版自带） |
+| 依赖位置 | 同目录 `C:\postgres\pgsql\lib\` 与 `C:\postgres\pgsql\bin\` 的配套 DLL / 可执行文件 |
+| 拦截表现 | 5433 实例无法启动；SAC 在 DLL / 可执行文件加载层拦截未签名或无信誉的文件 |
+| 现状 | 实例停机（connection refused）；数据目录 `C:\postgres\data2` 未被删改 |
+| 三条路径 | A：关闭 SAC（整体开关）；B：按文件允许（**结论：不可行**）；C：换受信任发行版重装实例 |
+
+> 三条路径均需人工在本机核对；SAC 的 UI 位置、版本行为属系统级事实，仓库内无法核实。
+
+### 2.1 路径 A：关闭 SAC（整体开关，不可逆口径见下）
+
+**做什么：** 把 SAC 从开启（Enforce）切到关闭（Off），解除对未签名 / 未知信誉 DLL 的加载拦截。
+
+**入口（UI，推荐个人开发机走这条）：**
+
+1. 打开「设置」→「隐私和安全性」→「Windows 安全中心」→「应用和浏览器控制」→「Smart App Control 设置」；
+2. 选择「关（Off）」，在 UAC 提示中确认。
+
+**命令行方式（管理员 PowerShell；属企业策略口径，个人设备优先 UI）：**
+
+```powershell
+# 0 = Off；1 = On；2 = Evaluation
+reg add HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy /v VerifiedAndReputablePolicyState /t REG_DWORD /d 0 /f
+# 让策略立即生效（按提示回车）
+CiTool.exe -r
+```
+
+**代价与可逆性（必须显式标注）：**
+
+- **不可逆（保守口径）**：按本机当前适用的保守判断，SAC 一旦在系统内关闭，无法再从系统内重新开启；如需恢复 SAC，须重装或重置 Windows。不同 Windows 版本行为可能不同，**动手前先在 Windows 安全中心确认本机版本是否允许回切**；若不允许，按不可逆处理。
+- 安全面下降：关闭后未知程序 / DLL 不再被 SAC 拦截；Defender 与 SmartScreen 仍在，但不再有 SAC 这一道加载层防护。
+- 仅放行执行环境，不代表该 PG 发行版变得「可信」；后续下载、安装可执行文件仍需自行甄别来源。
+
+**对现有 5433 实例与数据的影响：**
+
+- 不改数据目录、不动库内数据；SAC 是加载层开关，关闭后实例用原 `C:\postgres\data2` 即可按第 3 节启动。
+- 旧实例未被删除、未被迁移；只要不主动删 `data2`，数据原样保留。
+
+**回滚步骤：**
+
+- 系统内无法把 SAC 重新打开；唯一恢复途径是重装 / 重置 Windows（代价见上）。
+- 若不接受这一不可逆代价，不要走路径 A，改评估路径 C。
+
+### 2.2 路径 B：把 `plpgsql.dll` 与其依赖加入允许
+
+**结论：不可行。** SAC **不提供**按文件、按文件夹、按发行方或按哈希的允许清单入口；不存在「信任此 DLL」按钮，没有右键例外，也没有用户可写的排除目录。
+
+**SAC 下实际可用的操作面（据实说明）：**
+
+| 操作面 | 是否存在 | 说明 |
+| --- | --- | --- |
+| 单文件放行 / 单应用放行 | 不存在 | SAC 不能「只放行这一个 DLL、继续拦其它」 |
+| 文件夹 / 路径排除 | 不存在 | 没有可配置的开发目录或 DLL 目录豁免 |
+| 发行方 / 证书信任 | 不存在用户入口 | 唯一合规路径是让软件方用受信任 CA 证书重新签名（属发行版侧动作，本机做不到） |
+| 企业策略下发 | 仅企业设备 | 可经 MDM / `CiTool` 下发策略，但那是**策略层整体关闭**，不是文件放行；本机为个人开发机，不适用 |
+
+**禁止事项：**
+
+- 不要编造注册表白名单路径、不要尝试把 `plpgsql.dll` 复制到其它目录规避（PG 的加载依赖关系会断，实例照样起不来）；
+- 不要把路径 B 写成「可以加白名单」；它在 SAC 下没有可用操作面，等于维持现状（5433 仍起不来）。
+
+**对现有 5433 实例与数据的影响：** 无操作面，无变更；数据目录与停机状态保持原样。
+
+**回滚步骤：** 无变更可回滚。
+
+### 2.3 路径 C：换受信任发行版重装实例（保留数据目录的策略与风险）
+
+**做什么：** 用 EDB 官方 PostgreSQL 安装包（或另一套经签名、受信任的 PG 发行版）安装一套新实例；旧实例与旧数据目录先停、先冷备；新实例用新数据目录创建，再从备份恢复测试库 `jl_s10_it`。**院内主库 `jlmedaios` 零接触**：不连、不建表、不写 `audit.*`。
+
+**策略与步骤概要：**
+
+1. **停旧实例**（命令见 `3.4`），确认 5433 端口释放；不要在旧实例运行时复制数据目录。
+2. **冷备旧数据目录**：备份 `C:\postgres\data2` 整个目录（文件级冷备）；或在旧实例可启动时用 `pg_dump` 单独导出测试库 `jl_s10_it`。
+3. **获取受信任安装包**：从 EDB 官方渠道下载 PostgreSQL 16 安装包（版本与旧实例 16 对齐，避免 dump 跨大版本兼容问题）；核对安装包签名 / 官方来源。
+4. **安装新实例**：安装向导或 `initdb` 创建**新的数据目录**（不要复用、不要覆盖旧 `data2`）；端口可复用 5433（旧实例已停）或另选端口并同步改连接串占位。
+5. **恢复数据**：从冷备目录还原，或把 `pg_dump` 备份恢复进新实例的 `jl_s10_it`；核对 `plpgsql` 等扩展在新发行版中可用。
+6. **起服务并预检**：按第 3 节启动、`pg_isready` 与 `select 1` 判就绪，再跑 `check-test-db.ts` 预检。
+
+**代价：**
+
+- 额外安装一套 PG；迁移期间 5433 不可用；需要重新配置扩展、编码、时区与端口；
+- 版本 / 插件若与旧实例不一致，存在备份恢复失败的风险。
+
+**可逆性：** 可逆。卸载新发行版、删除新数据目录后，旧 `data2` 冷备完整保留，可回切到旧实例；旧实例在整条路径中未被删改。
+
+**对现有 5433 实例与数据的影响：**
+
+- 旧实例保持停机不动；数据以冷备 / dump 形式保留；
+- 风险面是「新实例版本或插件不齐导致恢复不完整」，恢复后必须按 `3.3` 判读用例计数，不得凭「装上了」判定成功。
+
+**回滚步骤：**
+
+1. 卸载新装的受信任发行版；删除其新建的数据目录；
+2. 用旧 `data2` 冷备还原目录；
+3. 按 `3.1` 重新启动旧实例并判就绪。
+
+### 2.4 三路径并列对比
+
+| 维度 | 路径 A：关闭 SAC | 路径 B：按文件允许 | 路径 C：换受信任发行版 |
+| --- | --- | --- | --- |
+| 解决拦截面 | 整体关闭加载层防护 | 无可用操作面 | 用已签名可信发行版绕开被拦 DLL |
+| 代价 | 安全面下降；未知程序不再被 SAC 拦 | 等于维持现状 | 额外装一套 PG；迁移期不可用；版本/插件对齐工作量 |
+| 可逆性 | **不可逆（保守口径）**；恢复须重装/重置系统（先确认本机版本是否允许回切） | 不适用（无变更） | 可逆：卸载新版 + 删除新目录 + 冷备回切 |
+| 对 5433 实例与数据 | 不改数据目录；原 `data2` 直接可用 | 无影响 | 旧实例停机不动；数据以冷备/dump 保留；恢复后需复核 |
+| 回滚动作 | 系统内无法回滚；只能重装/重置 | 无 | 卸载新发行版 → 删新目录 → 还原冷备 → 重启旧实例 |
+| 适用前提 | 接受不可逆与安全下降 | 不适用 | 有官方可信安装包、能对齐 PG 16 版本与插件 |
+
+---
+
+## 3. PG 启动与三批集成复跑
+
+### 3.1 做什么：启动 5433 实例
+
+**数据目录如何确定：**
+
+- 现网实例数据目录为 `C:\postgres\data2`（`PG_VERSION` = 16，本机只读核实）；与既有 `docs/ops/health-profile-runbook.md` 的前置检查口径一致。
+- 启动前先读版本号确认目录有效：
+
+```powershell
+Get-Content -LiteralPath 'C:\postgres\data2\PG_VERSION'
+```
+
+- 若该目录不存在或版本不符，先核对安装位置与备份，**不要**对旧目录直接 `initdb` 覆盖。
+
+**启动命令（cwd 不限；`-D` 给绝对路径；本手册未执行）：**
+
+```powershell
+& 'C:\postgres\pgsql\bin\pg_ctl.exe' -D 'C:\postgres\data2' -l 'C:\postgres\data2\startup.log' start -w
+```
+
+- `-w`：等待启动完成再返回；日志写入 `C:\postgres\data2\startup.log`。
+- 状态权威判据是 `pg_ctl status`，不看残留的 `postmaster.pid` 文件。
+
+**怎么算成功（两道判据，缺一不可）：**
+
+1. 就绪探测：必须回 `accepting connections`：
+
+```powershell
+& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433
+```
+
+2. 连通性探测：必须输出 `1`：
+
+```powershell
+& 'C:\postgres\pgsql\bin\psql.exe' -d '<本地回环连接串>' -A -t -c 'select 1'
+```
+
+- 当前 5433 为停机态（connection refused）；在两道判据通过之前，任何集成用例的失败都先记为「环境未就绪」，不得记为代码红。
+- 若 `pg_ctl status` 报 `no server running` 而 pid 文件残留，以 `pg_ctl status` 为准清理后再启动。
+
+### 3.2 做什么：三批集成复跑（真实入口）
+
+**统一入口（来源：`scripts/ci/run-integration-tests.ts`；`package.json` 的 `test:integration` 脚本）：**
+
+- 命令形态：`bun run scripts/ci/run-integration-tests.ts --batch=<批次名>`；
+- cwd = 仓库根 `D:\jianlan-repos\JLAIharnessos`；
+- 环境变量：`TEST_DATABASE_URL=<本地回环连接串>`（测试库 `jl_s10_it`）、`PGSSLMODE=disable`；入口会把同一连接串同时注入子进程的 `DATABASE_URL` 与 `TEST_DATABASE_URL`。
+
+**批次清单（来源：`scripts/ci/integrationBatches.ts`）：**
+
+| 批次名 | 标题 | 独占标记 | 测试文件数 | 并发纪律 |
+| --- | --- | --- | --- | --- |
+| `anchor-a` | 证据缺口指标/队列/提醒（非破坏性） | 非独占 | 8 | 可与其它非独占批次并行 |
+| `anchor-b` | S13 全链路验收（全局 TRUNCATE） | **独占** | 1 | 必须单独运行，禁止与任何批次并发 |
+| `profile-a`（任务口径中的 `profile`） | S24 健康画像域只读数据源与权限面（`jl_s10_it`，独占） | **独占** | 1 | 必须单独运行，禁止与任何批次并发 |
+
+**复跑命令（PowerShell 7；三批各一条，串行执行；本手册未执行）：**
+
+```powershell
+# 会话级环境变量（当前窗口生效）
+$env:TEST_DATABASE_URL = '<本地回环连接串>'
+$env:PGSSLMODE = 'disable'
+
+# 批次 1：anchor-a（非独占）
+& 'C:\Users\lenovo\.bun\bin\bun.exe' run scripts/ci/run-integration-tests.ts --batch=anchor-a
+
+# 批次 2：anchor-b（独占：全局 TRUNCATE，单独跑）
+& 'C:\Users\lenovo\.bun\bin\bun.exe' run scripts/ci/run-integration-tests.ts --batch=anchor-b
+
+# 批次 3：profile-a（独占：全局 TRUNCATE，单独跑）
+& 'C:\Users\lenovo\.bun\bin\bun.exe' run scripts/ci/run-integration-tests.ts --batch=profile-a
+```
+
+**预检与守卫红线：**
+
+- 入口在启动 `bun test` 前先跑测试库预检（对象齐备 + 迁移文件一致，实现见 `scripts/ci/check-test-db.ts` 的 `collectTestDbPreflight`）；预检不过不启动用例。也可单独先跑预检：
+
+```powershell
+$env:TEST_DATABASE_URL = '<本地回环连接串>'
+& 'C:\Users\lenovo\.bun\bin\bun.exe' run scripts/ci/check-test-db.ts
+```
+
+- 守卫（`tests/integration/_guard.ts`）fail-closed：连接串缺失、与仓库 `.env` 同值（被静默接管）、指向院内主库 `jlmedaios`、库名不像测试库，一律非零退出；**主库零读写、不建表、不写 `audit.*`**。
+- 独占纪律：`anchor-b`、`profile-a` 含全局 TRUNCATE，必须单独运行；`anchor-a` 非独占。不得为了省时间把独占批次拼到同一并发窗口。
+- 批次名必须用注册表清单里的名字；未知批次名入口直接非零退出，不静默回落到全量。
+
+### 3.3 结果判读：pass / fail 计数与「一红不许写成通过」
+
+**怎么读每批结果：**
+
+| 看什么 | 通过判据 | 不通过 / 阻塞判据 |
+| --- | --- | --- |
+| 进程退出码 | exit 0 | exit ≠ 0 即该批未通过 |
+| 用例汇总行 | `Tests run: N, Failures: 0, Errors: 0`（Skipped 可如实记录） | `Failures > 0` 或 `Errors > 0` |
+| 预检行 | `✓ 必需对象齐备`、`✓ 迁移文件一致`、`✓ 预检通过` | 缺对象 / 迁移漂移 / 连库失败 → 中止，不启动用例 |
+
+**三批合计口径：**
+
+1. 逐批记录 pass / fail 计数（用例总数、Failures、Errors、Skipped、exit code）；三批全部 exit 0 且无 Failure / Error，才算集成复跑通过。
+2. **任何一红都不许写成通过**：一批存在 Failure / Error，整体结论即非 PASS；不得放宽断言、不得删用例、不得把环境错误包装成「基本通过」。
+3. 环境阻塞如实标注：库未就绪、SAC 拦截、预检未过导致的未跑，记「未跑 / 环境阻塞」，`exitCode=null` 口径，**不计通过**；解封前 `java-monolith-it`、`monolith-mvn-test`、`pg-integration` 在 `gate:all` 摘要里保持 `status=blocked`。
+4. 摘要计数口径（来源：`scripts/ci/gateSummary.ts`）：`totals.pass / fail / blocked / skipped`；整体 `ok=true` 要求 `failed` 为空且无被阻塞的门禁；`blocked` 既不是 pass，也不许被掩盖成绿。
+
+### 3.4 收尾与回滚：跑完是否停库、如何停
+
+**做什么：** 复跑结束后按场景决定留库运行或停库；夜间 / 结束后建议停库，次日复跑再按 `3.1` 起。
+
+**停库命令（cwd 不限；本手册未执行）：**
+
+```powershell
+& 'C:\postgres\pgsql\bin\pg_ctl.exe' -D 'C:\postgres\data2' stop -w
+```
+
+**怎么算停干净：**
+
+```powershell
+& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433
+```
+
+- 不再回 `accepting connections`；`pg_ctl status` 报 `no server running`。
+
+**回滚口径：**
+
+- 测试库夹具由各批次 TRUNCATE / 重建；不回写主库；若需把测试库恢复到复跑前状态，用 `3.1` 之前做好的冷备 / `pg_dump` 备份。
+- 本块不涉及删库、不涉及删数据目录；旧实例数据在 `data2` 原样保留。
+
+---
+
+## 4. 门禁口径附录（写简报 / 摘要时必须照此，不得写错）
+
+| 门禁环节 | cwd | 命令 | 工具链 |
+| --- | --- | --- | --- |
+| 根 tsc | 仓库根 `D:\jianlan-repos\JLAIharnessos` | `node node_modules/typescript/bin/tsc --noEmit` | Node `C:\Program Files\nodejs\node.exe` |
+| web tsc | `D:\jianlan-repos\JLAIharnessos\web` | `node ../node_modules/typescript/bin/tsc --noEmit` | 同上 |
+| Java 编译 | `D:\jianlan-repos\JLAIharnessos\services-java` | `"C:\Users\lenovo\Tools\apache-maven-3.9.9\bin\mvn.cmd" -B compile -DskipTests` | JDK17（`JAVA_HOME_17`） |
+| Python 单测 | `D:\jianlan-repos\JLAIharnessos\services-python` | `.venv\Scripts\python.exe -m pytest tests/ -q` | 仓库内 `.venv` |
+| 全量编排 | 仓库根 | `bun run gate:all -- --report=<简报路径>`（等价 `bun run scripts/ci/gateAll.ts`） | Bun `C:\Users\lenovo\.bun\bin\bun.exe` |
+
+- 全量计划共 **31 步**（单一真相：`scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS`；计划生成与校验见 `scripts/ci/gatePlan.ts`；编排与摘要落盘见 `scripts/ci/gateAll.ts`）。
+- 其中三批因环境阻塞标 `blocked:env`，解封前不得记通过：
+  - `java-monolith-it`：本机无 JDK21（monolith 集成批次要求 JDK21 运行时）；
+  - `monolith-mvn-test`：同上，无 JDK21；
+  - `pg-integration`：SAC 拦 `C:/postgres/pgsql/lib/plpgsql.dll`，本机不可解；最多一次取证复跑，不盲跑。
+- 编排纪律：任一红即 fail-fast（`--keep-going` 仅调试用，该次运行不得当验收证据）；阻塞步骤在摘要里 `status=blocked`、`exitCode=null`；简报里的门禁数字只许来自摘要区块，禁止手抄。
+
+## 5. 命令来源与人工核对边界
+
+### 5.1 已从仓库 / 本机只读核实的真实入口
+
+| 命令 / 事实 | 来源文件路径 |
+| --- | --- |
+| 三批阻塞步骤 id、cwd、命令、env、阻塞原因；`JAVA_HOME_17` 常量；`MVN` 路径 | `scripts/ci/ciWorkflowPolicy.ts` |
+| 批次名、文件清单、独占标记；`--batch=` 解析 | `scripts/ci/integrationBatches.ts` |
+| 集成统一入口、预检调用、子进程环境注入；`--list-batches` | `scripts/ci/run-integration-tests.ts` |
+| 测试库预检 CLI（对象存在性 + 迁移文件一致） | `scripts/ci/check-test-db.ts` |
+| 测试库 fail-closed 守卫（主库拒绝、命名校验、`.env` 接管识别） | `tests/integration/_guard.ts` |
+| 聚合工程 Java 17 版本口径 | `services-java/pom.xml` |
+| 单体模块 Java 21 版本口径（source/target=21，Spring Boot 3.5.3） | `services-java/jlmedaios-monolith/pom.xml` |
+| CI 作业 `java-monolith-it` 的 JDK21 校验与 `test-compile` → `test` 顺序 | `.github/workflows/ci.yml` |
+| `gate:all` / `test:integration` 脚本名 | `package.json` |
+| 编排器 Bun 目录、摘要 totals 字段、blocked 语义 | `scripts/ci/gateAll.ts`、`scripts/ci/gateSummary.ts` |
+| PG 二进制、`plpgsql.dll`、`data2` / `PG_VERSION`=16 | 本机只读核实（`C:\postgres\pgsql\bin`、`C:\postgres\pgsql\lib`、`C:\postgres\data2`） |
+
+### 5.2 无法在仓库核实、只能给系统级步骤并要求人工核对的项
+
+| 项 | 说明 |
+| --- | --- |
+| winget 包 id `Microsoft.OpenJDK.21` 与安装后目录后缀 | 包 id 经 Microsoft 官方文档核对；落地目录的版本补丁后缀以本机安装后实际为准 |
+| SAC 入口位置、On/Off/Evaluation 行为、不可逆口径 | 属 Windows 系统事实；动手前在 Windows 安全中心核对本机版本与是否允许回切 |
+| SAC 企业策略命令（`reg add` / `CiTool.exe`） | 企业设备口径；个人开发机优先走 UI，命令行方式需管理员复核 |
+| EDB 官方安装包来源、版本与签名核对 | 需人工从官方渠道获取并核对；版本对齐 PG 16 |
+| Windows 版本是否允许 SAC 重新开启 | 不同版本行为不同，按本机实际情况确认；不允许时按不可逆处理 |
+| 本机 PG 实例的端口、数据目录与既有备份位置 | 已只读核实 `5433` / `data2`；若历史上另有实例或备份，需人工核对后再操作 |
