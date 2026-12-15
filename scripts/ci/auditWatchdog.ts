@@ -22,6 +22,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { PgClientTargetError, resolveExplicitUser } from './pgClientTarget';
 
 export const AUDIT_WATCH_SCHEMA = 'audit-watch/v1';
 
@@ -90,6 +91,22 @@ export function redactDsn(dsn: string | null | undefined): string | null {
 export function readMaxSeq(config: WatchConfig, timeoutMs = 10_000): MaxSeqReading {
   if (!config.enabled) {
     return { ok: false, value: null, code: 'WATCH_DISABLED', detail: config.reason };
+  }
+  // r71 / S52-C1：目标身份守卫 —— 连接串里没有 user 时**直接判不可用**，不交给 libpq 去回落 OS 用户名。
+  // 否则 psql 会以 OS 账号连库、被 PG 以「角色不存在」拒绝，而 psql 的 exit≠0 又会被读成"环境不可用"，
+  // 把"配置缺失"伪装成"环境故障"。这里先 fail-closed，并点明缺哪一项（不回显连接串）。
+  try {
+    resolveExplicitUser({ conninfo: config.dsn, env: process.env });
+  } catch (error) {
+    if (error instanceof PgClientTargetError) {
+      return {
+        ok: false,
+        value: null,
+        code: 'WATCH_UNAVAILABLE',
+        detail: `看门狗目标缺少 user（缺失项：${error.missing.join('、')}）：libpq 会回落 OS 用户名并触发「角色不存在」，读数不可信；请把 GATE_AUDIT_WATCH_DSN 写成 scheme://user@host:port/db`,
+      };
+    }
+    throw error;
   }
   const result = spawnSync(
     config.psqlBin,

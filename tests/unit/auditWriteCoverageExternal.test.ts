@@ -1,0 +1,176 @@
+/**
+ * r71 / S52-C3：审计写入口覆盖机检的**跨仓**用例
+ *
+ * r70 的 `auditWriteCoverage.test.ts` 只看主仓。本文件用共享扫描器
+ * `scripts/ci/auditWriteScan.ts` 把同一套规则压到另外两个仓与部署/迁移目录，
+ * 并逐条钉住"扫不到不等于没有"的三种伪绿形态：
+ *   - 根不存在却不说明理由；
+ *   - 扫到的文件数低于下限（根被过滤坏 / 路径写错）；
+ *   - 台账登记过期（登记了却扫不到）。
+ *
+ * 反证一律在临时目录里做，不在仓库里留探针文件。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+import { describe, expect, it } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  BAILING_CLI_SPEC,
+  DEFAULT_SPECS,
+  JLMEDAIOS_WORK_SPEC,
+  MAIN_REPO_SPEC,
+  evaluateSpecs,
+  formatReport,
+  scanRoot,
+  type ScanRootSpec,
+} from '../../scripts/ci/auditWriteScan';
+
+/** 造一个最小的临时"仓"：files 是 相对路径 → 内容 */
+function makeRepo(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'r71-audit-scan-'));
+  for (const [rel, body] of Object.entries(files)) {
+    const parts = rel.split('/');
+    const parent = parts.length > 1 ? join(dir, ...parts.slice(0, -1)) : dir;
+    mkdirSync(parent, { recursive: true });
+    writeFileSync(join(dir, ...parts), body, 'utf8');
+  }
+  return dir;
+}
+
+const emptyPolicy = (): Pick<ScanRootSpec, 'guarded' | 'exemptions' | 'findings'> => ({ guarded: [], exemptions: [], findings: [] });
+
+describe('主仓：规则不变，命中全部可解释', () => {
+  it('零漏网、零策略问题、零过期台账，且扫到的文件数是"真的扫了"的证据', () => {
+    const verdict = scanRoot(MAIN_REPO_SPEC);
+    expect(verdict.scanned).toBeGreaterThan(10000);
+    expect(verdict.offenders).toEqual([]);
+    expect(verdict.problems).toEqual([]);
+    expect(verdict.staleFindings).toEqual([]);
+    // 已接闸四条必须各至少命中一次；否则登记过期，scanRoot 会记 problem（这里同时钉住数量）
+    expect(verdict.guardedHits.length).toBeGreaterThanOrEqual(4);
+    for (const g of MAIN_REPO_SPEC.guarded) {
+      expect(verdict.guardedHits.some((h) => h.file.startsWith(g.prefix))).toBe(true);
+    }
+  });
+});
+
+describe('外部仓：bailing-cli / jlmedaios-work 与部署迁移目录', () => {
+  it('bailing-cli：扫到足够文件数、零漏网（"0 命中"必须带着扫描规模才可信）', () => {
+    const verdict = scanRoot(BAILING_CLI_SPEC);
+    expect(verdict.scanned).toBeGreaterThanOrEqual(BAILING_CLI_SPEC.minFiles);
+    expect(verdict.offenders).toEqual([]);
+    expect(verdict.problems).toEqual([]);
+  });
+
+  it('jlmedaios-work：迁移命中落豁免、未接闸写路径以"可见台账"登记，漏网仍为 0', () => {
+    const verdict = scanRoot(JLMEDAIOS_WORK_SPEC);
+    expect(verdict.scanned).toBeGreaterThanOrEqual(JLMEDAIOS_WORK_SPEC.minFiles);
+    expect(verdict.offenders).toEqual([]);
+    expect(verdict.staleFindings).toEqual([]);
+    // 迁移里的建表落豁免前缀（带理由）
+    expect(verdict.exemptedHits.some((h) => h.file.startsWith('deploy/postgres/init'))).toBe(true);
+    // 未接闸的仓储写路径必须**看得见**（不许被豁免吃掉，也不许算过）
+    const visible = verdict.visibleHits.find((h) => h.file === 'src/db/repositories/auditRepo.ts');
+    expect(visible).toBeDefined();
+    expect(visible?.line).toBe(29);
+  });
+
+  it('三个根合起来的汇总判定为 PASS，且摘要逐根都有读数', () => {
+    const report = evaluateSpecs(DEFAULT_SPECS);
+    expect(report.ok).toBe(true);
+    const lines = formatReport(report);
+    for (const spec of DEFAULT_SPECS) {
+      expect(lines.some((l) => l.startsWith(`[${spec.label}] 文件=`))).toBe(true);
+    }
+    expect(lines[lines.length - 1]).toBe('overall=PASS');
+  });
+});
+
+describe('反证：四种"伪绿"形态必须被判红', () => {
+  it('植入一条未登记的 audit.* 写 → offender', () => {
+    const dir = makeRepo({ 'src/foo.ts': 'await sql`INSERT INTO audit.events (seq) VALUES (1)`;' });
+    try {
+      const spec: ScanRootSpec = { label: 'tmp', abs: dir, minFiles: 1, ...emptyPolicy() };
+      const verdict = scanRoot(spec);
+      expect(verdict.offenders.length).toBe(1);
+      expect(verdict.offenders[0].file).toBe('src/foo.ts');
+      expect(verdict.offenders[0].line).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('扫面文件数低于下限 → problem（根被过滤坏时不许静默通过）', () => {
+    const dir = makeRepo({ 'a.sql': 'select 1;', 'b.sql': 'select 2;' });
+    try {
+      const spec: ScanRootSpec = { label: 'tmp', abs: dir, minFiles: 50, ...emptyPolicy() };
+      const verdict = scanRoot(spec);
+      expect(verdict.scanned).toBe(2);
+      expect(verdict.problems.some((p) => p.includes('低于下限'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('根不存在且没写理由 → problem；写了理由 → 只登记、不红', () => {
+    const silent: ScanRootSpec = {
+      label: 'absent-silent',
+      abs: null,
+      minFiles: 1,
+      ...emptyPolicy(),
+    };
+    expect(scanRoot(silent).problems.some((p) => p.includes('未说明理由'))).toBe(true);
+
+    const declared: ScanRootSpec = {
+      label: 'absent-declared',
+      abs: null,
+      minFiles: 1,
+      ...emptyPolicy(),
+      absentReason: '本机未克隆该仓，事实登记：无法判定，不当作零违规',
+    };
+    const verdict = scanRoot(declared);
+    expect(verdict.problems).toEqual([]);
+    expect(verdict.scanned).toBe(0);
+  });
+
+  it('豁免理由为空或过短 → problem（带理由的豁免是纪律，不是开关）', () => {
+    const dir = makeRepo({ 'deploy/init/50-audit.sql': 'CREATE TABLE audit.audit_logs (id int);' });
+    try {
+      const shortReason: ScanRootSpec = {
+        label: 'tmp',
+        abs: dir,
+        minFiles: 1,
+        guarded: [],
+        exemptions: [{ prefix: 'deploy/init', reason: '迁移' }],
+        findings: [],
+      };
+      const verdict = scanRoot(shortReason);
+      expect(verdict.problems.some((p) => p.includes('理由过短'))).toBe(true);
+      expect(verdict.exemptedHits.length).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('台账登记了却不存在的行 → staleFindings（过期台账同样算问题）', () => {
+    const dir = makeRepo({ 'src/x.ts': '// 注释：这里提到 INSERT INTO audit.events 但只是注释' });
+    try {
+      const spec: ScanRootSpec = {
+        label: 'tmp',
+        abs: dir,
+        minFiles: 1,
+        guarded: [],
+        exemptions: [],
+        findings: [{ file: 'src/x.ts', line: 99, note: '登记了一个根本不存在的命中行，用于反证过期台账' }],
+      };
+      const verdict = scanRoot(spec);
+      expect(verdict.staleFindings.length).toBe(1);
+      expect(verdict.offenders).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

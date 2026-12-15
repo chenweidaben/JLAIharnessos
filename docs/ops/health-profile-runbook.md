@@ -139,7 +139,8 @@
 > 集成批次的开跑前提。本机 5433 集群**开跑前可能处于停止态**（`postmaster.pid` 残留但进程未起），
 > 此时批次失败属环境问题，不属代码问题 —— 先按本节确认就绪，再谈结果。
 
-1. **`pg_isready` 判就绪**：`& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433` 必须回 `accepting connections`；回 `no response` 即停止态。
+1. **`pg_isready` 判就绪**：`& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433 -U postgres -d jlmedaios` 必须回 `accepting connections`；回 `no response` 即停止态。
+   **`-U` 必给**（r71 取证）：不带 `-U` 时 libpq 会回落 OS 用户名（本机 `lenovo`），PG 侧留一条 `致命错误: 角色 "lenovo" 不存在`，而 `pg_isready` **仍然**回 `accepting connections` 且 exit 0 —— 那个输出只证明 TCP 通，不证明身份可用；`psql` 连通性探测同理必须显式给账号。
 2. **停止态先 `pg_ctl start -D C:\postgres\data2`**：`& 'C:\postgres\pgsql\bin\pg_ctl.exe' start -D C:\postgres\data2 -l C:\postgres\data2\startup.log -w`；`pg_ctl status` 报 `no server running` 才是权威（不看残留 pid 文件）。
 3. **只对 `jl_s10_it` 跑集成**：`TEST_DATABASE_URL` 指向 `jl_s10_it`；院内主库 `jlmedaios` 零读写、不建表、不写 `audit.*`。
 4. **环境阻塞不得写成通过**：库未就绪导致的 exit≠0 必须在简报里如实标注「未跑 / 环境阻塞」，不得记为通过、不得放宽断言迁就环境。

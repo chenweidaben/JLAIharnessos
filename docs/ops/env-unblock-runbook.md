@@ -302,13 +302,17 @@ Get-Content -LiteralPath 'C:\postgres\data2\PG_VERSION'
 1. 就绪探测：必须回 `accepting connections`：
 
 ```powershell
-& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433
+& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433 -U postgres -d jlmedaios
 ```
+
+> **`-U` 必给（r71 取证）**：不带 `-U` 的 `pg_isready` 会让 libpq 回落 OS 用户名（本机 `lenovo`），
+> PG 侧留下一条 `致命错误: 角色 "lenovo" 不存在`，而命令**仍然**回 `accepting connections` 且 exit 0。
+> 也就是说该输出只证明「TCP 通」，不证明「身份可用」——判就绪必须带上账号与库名。
 
 2. 连通性探测：必须输出 `1`：
 
 ```powershell
-& 'C:\postgres\pgsql\bin\psql.exe' -d '<本地回环连接串>' -A -t -c 'select 1'
+& 'C:\postgres\pgsql\bin\psql.exe' -U postgres -d '<本地回环连接串>' -A -t -c 'select 1'
 ```
 
 - 当前 5433 为停机态（connection refused）；在两道判据通过之前，任何集成用例的失败都先记为「环境未就绪」，不得记为代码红。
@@ -390,10 +394,12 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
 **怎么算停干净：**
 
 ```powershell
-& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433
+& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433 -U postgres -d jlmedaios
 ```
 
 - 不再回 `accepting connections`；`pg_ctl status` 报 `no server running`。
+- 同 §3 的口径：探针必须带 `-U`；不带 `-U` 时 libpq 会用 OS 用户名连库，PG 侧留一条
+  `致命错误: 角色 "lenovo" 不存在`，反而干扰"停干净"的判断。
 
 **回滚口径：**
 
@@ -447,3 +453,50 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
 | EDB 官方安装包来源、版本与签名核对 | 需人工从官方渠道获取并核对；版本对齐 PG 16 |
 | Windows 版本是否允许 SAC 重新开启 | 不同版本行为不同，按本机实际情况确认；不允许时按不可逆处理 |
 | 本机 PG 实例的端口、数据目录与既有备份位置 | 已只读核实 `5433` / `data2`；若历史上另有实例或备份，需人工核对后再操作 |
+
+## 6. 客户端身份：`致命错误: 角色 "lenovo" 不存在` 的机制与处置（r71 / S52-C1）
+
+### 6.1 现象与口径
+
+`C:\postgres\data2` 下 7 个 startup 日志各出现同一行 `致命错误:  角色 "lenovo" 不存在`（`lenovo` = 本机 OS 用户名），跨会话一直复现：`startup-r57.log 12-14 12:00:31`、`r58 14:02:01`、`r59 15:47:06`、`r60 16:38:04`、`r61b` 四条（`12-15 12:08:31 / 14:02:12 / 16:16:27 / 17:51:11`）、`startup-r70.log 12-16 04:17:20.491`、`startup-r70b.log 04:21:43.470` 与 `05:11:27.542`。
+
+**口径**：这不是写库路径的报错，而是 **libpq 客户端未给身份（`-U` / 连接串无 userinfo）时回落 OS 用户名**的签名。它属于"探测/一次性客户端"这一类，与 `pool.ts` 早年 `PGDATABASE ?? 'jlmedaios'` 猜库名是同一类病：靠默认值补全缺失配置。
+
+### 6.2 机制（同日志逐条 diff 的可复现实验）
+
+| 探针写法 | 结果 | 结论 |
+| --- | --- | --- |
+| `pg_isready.exe -h 127.0.0.1 -p 5433 -U postgres -d jlmedaios` | 新增 0 行，回 `accepting connections` | 带身份：干净 |
+| 同一个就绪探针，**只是省略了 `-U`**（其余连接参数照给） | 新增 1 行同文 FATAL（实测 `05:23:30.063 [55028]`，命令 05:23:29.404，偏移 0.6s） | 缺身份即造一行；**但退出码 0、仍回 `accepting connections`** |
+| 同一个 `psql` 连通性探针，**只是省略了 `-U`**（连接参数与查询照给） | 各新增 1 行同文 FATAL（实测 `05:13:48.335`、`05:13:50.689`） | 同上 |
+| `psql.exe -d 'postgres://postgres@127.0.0.1:5433/jlmedaios'` 复跑两次 | 新增 0 行 | 连接串带 userinfo 即可 |
+
+由此得到两条纪律：**① 就绪/连通性探针必须带 `-U <账号>` 与 `-d <库>`；② `accepting connections` 只证明 TCP 通，不证明身份可用**。`hba` 为 `127.0.0.1/32 trust`，所以报的是"角色不存在"而不是口令错；本机进程级/用户级/机器级均无 `PG*` 环境变量、无 `.pgpass` / `pg_service.conf`，故裸 `psql` 会打 5432 而不是 5433 —— 说明该客户端显式指定了 5433，身份却留给默认值。
+
+### 6.3 崩溃恢复窗口是否受影响（只读判断）
+
+- 两次崩溃恢复都在对应 FATAL 之前结束：r70 redo 完成于 `04:14:55`（首条 FATAL `04:17:20`，距用户 `pg_ctl start` 04:14:13 约 187s）；r70b redo 完成于 `04:19:11`（同会话 FATAL `04:21:43`，距 postmaster 37308 起始 04:18:35 约 152s）。恢复过程只读 WAL，不依赖客户端连接。
+- 失败认证发生在后端进程建立之后、**执行任何查询之前**即退出，不可能产生写入；该连接也进不到业务 SQL 路径。
+- 旁证：`jlmedaios.audit.events` 全程 `max_seq=3703 / count=3703`，12-16 当日新增 0 行（自 12-15 23:21 起零增长）。
+- 结论：**恢复窗口未被该 FATAL 影响；该行是身份回落的信号，不是数据风险。**
+
+### 6.4 代码不变式：缺 user 即 fail-closed
+
+| 位置 | 行为 |
+| --- | --- |
+| `scripts/ci/pgClientTarget.ts`（新） | `parseConnTarget` 解析 URI / keyword 两种形态且**不保留口令**；`resolveExplicitUser` 认 显式 `--user` → 连接串 userinfo → 非空 `PGUSER`；三者皆无抛 `PgClientTargetError`（判定码闭集 3 个、`missing=['user']`、文案点名字段且**不回显整串凭据**） |
+| `scripts/ci/auditWatchdog.ts` | `readMaxSeq` 前置身份守卫：DSN 缺 user 直接返回 `WATCH_UNAVAILABLE`，detail 写明"看门狗目标缺少 user"，把**配置缺失**与**环境故障**分开 |
+| `scripts/ci/ddl-drift-probe.ts` | `parseArgs` 不再回落 `'postgres'`：缺 user 即 `exit 2` 并点名字段，参数阶段退出**不建立任何连接** |
+| `scripts/ci/auditWriteScan.ts` | 文档/脚本里"像命令的行"扫面：缺 `-U` 的客户端命令即判违规（`sudo -u <账号>` 视为显式身份） |
+
+用例：`tests/unit/pgClientTarget.test.ts`（21 例：解析/口令不落返回值/三分支/命令守卫/文档扫面/仓库零违规 + 临时目录植入反证）、`tests/unit/pgClientTargetWiring.test.ts`（5 例：看门狗缺 user 判 `WATCH_UNAVAILABLE`、ddl CLI exit 2 且 stderr 无"取数失败"字样，各配一条"给账号就照旧工作"的正向对照）。
+
+机检命令（人工/巡检取证用）：
+
+```powershell
+& bun run scripts/ci/pgClientTarget.ts --root=docs:docs --root=scripts:scripts --root=deploy:deploy --root=tests:tests
+```
+
+### 6.5 未确认项（如实登记，不编造归属）
+
+`05:11:27.542` 那条在可读记录里找不到对应命令（本轮直到 05:13 才跑首个不带 `-U` 的探针），登记为"一次性 libpq 默认身份探测，归属未确认"；不推测主人。

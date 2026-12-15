@@ -212,9 +212,11 @@ export interface TransfusionEffectEval {
 
 /**
  * buildDeepBloodMgmt —— 深度输血管理体系总览（临床核心深化）。
- * 纯函数：无参，返回四维度零差错管控体系。
+ * 纯函数：**不读时钟**。`generatedAt` 由调用方注入（路由层取当前时间），缺省为 `'unknown'`；
+ * 这样"同参两次调用结果一致"是可断言的不变量，而不是"恰好落在同一毫秒"。
+ * 口径与 `milestoneAggregator` 一致（同一仓里已有先例）。
  */
-export function buildDeepBloodMgmt(): DeepBloodMgmt {
+export function buildDeepBloodMgmt(options: { generatedAt?: string } = {}): DeepBloodMgmt {
   const dimensions: BloodMgmtDimension[] = [
     {
       code: 'indication',
@@ -295,7 +297,7 @@ export function buildDeepBloodMgmt(): DeepBloodMgmt {
       '所有反应先停血、保留血袋与标本送血库复查',
     ],
     demo: true,
-    generatedAt: new Date().toISOString(),
+    generatedAt: options.generatedAt ?? 'unknown',
   };
 }
 

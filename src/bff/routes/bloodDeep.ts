@@ -54,7 +54,9 @@ export const bloodDeepRoutes: RouteDef[] = [
     handle: async (c: Ctx): Promise<Response> => {
       try {
         // 1) 深度输血管理体系（总在返回）
-        const system = buildDeepBloodMgmt();
+        // r71：纯函数不读时钟，时间戳由路由层单点采样后注入（响应内 system 与信封同一个 generatedAt）
+        const generatedAt = new Date().toISOString();
+        const system = buildDeepBloodMgmt({ generatedAt });
 
         // 2) 输血适应症评估（带 patientId + hb 才跑）
         let indication = null;
@@ -116,7 +118,7 @@ export const bloodDeepRoutes: RouteDef[] = [
           indication,
           reaction,
           effect,
-          generatedAt: new Date().toISOString(),
+          generatedAt,
         }, '输血管理深化已加载（适应症/前评估/过程/后评价，零差错人命关天）'));
       } catch (err) {
         rootLogger.error('[bloodDeep] GET /deep 失败', {

@@ -20,7 +20,10 @@
  *   bun run scripts/ci/ddl-drift-probe.ts --database jlmedaios --format markdown
  *
  * 连接参数优先级：--url > 环境变量 DATABASE_URL > 逐项 --host/--port/--user/--password/--database，
- *   默认主机 127.0.0.1、端口 5433、账号 postgres、口令 postgres。
+ *   默认主机 127.0.0.1、端口 5433、库 jl_s10_it。
+ *   **账号不设默认值（r71）**：显式 `--user` → 连接串 userinfo → 非空 `PGUSER`/`PGUSERNAME`，
+ *   都没有即 exit 2 并点明缺 `user`。理由是 libpq/node-postgres 会把缺失的 user 悄悄回落成 OS 用户名
+ *   （本机 `lenovo`），PG 侧表现为「角色不存在」。
  *
  * 退出码：0 正常取数；2 参数 / 连接错误。
  *
@@ -28,6 +31,7 @@
  */
 
 import postgres from 'postgres';
+import { resolveExplicitUser } from './pgClientTarget';
 
 /* -------------------------------------------------------------------------- */
 /* 目标对象清单（元数据：对象 → 声明来源迁移文件；探针只读取 catalog 实况，不解析 SQL） */
@@ -181,7 +185,13 @@ function parseArgs(argv: string[]): CliArgs {
     url: map.get('url') ?? process.env.DATABASE_URL ?? null,
     host: map.get('host') ?? process.env.PGHOST ?? '127.0.0.1',
     port: Number(map.get('port') ?? process.env.PGPORT ?? '5433'),
-    user: map.get('user') ?? process.env.PGUSER ?? process.env.PGUSERNAME ?? 'postgres',
+    // r71 / S52-C1：user 不再回落 'postgres'（与 `pool.ts` 当年 `PGDATABASE ?? 'jlmedaios'` 同类病）：
+    // 显式 `--user` → 连接串 userinfo → 非空 PGUSER 三者取一，都没有就显式报错（exit 2，点名字段）。
+    user: resolveExplicitUser({
+      conninfo: map.get('url') ?? process.env.DATABASE_URL ?? null,
+      username: map.get('user') ?? process.env.PGUSERNAME ?? null,
+      env: process.env,
+    }),
     password: map.get('password') ?? process.env.PGPASSWORD ?? 'postgres',
   };
 }
