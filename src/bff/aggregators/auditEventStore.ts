@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { guardAuditWrite } from '@/db/auditWriteGuard.js';
 import type { DbExecutor } from '@/db/pool.js';
 import type { AuditEvent } from './auditEventAggregator';
+import { GENESIS, sealHash } from './auditEventHash';
 
 /**
  * postgres.js 最小类型形态：只声明本文件用到的几个调用。
@@ -41,6 +42,12 @@ export interface AppendResult {
   persisted: boolean;
   /** Pg 路径返回 DB 实际分配的 seq；Memory 路径返回内存分配的 seq。 */
   seq?: number;
+  /**
+   * r73-C1：存储层**封签后**的事件（seq / prev_hash / hash 均为最终值）。
+   * 调用方必须用这一个对象进 pending 池，不能用自己手里的草案——
+   * 草案的 seq/hash 是占位值，拿它进池就是 r67 事故的重演。
+   */
+  event?: AuditEvent;
   fallbackPath?: string;
   reason?: string;
 }
@@ -103,9 +110,13 @@ export class MemoryAuditStore implements AuditEventStore {
   private rows: AuditEvent[] = [];
 
   async append(evt: AuditEvent): Promise<AppendResult> {
+    // r73-C1：seq 与 prev_hash 只认存储自己的真相（此处即 rows 长度与上一行 hash），
+    // 传入的 evt.seq/prevHash/hash 一概作废；封签后才入 rows，保证"写入即可重算"。
     const seq = this.rows.length + 1;
-    this.rows.push({ ...evt, seq });
-    return { ok: true, persisted: true, seq };
+    const prevHash = this.rows.length > 0 ? this.rows[this.rows.length - 1].hash : GENESIS;
+    const sealed: AuditEvent = { ...evt, seq, prevHash, hash: sealHash({ ...evt, seq, prevHash }) };
+    this.rows.push(sealed);
+    return { ok: true, persisted: true, seq, event: sealed };
   }
   async maxSeq(): Promise<number> {
     return this.rows.length;
@@ -194,28 +205,46 @@ export class PgAuditStore implements AuditEventStore {
     // 红线就又漏了。守卫抛错意味着"这一笔不允许落库"，调用方必须看到。
     await guardAuditWrite(this.sql as unknown as DbExecutor);
     try {
-      // 事务内拿 advisory lock，锁在 COMMIT 时自动释放。
-      // 锁内只做：取 MAX(seq)+1 + INSERT，不做 SM3、不写文件、不查别的表。
-      let assignedSeq = 0;
-      await this.sql.begin(async (tx) => {
+      // r73-C1：事务内 advisory lock（COMMIT 时释放）→ 读"下一 seq + 库内链头 hash"
+      // → 用这两个**最终值**封签 → 带最终值 INSERT。三步同事务，外部读者看不到中间态。
+      // 关键点：hash 的输入是库分配的 seq 与库内链头，不是进程内计数、也不是内存队尾。
+      // 因此跨进程重启/多进程并发写入也不会另起链或产生不可重算的行。
+      // 事务回调的返回值即封签结果（postgres.js `begin` 会把 cb 的返回值透出来）
+      const sealed = await this.sql.begin(async (tx): Promise<AuditEvent> => {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${this.lockKey}))`;
+        const head = await tx<{ next_seq: string | number; prev_hash: string | null }>`
+          SELECT COALESCE(MAX(seq),0)+1 AS next_seq,
+                 COALESCE(
+                   (SELECT hash FROM ${this.qualifiedTable} WHERE seq = (SELECT MAX(seq) FROM ${this.qualifiedTable})),
+                   ${GENESIS}
+                 ) AS prev_hash
+          FROM ${this.qualifiedTable}
+        `;
+        const nextSeq = Number(head[0]?.next_seq ?? 0);
+        const prevHash = head[0]?.prev_hash ? String(head[0].prev_hash) : GENESIS;
+        const hash = sealHash({ ...evt, seq: nextSeq, prevHash });
         const rows = await tx<{ seq: string | number }>`
-          WITH lock AS (SELECT pg_advisory_xact_lock(hashtext(${this.lockKey}))),
-               nxt AS (SELECT COALESCE(MAX(seq),0)+1 AS seq FROM ${this.qualifiedTable}, lock)
           INSERT INTO ${this.qualifiedTable}
             (seq, event_id, occurred_at, actor_id, actor_role, action, module,
              resource_type, resource_id, patient_id, result, error_code, ip, user_agent,
              prev_hash, hash)
-          SELECT nxt.seq, ${evt.eventId}, ${evt.occurredAt}, ${evt.actorId}, ${evt.actorRole},
-                 ${evt.action}, ${evt.module}, ${evt.resourceType}, ${evt.resourceId},
-                 ${evt.patientId ?? null}, ${evt.result}, ${evt.errorCode ?? null},
-                 ${evt.ip}, ${evt.userAgent}, ${evt.prevHash}, ${evt.hash}
-          FROM nxt
+          VALUES (${nextSeq}, ${evt.eventId}, ${evt.occurredAt}, ${evt.actorId}, ${evt.actorRole},
+                  ${evt.action}, ${evt.module}, ${evt.resourceType}, ${evt.resourceId},
+                  ${evt.patientId ?? null}, ${evt.result}, ${evt.errorCode ?? null},
+                  ${evt.ip}, ${evt.userAgent}, ${prevHash}, ${hash})
           RETURNING seq
         `;
-        assignedSeq = Number(rows[0]?.seq ?? 0);
+        // DB 回的 seq 必须是刚写进去的那个。若不等（触发器改写/异常并发），
+        // 这条行的 hash 就是"按别的 seq 算的"，落库后永远不可重算 ——
+        // 与其种下一笔新债，不如在事务内直接失败（rollback + fallback），
+        // 让写失败可见，而不是让链悄悄坏掉。
+        const dbSeq = Number(rows[0]?.seq ?? nextSeq);
+        if (dbSeq !== nextSeq) {
+          throw new Error(`audit append: seq drift detected (planned=${nextSeq} returned=${dbSeq}) — rolled back`);
+        }
+        return { ...evt, seq: dbSeq, prevHash, hash };
       });
-      return { ok: true, persisted: true, seq: assignedSeq };
-    } catch (err) {
+      return { ok: true, persisted: true, seq: sealed.seq, event: sealed };    } catch (err) {
       incPersistFailed();
       const reason = err instanceof Error ? err.message : String(err);
       const fb = writeFallback(evt);

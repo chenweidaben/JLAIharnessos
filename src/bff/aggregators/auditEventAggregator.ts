@@ -5,12 +5,21 @@
  * - prevHash = 上一条 event.hash；创世 event prevHash = 'GENESIS'
  * - verify-chain 遍历重算 hash，任一不一致返回 brokenAt
  *
+ * r73 / S54-C1（seq 与 hash 同源）：
+ * 本文件**不再计算 hash**。原因见 `auditEventHash.ts` 头注释——进程内"已读条数 + 1"
+ * 曾被当作 seq 参与哈希输入，而落库 seq 由存储层 `MAX(seq)+1` 分配，两者天然不一致，
+ * 导致 r67 事故窗口 809 行全部无法按本仓公式重算。现在：
+ *   seq 与 prev_hash 一律由存储层在锁内给出（PG 取库内链头，Memory 取存储自身行数），
+ *   哈希由存储层用**最终值**封签；本文件只负责校验入参、组装草案、写穿与回填。
+ * 历史行不受影响：本文件不重算、不改写任何既有行。
+ *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { bffMetrics } from '../observability/metrics';
 import { getAuditStore, __resetAuditStore, type AppendResult } from './auditEventStore';
+import { GENESIS, canonicalPayload, computeHash } from './auditEventHash';
 
 export class AuditError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -44,27 +53,21 @@ export interface AuditEvent {
 }
 
 const events: AuditEvent[] = [];
-export const GENESIS = 'GENESIS';
+/** 创世 prev_hash（与存储层共用同一常量，避免两处各写一份字符串） */
+export { GENESIS };
 
 function pick<T extends string>(v: unknown, allowed: readonly T[], label: string): T {
   if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) throw new AuditError(400, `${label} 非法：${String(v)}`);
   return v as T;
 }
 
+/** 固定字段顺序序列化（不含 hash 自身）；实现移至 `auditEventHash.ts`，此处保留同名导出供既有调用点与测试使用 */
 export function canonical(e: Omit<AuditEvent, 'hash'>): string {
-  // 固定字段顺序序列化（不含 hash 自身），保证跨语言可重算
-  return JSON.stringify({
-    eventId: e.eventId, seq: e.seq, occurredAt: e.occurredAt,
-    actorId: e.actorId, actorRole: e.actorRole, action: e.action, module: e.module,
-    resourceType: e.resourceType, resourceId: e.resourceId,
-    patientId: e.patientId ?? null, result: e.result, errorCode: e.errorCode ?? null,
-    ip: e.ip, userAgent: e.userAgent, prevHash: e.prevHash,
-  });
+  return canonicalPayload(e);
 }
 
-export function computeHash(prevHash: string, payload: string): string {
-  return createHash('sha256').update(prevHash + '|' + payload, 'utf8').digest('hex');
-}
+/** hash = sha256(prevHash + "|" + canonical)；实现与存储层共用同一份，杜绝两套公式 */
+export { computeHash };
 
 export interface RecordInput {
   actorId: string; actorRole: unknown; action: unknown; module: string;
@@ -81,31 +84,28 @@ export async function recordEvent(input: RecordInput): Promise<{ event: AuditEve
   const action = pick(input.action, ACTIONS, 'action');
   const result = pick(input.result, RESULTS, 'result');
 
-  const prev = events[events.length - 1];
-  const prevHash = prev ? prev.hash : GENESIS;
-  // seq 占位：Memory store 用 events.length+1；Pg store 用 SQL MAX(seq)+1
-  const seq = events.length + 1;
   const occurredAt = input.occurredAt ?? new Date().toISOString();
-  const base: Omit<AuditEvent, 'hash'> = {
-    eventId: randomUUID(), seq, occurredAt,
+  // r73-C1：草案不带 seq/hash 结论。seq=0 与 prevHash=GENESIS、hash='' 只是类型占位，
+  // 存储层会在锁内用**库内真实 seq 与链头 hash**重新封签，并回传封签结果（r.event）。
+  // 进程内计数（events.length）从此不再进入哈希输入——这是 r67 事故的结构性根因。
+  const draft: AuditEvent = {
+    eventId: randomUUID(), seq: 0, occurredAt,
     actorId: input.actorId, actorRole, action, module: input.module,
     resourceType: input.resourceType, resourceId: input.resourceId,
     patientId: input.patientId, result, errorCode: input.errorCode,
     ip: input.ip ?? '0.0.0.0', userAgent: input.userAgent ?? 'unknown',
-    prevHash,
+    prevHash: GENESIS, hash: '',
   };
-  const hash = computeHash(prevHash, canonical(base));
-  const evt: AuditEvent = { ...base, hash };
 
   // P5-13：写穿。成功才进 pending 池；失败走 fallback，不进 pending。
   const store = getAuditStore();
-  const r = await store.append(evt);
+  const r = await store.append(draft);
+  // 存储层回传的封签事件才是真相（PG 用 DB RETURNING 的 seq + 库内链头 hash）。
+  const sealed = r.event ?? draft;
   if (r.ok && r.persisted) {
-    // Pg 路径用 DB RETURNING 的 seq 覆盖内存占位 seq，保证 pending 池与 DB 一致。
-    const persisted = r.seq ? { ...evt, seq: r.seq } : evt;
-    events.push(persisted);
+    events.push(sealed);
   }
-  return { event: evt, result: r };
+  return { event: sealed, result: r };
 }
 
 export interface QueryInput {
