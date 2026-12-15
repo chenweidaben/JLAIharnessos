@@ -168,6 +168,16 @@
 & bun run gate:all -- --report=<简报路径>
 ```
 
-## 11. 三端 SHA
+## 11. 三端 SHA（实测，非推断）
 
-见文末"三端核对"节（推送后实测回填）。
+| 端 | 读法 | SHA |
+| --- | --- | --- |
+| 本地 `HEAD` | `git rev-parse HEAD` | `c298cd34eecf50d9814901127fdae4cef20b5d54` |
+| origin `refs/heads/consult-agent-m86` | `git ls-remote origin` | `c298cd34eecf50d9814901127fdae4cef20b5d54` |
+| mirror `refs/heads/consult-agent-m86` | `git ls-remote mirror` | `c298cd34eecf50d9814901127fdae4cef20b5d54` |
+
+三方逐字一致。推送为快进 `4168e61a..c298cd34`（origin=`gitcode.com:weixin_46642356/JLMEDAIOS.git`，mirror=`ssh.github.com:chenweidaben/JLAIharnessos.git`，`heagentos` 未推）。
+
+- r71 主线提交即 `c298cd34`：C1 身份守卫与走线用例、C2 真 socket 端到端、C3 跨仓审计写扫描、`bloodDeep` 确定性修复、两份简报（首跑 FAIL 留痕 + 本轮 PASS）、四份 `reports/gate-runs` 快照。
+- 本条 §11 回填为独立追加提交（r70 同口径），因此最终 `HEAD` 是本回填提交；三端实测读数以巡检回复为准。
+- 上一轮基线：r70 为 `4168e61a6746570fade629d63db94742c232f501`，本次快进无分叉，未 `--amend`、未强推。
