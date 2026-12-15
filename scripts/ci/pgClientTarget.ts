@@ -22,7 +22,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** 判定码闭集（新增码必须同步改本数组与用例） */
@@ -421,8 +421,14 @@ export const PROBE_SCAN_EXEMPTIONS: { prefix: string; reason: string }[] = [
 function runCli(argv: readonly string[]): number {
   const roots: ScanRoot[] = [];
   let jsonPath: string | null = null;
+  let gateMode = false;
+  let repoRoot = process.cwd();
   for (const arg of argv) {
-    if (arg.startsWith('--root=')) {
+    if (arg === '--gate') {
+      gateMode = true;
+    } else if (arg.startsWith('--repo=')) {
+      repoRoot = arg.slice('--repo='.length);
+    } else if (arg.startsWith('--root=')) {
       const spec = arg.slice('--root='.length);
       const colon = spec.indexOf(':');
       if (colon <= 0) {
@@ -434,8 +440,30 @@ function runCli(argv: readonly string[]): number {
       jsonPath = arg.slice('--json='.length);
     }
   }
+
+  // 第 15 条门禁口径（r72）：五个目录 + 防伪绿下限，语义见 evaluateGateScan
+  if (gateMode) {
+    const result = evaluateGateScan(repoRoot);
+    for (const p of result.problems) console.log(`[pg-client-target] GATE-PROBLEM ${p}`);
+    for (const v of result.violations) {
+      console.log(`[pg-client-target] VIOLATION ${v.file}:${v.line} ${v.reason}\n    ${v.text}`);
+    }
+    console.log(
+      `[pg-client-target] gate 扫描：根=${result.roots.map((r) => r.label).join(',')} 文件=${result.filesScanned} 违规=${result.violations.length} 反例夹具豁免=${result.exemptedFixtures.length} 结论=${result.ok ? 'PASS' : 'FAIL'}`,
+    );
+    if (jsonPath) {
+      const { writeFileSync } = require('node:fs') as typeof import('node:fs');
+      writeFileSync(
+        jsonPath,
+        `${JSON.stringify({ generatedAt: new Date().toISOString(), mode: 'gate', repoRoot, ...result }, null, 2)}\n`,
+        'utf8',
+      );
+    }
+    return result.ok ? 0 : 1;
+  }
+
   if (roots.length === 0) {
-    console.error('[pg-client-target] 至少给一个 --root=<label>:<absPath>');
+    console.error('[pg-client-target] 至少给一个 --root=<label>:<absPath>，或直接用 --gate');
     return 2;
   }
   const result = scanProbeFiles(roots);
@@ -464,12 +492,6 @@ function runCli(argv: readonly string[]): number {
   return violations.length === 0 ? 0 : 1;
 }
 
-if (import.meta.main) {
-  const code = runCli(process.argv.slice(2));
-  // 用 exitCode 而不是 process.exit：Bun 下同步 exit 会丢掉 stdout 缓冲
-  process.exitCode = code;
-}
-
 
 /** 扫多个根，返回文件数与全部 violation（文件数单独返回，"扫不到"不许被读成"没有"） */
 export function scanProbeFiles(roots: readonly ScanRoot[]): {
@@ -496,4 +518,68 @@ export function scanProbeFiles(roots: readonly ScanRoot[]): {
     }
   }
   return { filesScanned, violations };
+}
+
+/**
+ * 第 15 条门禁（r72 / S53-C3）：扫面目录清单 —— 相对仓库根，与 `.github/workflows` 里的
+ * step 一一对应。**扩面靠改这里**，不靠改命令行，免得清单散落两处。
+ */
+export const GATE_SCAN_DIRS: readonly { label: string; dir: string }[] = [
+  { label: '.github/workflows', dir: '.github/workflows' },
+  { label: 'deploy', dir: 'deploy' },
+  { label: 'scripts', dir: 'scripts' },
+  { label: 'docs', dir: 'docs' },
+  { label: 'tests', dir: 'tests' },
+];
+
+/**
+ * 扫面下限（防伪绿）：2026-12-16 实测五目录 3299 个文件，取 2500 作下限。
+ * 低于下限 = 扫面空转（目录被挪走/版本库不完整），必须判红，不许"零违规"混过去。
+ * 若未来仓体缩水到真低于下限，改这个常量时必须在简报里声明基线变动。
+ */
+export const GATE_MIN_FILES = 2500;
+
+export interface GateScanResult {
+  ok: boolean;
+  /** 结构性/防伪绿问题（根缺失、扫面量不足）——与 violation 分开，便于人一眼分辨 */
+  problems: string[];
+  filesScanned: number;
+  violations: ProbeViolation[];
+  exemptedFixtures: ProbeViolation[];
+  roots: readonly { label: string; dir: string; abs: string }[];
+}
+
+/** 第 15 条门禁的判定核心（纯函数式：只读文件，不连库、不写盘） */
+export function evaluateGateScan(repoRoot: string, minFiles: number = GATE_MIN_FILES): GateScanResult {
+  const problems: string[] = [];
+  const roots = GATE_SCAN_DIRS.map((entry) => {
+    const abs = join(repoRoot, entry.dir);
+    if (!existsSync(abs)) problems.push(`扫面根缺失：${entry.label}（${abs}）—— 路径变了就把清单改对，不许静默变空扫`);
+    return { label: entry.label, dir: entry.dir, abs };
+  });
+  const scanned = scanProbeFiles(roots);
+  if (scanned.filesScanned < minFiles) {
+    problems.push(`扫面量不足：${scanned.filesScanned} 个文件 < 下限 ${minFiles}（扫面空转，不许当"零违规"）`);
+  }
+  const exemptedFixtures = scanned.violations.filter((v) =>
+    PROBE_SCAN_EXEMPTIONS.some((e) => v.file.startsWith(e.prefix)),
+  );
+  const violations = scanned.violations.filter(
+    (v) => !exemptedFixtures.some((e) => e.file === v.file && e.line === v.line),
+  );
+  return {
+    ok: problems.length === 0 && violations.length === 0,
+    problems,
+    filesScanned: scanned.filesScanned,
+    violations,
+    exemptedFixtures,
+    roots,
+  };
+}
+
+
+if (import.meta.main) {
+  const code = runCli(process.argv.slice(2));
+  // 用 exitCode 而不是 process.exit：Bun 下同步 exit 会丢掉 stdout 缓冲
+  process.exitCode = code;
 }

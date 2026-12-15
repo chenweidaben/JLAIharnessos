@@ -272,10 +272,10 @@
 
 ## 门禁流水线 `gate:all`（r66 / S47）
 
-以前每轮巡检的 13 条门禁都是人手拼命令、人手抄结果，简报里的数字和门槛之间没有任何机器约束 —— r66 起改为一条可重放流水线，规则如下（违反即返工）：
+以前每轮巡检的 13 条门禁都是人手拼命令（r72 起已是 15 条）、人手抄结果，简报里的数字和门槛之间没有任何机器约束 —— r66 起改为一条可重放流水线，规则如下（违反即返工）：
 
-1. **单一真相**：计划只从 `scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS` 生成（其中 13 条门禁又是 `GATE_STEPS.map(...)` 派生的）。**禁止**另写一份步骤清单；改门禁命令只改 `GATE_STEPS` 那一处。
-2. **一条命令**：`bun run gate:all`（等价 `bun run scripts/ci/gateAll.ts`）。先用 `--dry-run` 看计划，确认 25 步顺序与阻塞标注。
+1. **单一真相**：计划只从 `scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS` 生成（其中 15 条门禁又是 `GATE_STEPS.map(...)` 派生的）。**禁止**另写一份步骤清单；改门禁命令只改 `GATE_STEPS` 那一处。
+2. **一条命令**：`bun run gate:all`（等价 `bun run scripts/ci/gateAll.ts`）。先用 `--dry-run` 看计划，确认 32 步顺序与阻塞标注。
 3. **第 9 条区间自动注入**：编排器用 `git merge-base origin/<branch> HEAD`（兜底 `HEAD~1`）拼出 `--range=<base>..HEAD`。取不到区间时该步标 `blocked:context`，**整体结论必然非 PASS**（没跑过的门禁不算通过）—— 绝不许手填假区间。
 4. **红即停**：任一条非 0 立即停（后续标 `fail-fast`），整体 exit=1，摘要 `ok=false`。`--keep-going` **只用于调试**，用了它的那次运行不得当作验收证据。
 5. **阻塞显式**：`java-monolith-it` / `monolith-mvn-test`（无 JDK21）、`pg-integration`（SAC 拦 `plpgsql.dll`）在计划里标 `blocked:env` 并写原因，摘要记 `status=blocked`、`exitCode=null`。它们不是红，但**也不计通过**，简报必须原样披露「未跑」。
@@ -298,7 +298,7 @@
 - 四张业务表（`clinical.patients=80`、`clinical.appointments=0`、`clinical.orders=20`、`iam.users=22`）与 `audit.audit_logs`（10 行，`max=2026-10-17`）三个时点**零变化** → 风险面是「污染审计流水」而非「改坏业务账」；
 - 写入在 `tests/support/testEnv.ts` 的 preload 隔离落盘（21:41:44）之后**归零**：其后 21:49–22:13 的 `gate:all`（含全量 `unit-full`）与全量复刻实验新增 0 行（`max_seq` 停在 3703）。
 
-**因此本小节的定性要修正**：`delete DATABASE_URL` 只挡住「连真库」，挡不住「已经连上之后的写」；而且 13 条门禁脚本（`bun run scripts/ci/*.ts`）不走 `[test].preload`，仍会载入 `.env`。这条路径的彻底解法是**门禁级前置断言**（生效 `DATABASE_URL` 命中院内主库即整条流水线 `fail`，非 `blocked`、非 warn），而不是再改一行 preload —— 该步（`env-isolation-guard`）因 r67 发现真实写入而按指令冻结，待授权解冻后再落地。
+**因此本小节的定性要修正**：`delete DATABASE_URL` 只挡住「连真库」，挡不住「已经连上之后的写」；而且 15 条门禁脚本（`bun run scripts/ci/*.ts`）不走 `[test].preload`，仍会载入 `.env`。这条路径的彻底解法是**门禁级前置断言**（生效 `DATABASE_URL` 命中院内主库即整条流水线 `fail`，非 `blocked`、非 warn），而不是再改一行 preload —— 该步（`env-isolation-guard`）r68 起已作为第 14 条门禁落地（`bun run scripts/ci/envIsolationGuard.ts`）；r72 又补第 15 条（PG 客户端身份前置断言），见 `docs/ops/env-unblock-runbook.md` §4。
 
 **真因二（并发项）：同一个逻辑存储目录两套解析。** 写侧（`wormAuto.ts` 的 `_auto.json` / `_history.json` / `_index.json`）在非 `FileWormStore` 后端下兜底成字面量 `logs/worm-store`，绕过了 `WORM_STORE_DIR`；读侧（`getWormBackendInfo`、`wormStoreFactory`）走 `WORM_STORE_DIR` → 「写 A 目录、读/清理 B 目录」，`_history.json` 与数百个 `_key-ops-*.jsonl` 越积越多。
 处理：`wormStore.ts` 导出唯一入口 `resolveDefaultWormStoreDir()`（`WORM_STORE_DIR` 优先，未设才落 `logs/worm-store`），`wormAuto.ts` 三处兜底与 `getWormBackendInfo` 全部改走它；`testEnv.ts` 再把 `WORM_STORE_DIR` / `AUDIT_FALLBACK_DIR` 指到本进程私有临时目录（`jl-test-worm-*` / `jl-test-audit-*`），进程结束 best-effort 清理。

@@ -418,7 +418,8 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
 | Python 单测 | `D:\jianlan-repos\JLAIharnessos\services-python` | `.venv\Scripts\python.exe -m pytest tests/ -q` | 仓库内 `.venv` |
 | 全量编排 | 仓库根 | `bun run gate:all -- --report=<简报路径>`（等价 `bun run scripts/ci/gateAll.ts`） | Bun `C:\Users\lenovo\.bun\bin\bun.exe` |
 
-- 全量计划共 **31 步**（单一真相：`scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS`；计划生成与校验见 `scripts/ci/gatePlan.ts`；编排与摘要落盘见 `scripts/ci/gateAll.ts`）。
+- 全量计划共 **32 步**（单一真相：`scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS`；计划生成与校验见 `scripts/ci/gatePlan.ts`；编排与摘要落盘见 `scripts/ci/gateAll.ts`）。
+- **基线变动（r72 / S53-C3，显式声明）**：`GATE_STEPS` 14 → **15**、`GATE_PIPELINE_STEPS` 31 → **32**。新增第 15 条「PG 客户端身份前置断言」（`bun run scripts/ci/pgClientTarget.ts --gate`）：扫 `.github/workflows` / `deploy` / `scripts` / `docs` / `tests` 五处，任一 `psql` / `pg_isready` 类命令缺 `-U`（或连接串无 userinfo）即失败；自带防伪绿（扫面根缺失、扫面文件数 < 2500 即红），并有常驻反证（植入一条缺 `-U` 命令必红）。
 - 其中三批因环境阻塞标 `blocked:env`，解封前不得记通过：
   - `java-monolith-it`：本机无 JDK21（monolith 集成批次要求 JDK21 运行时）；
   - `monolith-mvn-test`：同上，无 JDK21；

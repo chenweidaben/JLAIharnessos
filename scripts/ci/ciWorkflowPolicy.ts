@@ -165,6 +165,18 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/envIsolationGuard.ts',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S53-C3（第 15 条，r72）：PG 客户端身份前置断言 —— r71/S52-C1 取证：libpq 客户端缺 `-U`
+    // （或连接串无 userinfo）时回落本机 OS 用户名，探针照样"连上"并写进院内主库。
+    // 本条把「缺身份 = 下一次事故模板」从单测自觉升级成门禁：扫 `.github/workflows` / `deploy` /
+    // `scripts` / `docs` / `tests` 五处，任一 psql / pg_isready 类命令缺 `-U` 即失败；
+    // 自带防伪绿（扫面根缺失、扫面文件数 < 2500 即红），并带反证（植一条缺 `-U` 的命令必红）。
+    // 基线变动（显式声明）：GATE_STEPS 14 → 15，GATE_PIPELINE_STEPS 31 → 32。
+    job: 'unit-test',
+    name: 'PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败）',
+    run: 'bun run scripts/ci/pgClientTarget.ts --gate',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */
@@ -174,10 +186,10 @@ export const GATE_PREREQUISITES = {
 } as const;
 
 /**
- * 门禁**流水线**步骤（S47-C1）：把「13 条 CI 前置门禁」+ 类型检查 / lint / 单测 / 前端定向 /
+ * 门禁**流水线**步骤（S47-C1）：把「现有全部 CI 前置门禁」（r72 起 15 条）+ 类型检查 / lint / 单测 / 前端定向 /
  * Python / Java / 性能 / golden / 契约冻结 / 简报一致性串成一条可重放流水线。
  *
- * 为什么仍然放在本文件：`GATE_STEPS` 是 13 条门禁的唯一真相，这里**用 map 从它派生**而不是重抄一遍命令 ——
+ * 为什么仍然放在本文件：`GATE_STEPS` 是全部前置门禁的唯一真相（r72 起 15 条），这里**用 map 从它派生**而不是重抄一遍命令 ——
  * 一旦某条门禁的 run 变了，流水线自动跟着变，不存在「第二份步骤清单」。
  * 同文件里再登记「非门禁环节」，计划生成器（`scripts/ci/gatePlan.ts`）只消费这份导出。
  */
@@ -237,7 +249,7 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     dependsOn: ['typecheck-root'],
     inReport: true,
   },
-  // 13 条 CI 前置门禁：顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
+  // 全部 CI 前置门禁（r72 起 15 条）：顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
   ...GATE_STEPS.map((rule, index) => ({
     id: `gate-${index + 1}`,
     kind: 'gate' as const,

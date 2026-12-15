@@ -117,10 +117,11 @@ function summaryCodes(raw: unknown): string[] {
 describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
   const base = buildGatePlan({ context: context() });
 
-  it('注册表里的 14 条门禁逐字派生自 GATE_STEPS（不存在第二份命令清单）', () => {
+  it('注册表里的 15 条门禁逐字派生自 GATE_STEPS（不存在第二份命令清单）', () => {
     const gateRules = GATE_PIPELINE_STEPS.filter((rule) => rule.kind === 'gate');
     expect(gateRules.length).toBe(GATE_STEPS.length);
-    expect(gateRules.length).toBe(14);
+    // 基线变动（显式声明，r72 / S53-C3：第 15 条 PG 客户端身份前置断言入库）：14 → 15
+    expect(gateRules.length).toBe(15);
     expect(gateRules.map((rule) => rule.id)).toEqual(
       GATE_STEPS.map((_, index) => `gate-${index + 1}`),
     );
@@ -130,12 +131,12 @@ describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
     }
   });
 
-  it('合法计划零 problem：14 门禁升序、report-sync 末位、3 条 env 阻塞带原因、第 9 条自动取真实区间', () => {
+  it('合法计划零 problem：15 门禁升序、report-sync 末位、3 条 env 阻塞带原因、第 9 条自动取真实区间', () => {
     expect(validateGatePlan(base)).toEqual([]);
     const gateIndexes = base.steps
       .filter((step) => step.kind === 'gate')
       .map((step) => Number(step.id.slice('gate-'.length)));
-    expect(gateIndexes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+    expect(gateIndexes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
     expect(base.steps[base.steps.length - 1].id).toBe('report-sync');
     const blocked = base.steps.filter((step) => step.blocked);
     expect(blocked.map((step) => step.id)).toEqual(['java-monolith-it', 'monolith-mvn-test', 'pg-integration']);

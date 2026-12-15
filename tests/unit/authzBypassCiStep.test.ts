@@ -116,7 +116,14 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const envIsolationGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/envIsolationGuard.ts');
     expect(envIsolationGate?.job).toBe('unit-test');
     expect(envIsolationGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(14);
+    // S53-C3（第 15 条，r72）：PG 客户端身份前置断言 —— r71 取证「缺 -U ⇒ libpq 回落 OS 用户名」，
+    // 本步把这条规则从单测自觉升级成门禁（扫五个目录 + 防伪绿下限），必须排在单测之前。
+    expect(runs).toContain('bun run scripts/ci/pgClientTarget.ts --gate');
+    const pgIdentityGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/pgClientTarget.ts --gate');
+    expect(pgIdentityGate?.job).toBe('unit-test');
+    expect(pgIdentityGate?.mustPrecede).toEqual(['bun run test:unit']);
+    // 基线变动（显式声明，r72 / S53-C3）：GATE_STEPS 14 → 15
+    expect(GATE_STEPS.length).toBe(15);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -126,12 +133,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 十四条门禁全部定位成功（unit-test 十二条 + integration-test 一条 + python-test 一条）
+    // 十五条门禁全部定位成功（unit-test 十三条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
       'unit-test',
       'unit-test',
       'unit-test',

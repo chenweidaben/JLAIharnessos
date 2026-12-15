@@ -188,6 +188,16 @@ jobs:
       # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 14 条。
       - name: 环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）
         run: bun run scripts/ci/envIsolationGuard.ts
+      # S53-C3（第 15 条，r72）：PG 客户端身份前置断言 —— r71/S52-C1 已取证：libpq 客户端
+      # **没给身份**（缺 `-U` / 连接串无 userinfo）时会回落本机 OS 用户名，于是探针照样"连上"
+      # 并写进院内主库（809 行事故同源病的另一半）。本条把「缺身份就是下一次事故模板」
+      # 从单测自觉升级成门禁：扫 `.github/workflows` / `deploy` / `scripts` / `docs` / `tests`
+      # 五处，任一 psql / pg_isready 类命令缺 `-U` 或无含 userinfo 的连接串即失败；
+      # 并自带防伪绿（扫面根缺失、扫面文件数低于下限 2500 即红，不许"零违规"混过去）。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 15 条。
+      - name: PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败）
+        run: bun run scripts/ci/pgClientTarget.ts --gate
       - name: 运行后端单元测试
         run: bun run test:unit
 
