@@ -233,8 +233,17 @@
 
 ## 13. 三端 SHA 核对（推送后回填）
 
-| 端 | `git rev-parse HEAD` / `ls-remote` 实测 |
+实测命令：`git rev-parse HEAD` ＋ 对 `origin` / `mirror` 各做一次 `git ls-remote <remote> refs/heads/consult-agent-m86` 后取 40 位 SHA。
+
+| 端 | 40 位 SHA（逐字） |
 | --- | --- |
-| local | 待回填 |
-| origin | 待回填 |
-| mirror | 待回填 |
+| local（`git rev-parse HEAD`） | `b041c81973a1f217d068b828d5df4026fb7601e8` |
+| origin（gitcode.com:weixin_46642356/JLMEDAIOS） | `b041c81973a1f217d068b828d5df4026fb7601e8` |
+| mirror（ssh.github.com:chenweidaben/JLAIharnessos） | `b041c81973a1f217d068b828d5df4026fb7601e8` |
+
+三端一致。本次追加提交链（均 ff，无 `--amend`、无强推）：
+
+- `b23a5422` r67-S48 C0：校正运维手册对 `.env` 泄漏的定性（确有 809 行写入 `audit.events`）
+- `b041c819` r67-S48 C0：新增本简报（即上面三端实测值的 tip）
+
+工作区仅剩未跟踪 `_s10_it_setup.sql`（依例不入库）；探针 `_probe_store_kind.test.ts` 已删除、未入库。
