@@ -179,4 +179,18 @@ PG 由用户恢复后，r69 的唯一环境红步 `gate-3` 转绿；本轮全量
 
 ## 11. 三端 SHA
 
-（提交后回填）
+本轮三笔追加提交（无 `--amend`、无强推、ff 推送）：
+
+| 序 | 提交 | 内容 |
+| --- | --- | --- |
+| 1 | `da04cda656f2927e9e639f3bb9951c30bf29fc52` | C3 覆盖机检用例 + 编排器逐步读数日志 |
+| 2 | `43096bab6dd7e2e5098b5b0737e16812c01047d1` | C2 审计库分离决策包 + 配套操作卡 |
+| 3 | `b5ccdccd222b0a3bcf6b15b8efd460dc5c9a58f1` | 简报 + 本轮验收摘要与看门狗基线快照 |
+
+三端逐字核对（`git rev-parse HEAD` 与 `git ls-remote <remote> refs/heads/consult-agent-m86` 的 40 位 SHA 直接比对）：
+
+- local = `b5ccdccd222b0a3bcf6b15b8efd460dc5c9a58f1`
+- origin（`git@gitcode.com:weixin_46642356/JLMEDAIOS.git`）= `b5ccdccd222b0a3bcf6b15b8efd460dc5c9a58f1`
+- mirror（`git@ssh.github.com:chenweidaben/JLAIharnessos.git`）= `b5ccdccd222b0a3bcf6b15b8efd460dc5c9a58f1`
+- 三端一致：是（推送区间 `5cc8085c..b5ccdccd`，两远端均 fast-forward）。`heagentos` 未推。
+
