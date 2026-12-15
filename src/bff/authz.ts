@@ -200,7 +200,18 @@ export function decideRoleAccess(
 }
 
 /**
- * 权限码判定（纯函数）：admin > 显式码 > report:* 分组通配 > 拒绝。
+ * PHI 权限码白名单（S44-C3）：这些码**不接受 admin 角色直通**，必须显式持有。
+ *
+ * 依据：PHI 读取适用最小必要原则 —— 「管理员」是运维身份，不是数据使用权；
+ * 若沿用 admin 恒通过，任何一次 admin 账号被借出即可读全量患者画像，且 JWT 里不会留下授权痕迹。
+ * 因此本清单内的码：admin 也必须在 `permissions` 里显式持有（`basis='explicit'`）；
+ * 其余码仍保持 admin 直通（`basis='admin'`）不变 —— 单入口不变，只在「PHI 收窄」这一处有差异。
+ * `permissions` 含 `'*'` 视为**显式全授**（与 `hasPermission` 通配语义同源），属显式持有而非角色豁免。
+ */
+export const PHI_EXPLICIT_ONLY_CODES: readonly string[] = ['patient_profile:read'];
+
+/**
+ * 权限码判定（纯函数）：显式码 > PHI 收窄（admin 不直通）> admin > report:* 分组通配 > 拒绝。
  *
  * 注意：入参允许 null（未登录），此时一律拒绝；401 由调用方根据登录态自行返回，
  * 因此本函数只回答「这个主体是否被授权该码」，不负责 HTTP 语义。
@@ -212,12 +223,17 @@ export function decidePermission(
   if (subject === null || subject === undefined) {
     return { code, allowed: false, basis: 'none' };
   }
+  const perms = subject.permissions ?? [];
+  // `*` = 显式全授（与 hasPermission 的通配语义同源）：属于「显式持有」，不依赖 admin 角色。
+  if (perms.includes(code) || perms.includes('*')) {
+    return { code, allowed: true, basis: 'explicit' };
+  }
+  // PHI 收窄：显式码之外无豁免（admin 也不直通）。必须排在 admin 判定之前，否则会被恒通过覆盖。
+  if (PHI_EXPLICIT_ONLY_CODES.includes(code)) {
+    return { code, allowed: false, basis: 'none' };
+  }
   if (isAdminSubject(subject)) {
     return { code, allowed: true, basis: 'admin' };
-  }
-  const perms = subject.permissions ?? [];
-  if (perms.includes(code)) {
-    return { code, allowed: true, basis: 'explicit' };
   }
   if (matchReportGroupWildcard(Array.from(perms), code)) {
     return { code, allowed: true, basis: 'report-group' };

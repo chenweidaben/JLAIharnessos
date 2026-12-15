@@ -10,20 +10,20 @@
 import { describe, expect, it } from 'bun:test';
 
 import {
+  PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT,
+  PROFILE_READ_BREAKER_FAILURES_DEFAULT,
+  PROFILE_READ_BREAKER_FAILURES_HARD_MAX,
+} from '../../src/bff/agents/healthProfileReadBreaker';
+import {
   judgeSwitchWatch,
   SWITCH_WATCH_COOLDOWN_MS,
-  SWITCH_WATCH_FAILURE_COUNT_CAP,
   SWITCH_WATCH_FAILURE_BUDGET,
+  SWITCH_WATCH_FAILURE_COUNT_CAP,
   SWITCH_WATCH_REASON_CODES,
   SWITCH_WATCH_WINDOW_CAP,
   type SwitchWatchInput,
   type SwitchWatchWindow,
 } from '../../src/bff/agents/healthProfileSwitchWatch';
-import {
-  PROFILE_READ_BREAKER_COOLDOWN_MS_DEFAULT,
-  PROFILE_READ_BREAKER_FAILURES_DEFAULT,
-  PROFILE_READ_BREAKER_FAILURES_HARD_MAX,
-} from '../../src/bff/agents/healthProfileReadBreaker';
 
 const NOW = '2026-12-15T06:00:00.000Z';
 

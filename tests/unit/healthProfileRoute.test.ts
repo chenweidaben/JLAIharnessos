@@ -80,11 +80,15 @@ describe('S24-C2 权限码登记与口径', () => {
     expect(matchReportGroupWildcard(['report:*'], READ)).toBe(false);
   });
 
-  it('decidePermission：显式码 → explicit；admin → admin；医生无码 → 拒绝', () => {
+  it('decidePermission：显式码 → explicit；admin 对 PHI 码不再直通（S44-C3 收窄）；医生无码 → 拒绝', () => {
     expect(decidePermission({ roles: ['doctor'], permissions: [READ] }, READ))
       .toEqual({ code: READ, allowed: true, basis: 'explicit' });
+    // S44-C3：patient_profile:read 属于 PHI 显式码，admin 无码一律拒绝（basis=none，不再给 basis=admin）
     expect(decidePermission({ roles: ['admin'], permissions: [] }, READ))
-      .toEqual({ code: READ, allowed: true, basis: 'admin' });
+      .toEqual({ code: READ, allowed: false, basis: 'none' });
+    // 非 PHI 码的 admin 直通不变（收窄只针对 PHI，不动全平台口径）
+    expect(decidePermission({ roles: ['admin'], permissions: [] }, 'anchor_review:read'))
+      .toEqual({ code: 'anchor_review:read', allowed: true, basis: 'admin' });
     expect(decidePermission({ roles: ['doctor'], permissions: [] }, READ))
       .toEqual({ code: READ, allowed: false, basis: 'none' });
     expect(decidePermission({ roles: [], permissions: ['anchor_review:read'] }, READ))
@@ -135,10 +139,19 @@ describe('S24-C2 路由正反例：401 / 403 / 200', () => {
     expect(JSON.stringify(snapshot)).not.toContain('330100197701020011');
   });
 
-  it('admin → 200（admin 豁免只在权限码判定）', async () => {
+  it('admin 无码 → 403（S44-C3 PHI 收窄：admin 不直通 PHI）；admin 显式持码 → 200', async () => {
     _setHealthProfileSourceForTest(new MemoryHealthProfileSource());
-    const res = await call('/api/v1/patient-profile/:patientRef', { patientRef: 'p1' }, { id: 'u-admin', roles: ['admin'] });
-    expect(res.status).toBe(200);
+    const denied = await call('/api/v1/patient-profile/:patientRef', { patientRef: 'p1' }, { id: 'u-admin', roles: ['admin'] });
+    expect(denied.status).toBe(403);
+    const okRes = await call(
+      '/api/v1/patient-profile/:patientRef',
+      { patientRef: 'p1' },
+      { id: 'u-admin2', roles: ['admin'], permissions: [READ] },
+    );
+    expect(okRes.status).toBe(200);
+    // 演示账号持 permissions:['*']（显式全授，非角色豁免）：收窄后演示链路仍可读画像
+    const demo = await call('/api/v1/patient-profile/:patientRef', { patientRef: 'p1' }, { id: 'u-demo', roles: ['admin'], permissions: ['*'] });
+    expect(demo.status).toBe(200);
   });
 
   it('契约探针端点同权限码：无码 403、持码 200', async () => {

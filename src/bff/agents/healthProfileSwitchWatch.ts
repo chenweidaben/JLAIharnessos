@@ -163,7 +163,7 @@ export function judgeSwitchWatch(input: SwitchWatchInput): SwitchWatchResult {
   if (nowMs === null) return invalidResult('WATCH_INPUT_INVALID');
 
   // 逐窗校验并把计数截顶（任何非法计数即判输入不自洽）
-  type NormalizedWindow = {
+  interface NormalizedWindow {
     startMs: number;
     requests: number;
     status5xx: number;
@@ -171,7 +171,7 @@ export function judgeSwitchWatch(input: SwitchWatchInput): SwitchWatchResult {
     timeouts: number;
     breakerOpen: boolean;
     windowStart: string;
-  };
+  }
   const normalized: NormalizedWindow[] = [];
   for (const w of input.windows) {
     const startMs = instantMs(w.windowStart);
