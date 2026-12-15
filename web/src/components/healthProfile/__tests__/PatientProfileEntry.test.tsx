@@ -113,7 +113,7 @@ function renderShell(initialPath: string) {
         <Route
           path="/patient-profile"
           element={
-            <RequirePermission permission="patient_profile:read">
+            <RequirePermission permission={api.PROFILE_READ_PERMISSION}>
               <PatientProfilePage />
             </RequirePermission>
           }
@@ -121,7 +121,7 @@ function renderShell(initialPath: string) {
         <Route
           path="/patient-profile/:patientRef"
           element={
-            <RequirePermission permission="patient_profile:read">
+            <RequirePermission permission={api.PROFILE_READ_PERMISSION}>
               <PatientProfilePage />
             </RequirePermission>
           }
@@ -139,7 +139,7 @@ beforeEach(() => {
 
 describe('S28-C2 健康画像 · 侧栏入口', () => {
   it('持 patient_profile:read 时侧栏出现「健康画像」入口', () => {
-    auth.permissions = ['patient_profile:read'];
+    auth.permissions = [api.PROFILE_READ_PERMISSION];
     render(
       <MemoryRouter initialEntries={['/dashboard']}>
         <SideMenu />
@@ -168,7 +168,7 @@ describe('S28-C2 健康画像 · 路由守卫', () => {
   });
 
   it('持码访问 /patient-profile/:patientRef → 正常渲染面板并只按该引用取数', async () => {
-    auth.permissions = ['patient_profile:read'];
+    auth.permissions = [api.PROFILE_READ_PERMISSION];
     mocked.loadPatientProfile.mockResolvedValue({ ok: true, payload: PAYLOAD });
 
     renderShell('/patient-profile/p-s28');
@@ -181,7 +181,7 @@ describe('S28-C2 健康画像 · 路由守卫', () => {
   });
 
   it('未带引用的 /patient-profile → 手动录入 + 本地校验，非法引用不发请求', async () => {
-    auth.permissions = ['patient_profile:read'];
+    auth.permissions = [api.PROFILE_READ_PERMISSION];
     renderShell('/patient-profile');
 
     const input = screen.getByLabelText('患者引用');
@@ -193,7 +193,7 @@ describe('S28-C2 健康画像 · 路由守卫', () => {
   });
 
   it('未带引用时合法录入进入面板（同一页内跳转，不新造第二套导航）', async () => {
-    auth.permissions = ['patient_profile:read'];
+    auth.permissions = [api.PROFILE_READ_PERMISSION];
     mocked.loadPatientProfile.mockResolvedValue({ ok: true, payload: PAYLOAD });
 
     renderShell('/patient-profile');

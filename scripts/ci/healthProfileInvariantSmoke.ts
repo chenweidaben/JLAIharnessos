@@ -8,7 +8,7 @@
  *  - 输出 Markdown 表 `| # | 不变量 | 结果 | 证据 |`；全部 PASS 打印 `[invariant-smoke] PASS` 并
  *    `exit 0`；任一项 FAIL 打印 FAIL 行并 `exit 1`（不 `|| true`、不 try/catch 吞断言）。
  *
- * 覆盖的 13 条硬不变量（每条独立编号、独立证据）：
+ * 覆盖的 14 条硬不变量（每条独立编号、独立证据）：
  *  1) 并发档位 limit=1 / limit=2：峰值 `peakActive <= limit`；
  *  2) 排队恒为 0：`queued === 0`（队列容量 0，达到上限立即快失败，不做无界排队）；
  *  3) 过载拒绝率 = 0.5：limit=1 同时打进 2 个读 → 恰好 1 个 BUSY 拒绝、1 个成功（真实计数计算）；
@@ -21,7 +21,10 @@
  *  10) 窗口边界打界：恰在 `asOf - lookbackDays` 当日纳入、提前一日剔除；`Z` 与 `+08:00` 同一时刻结论一致；
  *  11) 三计数自洽：`retained + droppedFuture + droppedOlder === totalEntries`，dropped 两段与构造吻合；
  *  12) 非法参数（未来 asOf / lookbackDays=0 / lookbackDays=3651）各回 400，回环 mock 请求数恰为 0；
- *  13) 窗口开启后 redaction 字段集合、六维 completeness 与缺失标签逐字不变形。
+ *  13) 窗口开启后 redaction 字段集合、六维 completeness 与缺失标签逐字不变形；
+ *  14) 合成 FHIR 源（S46-C1）全链路：3 页分页 → 快照与 memory 源 golden 逐字相等、
+ *      顶层 5 键与快照 12 键不变、零真实出网（`networkUsed=false`、页请求只打合成传输）、
+ *      响应体不含姓名/证件/电话（PHI 剥离仍生效）。
  *
  * 用法：`bun run scripts/ci/healthProfileInvariantSmoke.ts`
  *
@@ -57,6 +60,8 @@ import {
   resolveHealthProfileSourcePort,
   asReadSource,
 } from '../../src/bff/agents/healthProfileSourcePort';
+import { createFixtureHealthProfileSource } from '../../src/bff/agents/healthProfileFixtureSource';
+import { PROFILE_SNAPSHOT_KEYS } from '../../src/bff/agents/healthProfileContract';
 import {
   HealthProfileSourceError,
   MemoryHealthProfileSource,
@@ -761,6 +766,51 @@ export async function runInvariantSmoke(): Promise<{ rows: InvariantRow[]; passe
     name: '窗口开启后 redaction 字段集合、六维 completeness 与缺失标签逐字不变形',
     pass: protectedSame13,
     evidence: `redaction=${JSON.stringify(view13b.redaction)}；completeness=${JSON.stringify(view13b.completeness)}；missingTags=${JSON.stringify(view13b.missingTags)}；逐字一致=${protectedSame13}`,
+  });
+
+  // ------------------------------------------------------------ 14) 合成 FHIR 源全链路
+  // S46-C1/C2：同一批临床事实改由「本地合成 FHIR 源」按 3 页分页送达，派生视图必须与 memory 源 golden 逐字相等；
+  // 同时钉住三件事：零真实出网、顶层 5 键/快照 12 键不变、响应体不含任何直接标识符。
+  resetProfileEvidenceBuckets();
+  const fixtureSource = createFixtureHealthProfileSource({
+    definition: { bundles: { 'p-rich': RICH_BUNDLE as unknown as Record<string, unknown> }, pageSize: 3 },
+  });
+  _setHealthProfileSourceForTest(asReadSource(fixtureSource.port, () => RICH_AS_OF));
+  const res14 = await httpGet(
+    `/api/v1/patient-profile/p-rich?asOf=${encodeURIComponent(RICH_AS_OF)}`,
+  );
+  const body14 = await res14.json();
+  const data14 = body14.data as Record<string, unknown>;
+  const snap14 = data14.snapshot as Record<string, unknown>;
+  const golden14 = { ...baseline, asOf: RICH_AS_OF };
+  const snapshotSame14 = serializedEqual(snap14, golden14);
+  const keys14Ok = serializedEqual(Object.keys(data14), EXPECTED_PROFILE_DATA_KEYS);
+  const snapKeys14Ok = serializedEqual(Object.keys(snap14), [...PROFILE_SNAPSHOT_KEYS]);
+  const pages14 = fixtureSource.transport.servedPages();
+  const calls14 = fixtureSource.transport.calls().length;
+  const zeroNetwork14 =
+    fixtureSource.transport.networkUsed === false &&
+    fixtureSource.transport.calls().every((call) => call.url.startsWith('http://127.0.0.1:9/'));
+  const serialized14 = JSON.stringify(body14);
+  const noPhi14 =
+    !serialized14.includes('张三') &&
+    !serialized14.includes('330100197701020011') &&
+    !serialized14.includes('13800000000');
+  const sourceLabel14 = data14.source === 'fhir-gateway' && data14.realDataSourceConnected === false;
+  rows.push({
+    item: 14,
+    name: '合成 FHIR 源全链路：3 页分页 → 快照与 memory golden 逐字相等，零出网、无 PHI、5/12 键不变',
+    pass:
+      res14.status === 200 &&
+      sourceLabel14 &&
+      snapshotSame14 &&
+      keys14Ok &&
+      snapKeys14Ok &&
+      pages14 === 3 &&
+      calls14 === 3 &&
+      zeroNetwork14 &&
+      noPhi14,
+    evidence: `status=${res14.status}；source=${String(data14.source)}；pages=${pages14}；calls=${calls14}；快照===golden=${snapshotSame14}；顶层5键=${keys14Ok}；快照12键=${snapKeys14Ok}；零出网=${zeroNetwork14}；无PHI=${noPhi14}`,
   });
 
   _setHealthProfileSourceForTest(null);

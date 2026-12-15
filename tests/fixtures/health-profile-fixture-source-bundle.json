@@ -1,0 +1,110 @@
+{
+  "patientRef": "p-fixture-01",
+  "bundle": {
+    "resourceType": "Bundle",
+    "type": "collection",
+    "entry": [
+      {
+        "resource": {
+          "resourceType": "Patient",
+          "id": "p-fixture-01",
+          "birthDate": "1970-03-04",
+          "gender": "female",
+          "name": [{ "text": "合成患者甲" }],
+          "identifier": [{ "system": "urn:jl:fixture", "value": "FIXTURE-ID-0001" }],
+          "telecom": [{ "system": "phone", "value": "13900000000" }],
+          "address": [{ "city": "合成市" }]
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Condition",
+          "id": "fx-c1",
+          "code": { "coding": [{ "system": "http://hl7.org/fhir/sid/icd-10", "code": "E11.9", "display": "2型糖尿病" }] },
+          "onsetDateTime": "2019-06-01",
+          "clinicalStatus": { "coding": [{ "code": "active" }] }
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "MedicationStatement",
+          "id": "fx-m1",
+          "medicationCodeableConcept": {
+            "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "860975", "display": "二甲双胍" }]
+          },
+          "status": "active",
+          "effectiveDateTime": "2026-11-20T01:00:00.000Z"
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Observation",
+          "id": "fx-o1",
+          "category": [{ "coding": [{ "code": "laboratory" }] }],
+          "code": { "coding": [{ "system": "http://loinc.org", "code": "2339-0", "display": "空腹血糖" }] },
+          "valueQuantity": { "value": 6.2, "unit": "mmol/L" },
+          "effectiveDateTime": "2026-12-02T02:00:00.000Z"
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Observation",
+          "id": "fx-o2",
+          "category": [{ "coding": [{ "code": "laboratory" }] }],
+          "code": { "coding": [{ "system": "http://loinc.org", "code": "718-7", "display": "血红蛋白" }] },
+          "valueQuantity": { "value": 12.8, "unit": "g/dL" },
+          "effectiveDateTime": "2026-12-02T02:00:00.000Z"
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Observation",
+          "id": "fx-o3",
+          "category": [{ "coding": [{ "code": "laboratory" }] }],
+          "code": { "coding": [{ "system": "http://loinc.org", "code": "1742-6", "display": "丙氨酸氨基转移酶" }] },
+          "valueQuantity": { "value": 55, "unit": "IU/L" },
+          "effectiveDateTime": "2026-12-03T02:00:00.000Z"
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Observation",
+          "id": "fx-o4",
+          "category": [{ "coding": [{ "code": "laboratory" }] }],
+          "code": { "coding": [{ "system": "http://loinc.org", "code": "2339-0", "display": "空腹血糖" }] },
+          "valueQuantity": { "value": 9.9, "unit": "mmol/L" },
+          "effectiveDateTime": "2027-01-05T02:00:00.000Z"
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Encounter",
+          "id": "fx-e1",
+          "status": "finished",
+          "period": { "start": "2026-11-20T01:00:00.000Z" }
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "Appointment",
+          "id": "fx-a1",
+          "status": "booked",
+          "start": "2027-02-01T01:00:00.000Z"
+        }
+      },
+      {
+        "resource": {
+          "resourceType": "RiskAssessment",
+          "id": "fx-r1",
+          "code": { "coding": [{ "system": "http://snomed.info/sct", "code": "risk_assessment" }] },
+          "prediction": [
+            {
+              "qualitativeRisk": { "coding": [{ "system": "http://snomed.info/sct", "code": "high" }] },
+              "probabilityDecimal": 0.71
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

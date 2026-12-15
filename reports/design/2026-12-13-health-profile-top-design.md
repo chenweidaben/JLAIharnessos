@@ -861,6 +861,35 @@ declare function buildHealthProfile(
 | 标签版本治理归属 | 第 2 步 | 标签口径与版本升级由哪个服务 / 团队维护 |
 | FHIR 网关选型 | 第 1 步 | 标准 FHIR 服务器 vs 既有 BFF 适配层 |
 
+### 10.5 接入前能力：本地合成 FHIR 源（S46-C1/C2）
+
+真实数据源（网关 / 只读视图 / 库直连）仍待拍板（10.4、11.1），但「接入之后必须成立的能力」可以先做实并留证：
+用**纯本地合成 FHIR 源**把 `healthProfileSourcePort` → `fhirMapping` → 分页/next 解析 → lookback 过滤 →
+`evidenceBuckets` → `fieldProvenance` 全链路真跑起来。合成源不是「假数据演示」，而是**契约级替身**：
+它走生产判定链（配置自检 → 分页裁决 → 同源校验 → 跳数上限 → 循环检测 → content-type/JSON/Bundle 形状校验 →
+状态码→错误码映射 → OperationOutcome 证据码 → 分页拒绝分桶），只把最后一跳 HTTP 换成进程内函数。
+
+| 设计点 | 取舍 | 理由 |
+| --- | --- | --- |
+| 是否新增 `HEALTH_PROFILE_SOURCE=fixture` | **不新增** | 新增 kind 要牵动 `ProfileSourceKind` 联合、`SWITCH_DISPATCH_TARGETS`、前端 `ProfileSourceKindView`、切换闸计划器与契约文档；为「只在测试/演练启用」的能力付契约代价不划算 |
+| 复用哪条装配 | 复用 `FhirGatewayHealthProfileSource` + 注入进程内合成传输 | `descriptor.kind` 如实为 `fhir-gateway`、`transport='http-fhir'`、`authMode='bearer-token'`、`writePolicy='read-only'`；`resolveHealthProfileSourcePort({kind:'fixture'})` 抛 `INVALID_CONNECTION_STRING`，证明合成源**进不了现网装配** |
+| 网络 | `FIXTURE_BASE_URL='http://127.0.0.1:9/fhir-fixture'`（loopback、端口占位、从不连接） | `networkUsed` 恒 `false` 且有断言；把 `globalThis.fetch` 换成抛错桩后仍能读出条目（`fetchCalled=0`） |
+| 令牌 | `FIXTURE_LOCAL_TOKEN`（≥16 字符）只存在于模块内 | 不写 `.env`、不进错误日志、不发生成错误消息 |
+| fail-closed | 空 `bundles` / `pageSize` 非正整数 / 非 `Bundle` 形状 → 构造期抛 `PROFILE_READ_QUERY`；**未知 `patientRef` 显式拒绝** | 不返回空 Bundle —— 否则「没配」会被误读成「没数据」，与 memory 源的语义差必须显式化 |
+| 超时 | `fault.delayMs >= request.timeoutMs` **不 sleep、直接抛 `PROFILE_READ_TIMEOUT`** | 声明耗时越限即按中止处理，避免 CI 计时抖动把断言变成 flaky |
+| 观测口径 | 合成传输不写 `healthProfileFhirTransportMetrics` 的 requests/bytes（那只能由真实 fetch 传输写） | 但非 2xx 分支、OperationOutcome 证据码、分页拒绝分桶是**真实副作用**，仍会被计入 |
+
+**对拍结论（字段级）**：RICH 包（8 条目 / 3 页）经合成源读出后 `buildHealthProfile(off, RICH_AS_OF)` 与内存源 golden
+**逐字相等**（差异列表为空），快照键恰 12、信封顶层恰 5；唯一允许不同的是信封层 `source`（`memory` → `fhir-gateway`）
+与 `read` 段（两者皆 `null`）。enforce 模式差异仅三处，且全部可解释：新增 3 条 `INVALID_FIELD`
+（`effective-at-after-as-of`、`unit-not-declared:IU/L`、`unit-not-declared:mmol/L`）+ `labs` 由 `present` 降 `partial`，
+**六维取值本身零变化**（映射层不回写展示值）。`UNMAPPED_UNIT` 白名单语义据此定死：原值原串带回 + 明说「没映射、不猜换算」，
+不是「放行错值」。
+
+**同批揭示的既有口径（只登记，未改）**：`entryEventTime` 的事件时间候选不含 `Appointment.start` / `requestedPeriod`，
+故未来随访条目落在 `retainedUndated` 而非 `droppedFuture`；因此 `retained + droppedFuture + droppedOlder = totalEntries`
+仍成立，`undated` 是 `retained` 的子集而非第四桶。是否把随访时间纳入候选，随 lookback 灰度取值一并拍板（11.x）。
+
 ## 11. 风险与未决项（任务点 10）
 
 ### 11.1 真实数据源接入方式（待拍板）

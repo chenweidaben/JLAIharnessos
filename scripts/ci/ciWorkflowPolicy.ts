@@ -100,9 +100,10 @@ export const GATE_STEPS: readonly GateStepRule[] = [
   {
     // S41-C3（第 8 条）：关键不变量轻量 smoke —— CI=1 只跑断言不跑计时（并发/熔断/证据桶/回环），
     // 任一项 FAIL 即 exit=1；它守的是「口径不变量」，与切换演练（守「切换前 6 项证据」）互补。
-    // S42-C2 起扩到 13 项（追加 5 项 lookbackDays 窗口边界不变量），仍 CI=1 不计时。
+    // S42-C2 起扩到 13 项（追加 5 项 lookbackDays 窗口边界不变量）；
+    // S46-C2 起扩到 14 项（追加「合成 FHIR 源全链路」：分页 → 快照对拍 → 零出网/无 PHI），仍 CI=1 不计时。
     job: 'unit-test',
-    name: '画像关键不变量轻量 smoke（13 项断言表，含窗口边界，任一项 FAIL 即失败）',
+    name: '画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败）',
     run: 'bun run scripts/ci/healthProfileInvariantSmoke.ts',
     mustPrecede: ['bun run test:unit'],
   },

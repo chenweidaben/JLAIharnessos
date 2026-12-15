@@ -247,3 +247,24 @@
 6. **待拍板（不自行处置）**：`permissions: ['*']` 主体仍可读 PHI（观测侧归 `wildcard`），三种细化路线
    （维持现状 / 仅允许部分 admin 角色 / admin 需二次确认）与影响面见设计文档 §7.6.4。拍板前**不加白名单、
    不改签发策略、不放宽门禁**。
+
+## 本地合成 FHIR 源（S46-C1/C2）
+
+> 真实网关未拍板前，用它把「接入后必须具备的能力」跑通并留证。**它不是新数据源类型**：`kind` 如实报 `fhir-gateway`，
+> 只把最后一跳 HTTP 换成进程内函数；`HEALTH_PROFILE_SOURCE` 默认仍是 `memory`，合成源**默认不装配**。
+
+1. **装配位置**：`createFixtureHealthProfileSource({ definition })` → `{ port, descriptor, transport }`；
+   演练/测试用 `_setHealthProfileSourceForTest(asReadSource(port, () => asOf))` 挂到路由。**不要**新增
+   `HEALTH_PROFILE_SOURCE=fixture` 分支 —— `resolveHealthProfileSourcePort({ kind: 'fixture' })` 必须继续抛
+   `INVALID_CONNECTION_STRING`（有一条用例专门守这个）。
+2. **零网络是硬条件**：`FIXTURE_BASE_URL` 是 `127.0.0.1:9` 占位（从不连接），`transport.networkUsed` 恒 `false`、
+   `calls()` 里的 URL 全部以该回环前缀开头；把 `globalThis.fetch` 换成抛错桩仍能读出条目。任一条不成立即视为实现走偏。
+3. **fail-closed 口径**：空 `bundles` / `pageSize` 非正整数 / 非 `Bundle` 形状 → 构造期 `PROFILE_READ_QUERY`；
+   **未登记的 `patientRef` 直接拒绝**（不返回空 Bundle）。值班看到「汇总额为 0」时先分清是「没数据」还是「没登记」。
+4. **分页/错误边界各留一例真实驱动**：多个 next → `PROFILE_READ_QUERY` + `[PAGINATION_BUNDLE_MULTIPLE_NEXT]` 且证据桶恰 1 次；
+   429 → `PROFILE_READ_CONNECTION`（`503 / SERVICE_NOT_READY`）并计入熔断；超时 → `503 / TIMEOUT`（与 429 可区分）。
+5. **PHI**：错误消息只出现 `origin+path`（沿用 `sanitizeUrlForMessage`），不含 `patientRef`、`asOf`、令牌；
+   经 HTTP 读出的报文序列化后不含姓名/证件/电话。合成包自带这些字段就是为了**反证**它们不会漏。
+6. **第 14 项 smoke 断言表**：CI 里 `bun run scripts/ci/healthProfileInvariantSmoke.ts` 现在跑 14 项，第 14 项即本源的
+   3 页全链路对拍（快照 ≡ memory golden、5/12 键不变、零出网、无 PHI）。改 step 名称时 `.github/workflows/ci.yml`、
+   `scripts/ci/ciWorkflowPolicy.ts`、`tests/unit/authzBypassCiStep.test.ts` **三处同步**。

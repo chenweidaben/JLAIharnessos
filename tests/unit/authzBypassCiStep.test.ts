@@ -264,9 +264,9 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     expect(compatMovedResult.ok).toBe(false);
     expect(compatMovedResult.problems.join('\n')).toContain('之前');
 
-    // 反证 13（S41-C3 / S42-C2）：删掉不变量 smoke step —— 存在性必须报错
+    // 反证 13（S41-C3 / S42-C2 / S46-C2）：删掉不变量 smoke step —— 存在性必须报错
     const smokeRemoved = REAL_CI.replace(
-      /\n *- name: 画像关键不变量轻量 smoke（13 项断言表，含窗口边界，任一项 FAIL 即失败）\n *run: bun run scripts\/ci\/healthProfileInvariantSmoke\.ts\n/,
+      /\n *- name: 画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败）\n *run: bun run scripts\/ci\/healthProfileInvariantSmoke\.ts\n/,
       '\n',
     );
     const smokeRemovedResult = checkCiGateText(smokeRemoved);

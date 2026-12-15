@@ -27,6 +27,7 @@ import type {
 } from '@/api/healthProfile';
 import { loadPatientProfile, PROFILE_FAILURE_TEXT } from '@/api/healthProfile';
 import { PROFILE_LABEL_RENDER_MAP } from './profileLabelKeys';
+import { buildEvidenceBucketProvenance } from './profileEvidenceProvenanceView';
 
 const { Text, Title } = Typography;
 const VI = { deep: '#0A2540', mid: '#1E5F8C', accent: '#4A90D9', bg: '#f5f7fa' };
@@ -176,6 +177,8 @@ export function HealthProfileBody({
   fieldProvenance,
 }: { payload: PatientProfileResponse; fieldProvenance?: FieldProvenanceView }): ReactElement {
   const { snapshot, source, realDataSourceConnected } = payload;
+  // 未显式传入时，仅由 snapshot.missing 派生 evidence-bucket 行；其余归属前端不下判
+  const provenance = fieldProvenance ?? buildEvidenceBucketProvenance(payload.snapshot);
 
   return (
     <div style={{ background: VI.bg, padding: 16 }}>
@@ -418,7 +421,7 @@ export function HealthProfileBody({
           已剥离的直接标识字段类别：{snapshot.redaction.strippedFields.length === 0 ? '无' : strippedCategoriesOf(snapshot.redaction.strippedFields).join('、')}（仅展示类别，不回显任何原值）
         </Text>
 
-        {fieldProvenance !== undefined && fieldProvenance.rows.length > 0 && (
+        {provenance.rows.length > 0 && (
           <Card size="small" title="字段来源" data-testid="profile-provenance">
             <Space direction="vertical" size={6} style={{ width: '100%' }}>
               <Text type="secondary">
@@ -426,7 +429,7 @@ export function HealthProfileBody({
               </Text>
               <List
                 size="small"
-                dataSource={fieldProvenance.rows}
+                dataSource={provenance.rows}
                 renderItem={(row) => (
                   <List.Item data-testid="profile-provenance-row">
                     <Space size={6} wrap>
@@ -445,8 +448,8 @@ export function HealthProfileBody({
                   </List.Item>
                 )}
               />
-              {fieldProvenance.truncated && (
-                <Text type="secondary">来源条目超过上限 {fieldProvenance.maxRows}，已截断展示。</Text>
+              {provenance.truncated && (
+                <Text type="secondary">来源条目超过上限 {provenance.maxRows}，已截断展示。</Text>
               )}
             </Space>
           </Card>

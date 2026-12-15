@@ -12,6 +12,14 @@
 
 import { ApiError, ApiErrorCode, get } from './client';
 
+/**
+ * 画像读取权限码（S46-C3 起的前端**单一来源**）。
+ *
+ * 菜单显隐、路由守卫与页面级测试一律引用本常量，不再散落字面 —— 后端该码的单一来源是
+ * `src/bff/agents/authz.ts` 的 PHI 清单，前端这份常量只是「同一个码的镜像」，不改变任何授权语义。
+ */
+export const PROFILE_READ_PERMISSION = 'patient_profile:read' as const;
+
 export type ProfileDimension = 'demographics' | 'diagnoses' | 'medications' | 'labs' | 'followups' | 'risk';
 
 export type ProfileMissingCode = 'NO_ENTRIES' | 'UNSUPPORTED_RESOURCE' | 'CONFLICTING_VALUES' | 'INVALID_FIELD';

@@ -138,7 +138,7 @@ jobs:
       # retained+dropped 自洽 / 非法参数 400 且回环 mock 零请求 / 窗口后 redaction 与六维不变形）。
       # 任一项 FAIL 即 exit=1。失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
       # 规则由 scripts/ci/ciWorkflowPolicy.ts 单源守护（GATE_STEPS 第 8 条，run 行整行相等）。
-      - name: 画像关键不变量轻量 smoke（13 项断言表，含窗口边界，任一项 FAIL 即失败）
+      - name: 画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败）
         run: bun run scripts/ci/healthProfileInvariantSmoke.ts
       # S42-C1（第 9 条）：契约产物（generated.md / baseline.json）必须与生成器同批提交 ——
       # 只看提交图：产物被改而本批未出现生成器（或以 import 静态解析出的契约导出模块）变更即 exit=1；
