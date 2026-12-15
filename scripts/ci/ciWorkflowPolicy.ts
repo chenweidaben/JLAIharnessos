@@ -162,6 +162,225 @@ export const GATE_PREREQUISITES = {
   runPrefixes: ['bun install'],
 } as const;
 
+/**
+ * 门禁**流水线**步骤（S47-C1）：把「13 条 CI 前置门禁」+ 类型检查 / lint / 单测 / 前端定向 /
+ * Python / Java / 性能 / golden / 契约冻结 / 简报一致性串成一条可重放流水线。
+ *
+ * 为什么仍然放在本文件：`GATE_STEPS` 是 13 条门禁的唯一真相，这里**用 map 从它派生**而不是重抄一遍命令 ——
+ * 一旦某条门禁的 run 变了，流水线自动跟着变，不存在「第二份步骤清单」。
+ * 同文件里再登记「非门禁环节」，计划生成器（`scripts/ci/gatePlan.ts`）只消费这份导出。
+ */
+export interface PipelineStepRule {
+  /** 稳定 id（摘要与简报按 id 对齐，改 id 等于改口径） */
+  id: string;
+  /** gate：CI 前置门禁（来自 GATE_STEPS）；toolchain：其余必跑环节；blocked：环境阻塞项 */
+  kind: 'gate' | 'toolchain' | 'blocked';
+  /** 展示名 */
+  name: string;
+  /** 精确命令（gate 派生自 GATE_STEPS.run，不含运行时参数） */
+  run: string;
+  /** 执行目录（相对仓库根；缺省即仓库根） */
+  cwd?: string;
+  /** 运行时需注入的 argv 模板（`{range}` 由计划生成器填真实区间） */
+  argTemplate?: string;
+  /** 运行期环境变量（只允许非敏感项：库地址/堆上限/JAVA_HOME 这类） */
+  env?: Readonly<Record<string, string>>;
+  /** 必须已完成的步骤 id */
+  dependsOn: readonly string[];
+  /** 环境阻塞原因：不为空即 `blocked:env`，计划显式标注、不静默跳过 */
+  envBlockedReason?: string;
+  /** 是否参与「简报摘要表」渲染（report-sync 自身不入表，避免自指） */
+  inReport?: boolean;
+}
+
+/** 需要运行时参数注入的门禁：仅第 9 条（契约产物同批机检必须吃真实提交区间） */
+const GATE_ARG_TEMPLATES: Readonly<Record<string, string>> = {
+  'gate-9': '--range={range}',
+};
+
+/** 第 3 条（测试库预检）需要只读库地址；值来自 runbook 的本地 loopback 口径，非凭据 */
+const GATE_STEP_ENVS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'gate-3': { TEST_DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/jl_s10_it' },
+};
+
+const NODE_HEAP_ENV = { NODE_OPTIONS: '--max-old-space-size=4096' } as const;
+const MVN = 'C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd';
+const JAVA_HOME_17 = 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
+
+export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
+  {
+    id: 'typecheck-root',
+    kind: 'toolchain',
+    name: '根 tsc --noEmit',
+    run: 'node node_modules/typescript/bin/tsc --noEmit',
+    env: NODE_HEAP_ENV,
+    dependsOn: [],
+    inReport: true,
+  },
+  {
+    id: 'typecheck-web',
+    kind: 'toolchain',
+    name: 'web tsc --noEmit',
+    run: 'node ../node_modules/typescript/bin/tsc --noEmit',
+    cwd: 'web',
+    dependsOn: ['typecheck-root'],
+    inReport: true,
+  },
+  // 13 条 CI 前置门禁：顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
+  ...GATE_STEPS.map((rule, index) => ({
+    id: `gate-${index + 1}`,
+    kind: 'gate' as const,
+    name: rule.name,
+    run: rule.run,
+    argTemplate: GATE_ARG_TEMPLATES[`gate-${index + 1}`],
+    env: GATE_STEP_ENVS[`gate-${index + 1}`],
+    dependsOn: ['typecheck-root'] as const,
+    inReport: true,
+  })),
+  {
+    id: 'lint-baseline',
+    kind: 'toolchain',
+    name: 'lint 基线（1291 error / 511 文件，只许持平或下降）',
+    run: 'node scripts/ci/eslint-gate.mjs',
+    dependsOn: ['gate-13'],
+    inReport: true,
+  },
+  {
+    id: 'unit-full',
+    kind: 'toolchain',
+    name: '根全量单测（run-unit-tests.mjs）',
+    run: 'node scripts/ci/run-unit-tests.mjs',
+    dependsOn: ['lint-baseline'],
+    inReport: true,
+  },
+  {
+    id: 'web-vitest-profile',
+    kind: 'toolchain',
+    name: '前端画像域定向测试（页面级 + 组件级）',
+    run: 'bun x vitest run src/pages/patient-profile src/components/healthProfile',
+    cwd: 'web',
+    dependsOn: ['unit-full'],
+    inReport: true,
+  },
+  {
+    id: 'pytest',
+    kind: 'toolchain',
+    name: 'Python 单测（services-python）',
+    run: '.venv\\Scripts\\python.exe -m pytest tests/ -q',
+    cwd: 'services-python',
+    dependsOn: ['unit-full'],
+    inReport: true,
+  },
+  {
+    id: 'mvn-compile',
+    kind: 'toolchain',
+    name: 'Java 编译（services-java，15 模块，JDK17）',
+    run: `"${MVN}" -B compile -DskipTests`,
+    cwd: 'services-java',
+    env: { JAVA_HOME: JAVA_HOME_17 },
+    dependsOn: ['unit-full'],
+    inReport: true,
+  },
+  {
+    id: 'monolith-compile',
+    kind: 'toolchain',
+    name: 'monolith clean compile（JDK17）',
+    run: `"${MVN}" -B clean compile -DskipTests -Dmaven.compiler.release=17`,
+    cwd: 'services-java/jlmedaios-monolith',
+    env: { JAVA_HOME: JAVA_HOME_17 },
+    dependsOn: ['mvn-compile'],
+    inReport: true,
+  },
+  {
+    id: 'monolith-test-compile',
+    kind: 'toolchain',
+    name: 'monolith test-compile（JDK17）',
+    run: `"${MVN}" -B test-compile -DskipTests -Dmaven.compiler.release=17`,
+    cwd: 'services-java/jlmedaios-monolith',
+    env: { JAVA_HOME: JAVA_HOME_17 },
+    dependsOn: ['monolith-compile'],
+    inReport: true,
+  },
+  {
+    id: 'contract-freeze',
+    kind: 'toolchain',
+    name: '契约冻结（366 行 + 前 177 行指纹 + 基线文件未改）',
+    run: 'bun run scripts/ci/healthProfileContractFreezeCheck.ts --check',
+    dependsOn: ['gate-2'],
+    inReport: true,
+  },
+  {
+    id: 'bench-build',
+    kind: 'toolchain',
+    name: '构建性能断言（3× 基线）',
+    run: 'bun run scripts/perf/healthProfileBuildBench.ts --assert',
+    dependsOn: ['unit-full'],
+    inReport: true,
+  },
+  {
+    id: 'bench-concurrency',
+    kind: 'toolchain',
+    name: '并发性能断言（8 配置，3× 基线）',
+    run: 'bun run scripts/perf/healthProfileConcurrencyBench.ts --assert',
+    dependsOn: ['bench-build'],
+    inReport: true,
+  },
+  {
+    id: 'golden',
+    kind: 'toolchain',
+    name: 'golden 评测门禁（P0 阻断）',
+    run:
+      'bun run eval:golden --dataset evals/golden/clinic-gate-v1.dataset.jsonl --observations evals/golden/clinic-gate-v1.observations.jsonl --baseline evals/golden/clinic-gate-v1.baseline.json',
+    dependsOn: ['unit-full'],
+    inReport: true,
+  },
+  // 环境阻塞项：计划里显式标 blocked:env（不许静默跳过、不许写成通过）
+  {
+    id: 'java-monolith-it',
+    kind: 'blocked',
+    name: 'java-monolith-it（集成批次）',
+    run: `"${MVN}" -B verify -DskipTests=false`,
+    cwd: 'services-java',
+    env: { JAVA_HOME: JAVA_HOME_17 },
+    dependsOn: ['mvn-compile'],
+    envBlockedReason: '本机无 JDK21（monolith 集成批次要求 JDK21 运行时），本轮不跑，不得写成通过',
+    inReport: true,
+  },
+  {
+    id: 'monolith-mvn-test',
+    kind: 'blocked',
+    name: 'monolith mvn -B test',
+    run: `"${MVN}" -B test`,
+    cwd: 'services-java/jlmedaios-monolith',
+    env: { JAVA_HOME: JAVA_HOME_17 },
+    dependsOn: ['monolith-test-compile'],
+    envBlockedReason: '同上：无 JDK21',
+    inReport: true,
+  },
+  {
+    id: 'pg-integration',
+    kind: 'blocked',
+    name: 'PG 集成三批（anchor-a/b/profile）',
+    run:
+      'bun run scripts/ci/run-integration-tests.ts --batch=anchor-b --timeout 20000',
+    env: { TEST_DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/jl_s10_it', PGSSLMODE: 'disable' },
+    dependsOn: ['gate-3'],
+    envBlockedReason: 'Smart App Control 拦 C:/postgres/pgsql/lib/plpgsql.dll，本机不可解；最多一次取证复跑，不盲跑',
+    inReport: true,
+  },
+  {
+    id: 'report-sync',
+    kind: 'toolchain',
+    name: '简报↔门禁摘要一致性（摘要渲染 + 禁止手抄数字）',
+    run: 'bun run scripts/ci/gateSummaryReportCheck.ts --check --latest',
+    dependsOn: ['golden'],
+    inReport: false,
+  },
+];
+
+/** 门禁 id 前缀（`gate-N`）：用于顺序校验与简报编号对齐 */
+export const GATE_ID_PATTERN = /^gate-(\d+)$/;
+
 export interface CiGateCheckResult {
   ok: boolean;
   problems: string[];

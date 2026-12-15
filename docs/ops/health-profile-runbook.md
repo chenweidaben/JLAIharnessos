@@ -268,3 +268,17 @@
 6. **第 14 项 smoke 断言表**：CI 里 `bun run scripts/ci/healthProfileInvariantSmoke.ts` 现在跑 14 项，第 14 项即本源的
    3 页全链路对拍（快照 ≡ memory golden、5/12 键不变、零出网、无 PHI）。改 step 名称时 `.github/workflows/ci.yml`、
    `scripts/ci/ciWorkflowPolicy.ts`、`tests/unit/authzBypassCiStep.test.ts` **三处同步**。
+
+## 门禁流水线 `gate:all`（r66 / S47）
+
+以前每轮巡检的 13 条门禁都是人手拼命令、人手抄结果，简报里的数字和门槛之间没有任何机器约束 —— r66 起改为一条可重放流水线，规则如下（违反即返工）：
+
+1. **单一真相**：计划只从 `scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS` 生成（其中 13 条门禁又是 `GATE_STEPS.map(...)` 派生的）。**禁止**另写一份步骤清单；改门禁命令只改 `GATE_STEPS` 那一处。
+2. **一条命令**：`bun run gate:all`（等价 `bun run scripts/ci/gateAll.ts`）。先用 `--dry-run` 看计划，确认 25 步顺序与阻塞标注。
+3. **第 9 条区间自动注入**：编排器用 `git merge-base origin/<branch> HEAD`（兜底 `HEAD~1`）拼出 `--range=<base>..HEAD`。取不到区间时该步标 `blocked:context`，**整体结论必然非 PASS**（没跑过的门禁不算通过）—— 绝不许手填假区间。
+4. **红即停**：任一条非 0 立即停（后续标 `fail-fast`），整体 exit=1，摘要 `ok=false`。`--keep-going` **只用于调试**，用了它的那次运行不得当作验收证据。
+5. **阻塞显式**：`java-monolith-it` / `monolith-mvn-test`（无 JDK21）、`pg-integration`（SAC 拦 `plpgsql.dll`）在计划里标 `blocked:env` 并写原因，摘要记 `status=blocked`、`exitCode=null`。它们不是红，但**也不计通过**，简报必须原样披露「未跑」。
+6. **摘要落盘**：`reports/gate-runs/gate-all-<YYYYMMDD-HHmm>.json`（`gate-all/v1`），含每步 id/命令/exit/耗时/status、HEAD、branch、dirty、区间、totals。写盘前先过 `validateGateSummary` 自校验，不通过则 exit=2（不落盘）。
+7. **简报只许引用摘要**：`--report=reports/patrol/patrol-*.md` 时，编排器把 `<!-- gate-summary:begin/end -->` 区块注入简报（标记外人类文字一字不动），最后一步 `report-sync` 跑 `gateSummaryReportCheck --check --latest`：区块与最新摘要不一致、区块外手抄数字、摘要为红却写「全 PASS」→ 全部 exit=1。**简报里任何门禁数字都必须来自该区块**。
+8. **调试过滤**：`--only=` / `--skip=` 会把其余步骤标 `filteredOut`（摘要 `partial=true`）。注意：过滤掉被依赖的步骤（如 `gate-2`、`typecheck-root`）会被计划校验判 `PLAN_DEP_SKIPPED` 并拒绝执行 —— 这是有意的，防止「只跑一条就宣布全绿」。
+9. **反证常驻**：`tests/unit/gateAll.test.ts` 36 例覆盖四类反证（计划顺序/完整性/阻塞语义、摘要伪造字段、红步骤 fail-fast、简报与摘要不一致）。改这块逻辑先看它。

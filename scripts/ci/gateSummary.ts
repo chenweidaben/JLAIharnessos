@@ -1,0 +1,321 @@
+/**
+ * 门禁流水线 · 机器可读摘要（S47-C1/C3）
+ *
+ * 摘要 `reports/gate-runs/gate-all-<timestamp>.json` 是**门禁结果的唯一数字来源**：
+ *  - 简报里禁止手抄数字，只能用 `renderGateSummaryBlock()` 渲染的区块（C3）；
+ *  - 摘要自身先过 `validateGateSummary()` 才允许写盘：伪造的 exit 码 / 状态与 exit 不一致 /
+ *    总计与明细不符 / 明明有红却写 ok=true，一律判红（C2 第三类反证）。
+ *
+ * Copyright (c) 2026 杭州健澜科技有限公司
+ */
+
+import type { StepBlockKind } from './gatePlan';
+
+export const GATE_SUMMARY_SCHEMA = 'gate-all/v1';
+
+export const GATE_SUMMARY_BLOCK_BEGIN = '<!-- gate-summary:begin -->';
+export const GATE_SUMMARY_BLOCK_END = '<!-- gate-summary:end -->';
+
+export type StepStatus = 'pass' | 'fail' | 'blocked' | 'skipped';
+
+export interface GateStepRecord {
+  id: string;
+  kind: 'gate' | 'toolchain' | 'blocked';
+  name: string;
+  run: string;
+  /** 实际 exit 码；被阻塞/被过滤的步骤为 null（不许填 0 假装跑过） */
+  exitCode: number | null;
+  durationMs: number;
+  status: StepStatus;
+  blocked?: StepBlockKind;
+  blockedReason?: string | null;
+  filteredOut?: boolean;
+  /** 是否进入简报摘要表（report-sync 自身不入表，避免自指） */
+  inReport?: boolean;
+}
+
+export interface GateSummaryReportSync {
+  reportPath: string;
+  status: 'ok' | 'fail' | 'skipped';
+  message?: string;
+}
+
+export interface GateSummaryTotals {
+  steps: number;
+  pass: number;
+  fail: number;
+  blocked: number;
+  skipped: number;
+  durationMs: number;
+}
+
+export interface GateSummary {
+  schemaVersion: string;
+  generatedAt: string;
+  head: string;
+  branch: string;
+  dirty: boolean;
+  range: string | null;
+  partial: boolean;
+  keepGoing: boolean;
+  steps: GateStepRecord[];
+  ok: boolean;
+  failed: string[];
+  blocked: string[];
+  totals: GateSummaryTotals;
+  reportSync?: GateSummaryReportSync;
+}
+
+export interface SummaryProblem {
+  code: string;
+  message: string;
+}
+
+export const GATE_SUMMARY_PROBLEM_CODES = [
+  'SUMMARY_SCHEMA_VERSION',
+  'SUMMARY_NO_STEPS',
+  'SUMMARY_DUPLICATE_STEP',
+  'SUMMARY_EXIT_INVALID',
+  'SUMMARY_STATUS_INVALID',
+  'SUMMARY_STATUS_EXIT_MISMATCH',
+  'SUMMARY_DURATION_INVALID',
+  'SUMMARY_HEAD_INVALID',
+  'SUMMARY_TIMESTAMP_INVALID',
+  'SUMMARY_BLOCKED_NO_REASON',
+  'SUMMARY_TOTALS_MISMATCH',
+  'SUMMARY_OK_INCONSISTENT',
+  'SUMMARY_FAILED_LIST_MISMATCH',
+  'SUMMARY_BLOCKED_LIST_MISMATCH',
+  'SUMMARY_RED_AS_GREEN',
+] as const;
+
+const HEAD_RE = /^[0-9a-f]{40}$/;
+const STATUSES: readonly StepStatus[] = ['pass', 'fail', 'blocked', 'skipped'];
+
+/** 从明细算总计（唯一算法：摘要里的 totals 必须等于它） */
+export function computeTotals(steps: readonly GateStepRecord[]): GateSummaryTotals {
+  return {
+    steps: steps.length,
+    pass: steps.filter((step) => step.status === 'pass').length,
+    fail: steps.filter((step) => step.status === 'fail').length,
+    blocked: steps.filter((step) => step.status === 'blocked').length,
+    skipped: steps.filter((step) => step.status === 'skipped').length,
+    durationMs: steps.reduce((sum, step) => sum + step.durationMs, 0),
+  };
+}
+
+/** 从明细算整体结论：任一 fail 即 ok=false；blocked 不计通过、也不掩盖 */
+export function computeOverall(steps: readonly GateStepRecord[]): {
+  ok: boolean;
+  failed: string[];
+  blocked: string[];
+} {
+  const failed = steps.filter((step) => step.status === 'fail').map((step) => step.id);
+  const blocked = steps.filter((step) => step.status === 'blocked').map((step) => step.id);
+  // 门禁被 blocked（例如第 9 条取不到真实区间）意味着「这条门禁没被证明通过」，整体不得 PASS；
+  // 非门禁的环境阻塞项（JDK21 / SAC 拦 plpgsql）不算红，但必须留痕且不计通过。
+  const blockedGates = steps.filter((step) => step.kind === 'gate' && step.status === 'blocked');
+  return { ok: failed.length === 0 && blockedGates.length === 0, failed, blocked };
+}
+
+/**
+ * 摘要校验（C2 第三类反证）：伪造字段必须红。
+ * 不信任任何传入字段，逐项与明细交叉核对。
+ */
+export function validateGateSummary(raw: unknown): { ok: boolean; problems: SummaryProblem[] } {
+  const problems: SummaryProblem[] = [];
+  const push = (code: (typeof GATE_SUMMARY_PROBLEM_CODES)[number], message: string): void => {
+    problems.push({ code, message });
+  };
+
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    push('SUMMARY_SCHEMA_VERSION', '摘要不是对象');
+    return { ok: false, problems };
+  }
+  const summary = raw as Partial<GateSummary>;
+
+  if (summary.schemaVersion !== GATE_SUMMARY_SCHEMA) {
+    push('SUMMARY_SCHEMA_VERSION', `schemaVersion=${String(summary.schemaVersion)}，期望 ${GATE_SUMMARY_SCHEMA}`);
+  }
+  if (typeof summary.head !== 'string' || !HEAD_RE.test(summary.head)) {
+    push('SUMMARY_HEAD_INVALID', `head=${String(summary.head)} 不是 40 位小写十六进制`);
+  }
+  if (typeof summary.generatedAt !== 'string' || Number.isNaN(Date.parse(summary.generatedAt))) {
+    push('SUMMARY_TIMESTAMP_INVALID', `generatedAt=${String(summary.generatedAt)} 不可解析`);
+  }
+  if (!Array.isArray(summary.steps) || summary.steps.length === 0) {
+    push('SUMMARY_NO_STEPS', '摘要没有 steps（空跑不许写成通过）');
+    return { ok: false, problems };
+  }
+
+  const steps = summary.steps as GateStepRecord[];
+  const seen = new Set<string>();
+  for (const step of steps) {
+    if (typeof step?.id !== 'string' || step.id.length === 0) {
+      push('SUMMARY_STATUS_INVALID', '存在缺 id 的步骤记录');
+      continue;
+    }
+    if (seen.has(step.id)) push('SUMMARY_DUPLICATE_STEP', `步骤 ${step.id} 在摘要里重复`);
+    seen.add(step.id);
+
+    if (!STATUSES.includes(step.status)) {
+      push('SUMMARY_STATUS_INVALID', `步骤 ${step.id} status=${String(step.status)} 非法`);
+      continue;
+    }
+    const exit = step.exitCode;
+    if (step.status === 'pass' || step.status === 'fail') {
+      if (typeof exit !== 'number' || !Number.isInteger(exit) || exit < 0 || exit > 255) {
+        push('SUMMARY_EXIT_INVALID', `步骤 ${step.id} 的 exitCode=${String(exit)} 不是 0..255 的整数`);
+      }
+    }
+    if (step.status === 'blocked' || step.status === 'skipped') {
+      if (exit !== null) {
+        push('SUMMARY_EXIT_INVALID', `步骤 ${step.id} 为 ${step.status} 却填了 exitCode=${String(exit)}（不许假装跑过）`);
+      }
+    }
+    if (step.status === 'pass' && exit !== 0) {
+      push('SUMMARY_STATUS_EXIT_MISMATCH', `步骤 ${step.id} 记 pass 但 exitCode=${String(exit)}`);
+    }
+    if (step.status === 'fail' && exit === 0) {
+      push('SUMMARY_STATUS_EXIT_MISMATCH', `步骤 ${step.id} 记 fail 但 exitCode=0（伪造）`);
+    }
+    if (typeof step.durationMs !== 'number' || !Number.isFinite(step.durationMs) || step.durationMs < 0) {
+      push('SUMMARY_DURATION_INVALID', `步骤 ${step.id} 的 durationMs=${String(step.durationMs)} 非法`);
+    }
+    if (step.status === 'blocked' && !step.blockedReason) {
+      push('SUMMARY_BLOCKED_NO_REASON', `步骤 ${step.id} 被阻塞却没有原因（禁止静默跳过）`);
+    }
+  }
+
+  const totals = computeTotals(steps);
+  const declared = summary.totals;
+  if (
+    !declared ||
+    declared.steps !== totals.steps ||
+    declared.pass !== totals.pass ||
+    declared.fail !== totals.fail ||
+    declared.blocked !== totals.blocked ||
+    declared.skipped !== totals.skipped
+  ) {
+    push('SUMMARY_TOTALS_MISMATCH', `totals 与明细不符：声明 ${JSON.stringify(declared)}，实算 ${JSON.stringify(totals)}`);
+  }
+
+  const overall = computeOverall(steps);
+  if (summary.ok !== overall.ok) {
+    push('SUMMARY_OK_INCONSISTENT', `ok=${String(summary.ok)} 与明细（实算 ${overall.ok}）不符`);
+  }
+  if (Array.isArray(summary.failed)) {
+    const declaredFailed = summary.failed as string[];
+    if (declaredFailed.length !== overall.failed.length || declaredFailed.some((id, i) => id !== overall.failed[i])) {
+      push('SUMMARY_FAILED_LIST_MISMATCH', `failed=${JSON.stringify(declaredFailed)} 与明细 ${JSON.stringify(overall.failed)} 不符`);
+    }
+  } else {
+    push('SUMMARY_FAILED_LIST_MISMATCH', 'failed 不是数组');
+  }
+  if (Array.isArray(summary.blocked)) {
+    const declaredBlocked = summary.blocked as string[];
+    if (
+      declaredBlocked.length !== overall.blocked.length ||
+      declaredBlocked.some((id, i) => id !== overall.blocked[i])
+    ) {
+      push('SUMMARY_BLOCKED_LIST_MISMATCH', `blocked=${JSON.stringify(declaredBlocked)} 与明细 ${JSON.stringify(overall.blocked)} 不符`);
+    }
+  } else {
+    push('SUMMARY_BLOCKED_LIST_MISMATCH', 'blocked 不是数组');
+  }
+  if (summary.ok === true && overall.failed.length > 0) {
+    push('SUMMARY_RED_AS_GREEN', `整体写 ok=true，但 ${overall.failed.length} 条步骤为红（自欺）`);
+  }
+
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * 渲染简报用的摘要区块（C3：简报里唯一允许出现的门禁数字来源）。
+ * 输出确定性：同样的摘要 + 同样的引用路径必然渲染出同样的字节（时间戳也取自摘要本身）。
+ *
+ * @param summaryRelPath 摘要文件相对仓库根的路径，写进区块头，校验侧据此反查是「哪一次摘要」
+ */
+export function renderGateSummaryBlock(
+  summary: GateSummary,
+  summaryRelPath = 'reports/gate-runs/gate-all-<ts>.json',
+): string {
+  const lines: string[] = [];
+  lines.push(GATE_SUMMARY_BLOCK_BEGIN);
+  lines.push(
+    `摘要：\`${summaryRelPath}\`｜HEAD \`${summary.head.slice(0, 8)}\`｜` +
+      `branch \`${summary.branch}\`｜dirty=${summary.dirty}｜partial=${summary.partial}｜` +
+      `steps=${summary.totals.steps}｜pass=${summary.totals.pass}｜fail=${summary.totals.fail}｜` +
+      `blocked=${summary.totals.blocked}｜skipped=${summary.totals.skipped}｜总耗时=${(summary.totals.durationMs / 1000).toFixed(1)}s｜` +
+      `区间=${summary.range ?? 'n/a'}｜开始于 ${summary.generatedAt}`,
+  );
+  lines.push('');
+  lines.push('| id | 步骤 | 结果 | exit | 耗时(ms) |');
+  lines.push('| --- | --- | --- | --- | --- |');
+  for (const step of summary.steps) {
+    if (!(step as GateStepRecord & { inReport?: boolean }).inReport) continue;
+    const exit = step.exitCode === null ? '—' : String(step.exitCode);
+    const note =
+      step.status === 'blocked'
+        ? `blocked:${step.blocked ?? 'env'}（${step.blockedReason ?? '无原因'}）`
+        : step.status === 'skipped'
+          ? 'skipped（调试过滤）'
+          : step.status.toUpperCase();
+    lines.push(`| ${step.id} | ${step.name} | ${note} | ${exit} | ${Math.round(step.durationMs)} |`);
+  }
+  lines.push('');
+  lines.push(
+    `整体：${summary.ok ? 'PASS' : 'FAIL'}` +
+      (summary.failed.length > 0 ? `｜红：${summary.failed.join('、')}` : '') +
+      (summary.blocked.length > 0 ? `｜阻塞（未跑）：${summary.blocked.join('、')}` : ''),
+  );
+  lines.push(GATE_SUMMARY_BLOCK_END);
+  return lines.join('\n');
+}
+
+/** 摘要文件名（确定性、可排序） */
+export function summaryFileName(generatedAt: string): string {
+  const compact = generatedAt.replace(/[-:]/g, '').replace('T', '-').slice(0, 13);
+  return `gate-all-${compact}.json`;
+}
+
+/**
+ * 从简报文本里抽取区块（C3）：返回被标记包住的原文与区块外文本。
+ * 没有区块返回 null —— 校验侧据此判 `REPORT_BLOCK_MISSING`。
+ */
+export function extractGateSummaryBlock(text: string): { block: string; outside: string } | null {
+  const beginAt = text.indexOf(GATE_SUMMARY_BLOCK_BEGIN);
+  const endAt = text.indexOf(GATE_SUMMARY_BLOCK_END);
+  if (beginAt < 0 || endAt <= beginAt) return null;
+  return {
+    block: text.slice(beginAt, endAt + GATE_SUMMARY_BLOCK_END.length),
+    outside: `${text.slice(0, beginAt)}${text.slice(endAt + GATE_SUMMARY_BLOCK_END.length)}`,
+  };
+}
+
+/**
+ * 把摘要区块写进简报：只替换两个标记之间的机器生成内容，标记外的人类文字一字不动。
+ * 返回 appended=true 表示原本没有区块、已追加。
+ */
+export function syncReportBlock(
+  reportPath: string,
+  summary: GateSummary,
+  io: { read: (path: string) => string | null; write: (path: string, text: string) => void },
+  summaryRelPath?: string,
+): { appended: boolean } {
+  const block = renderGateSummaryBlock(summary, summaryRelPath);
+  const existing = io.read(reportPath) ?? '';
+  const region = extractGateSummaryBlock(existing);
+  if (region) {
+    const beginAt = existing.indexOf(GATE_SUMMARY_BLOCK_BEGIN);
+    const endAt = existing.indexOf(GATE_SUMMARY_BLOCK_END);
+    io.write(
+      reportPath,
+      `${existing.slice(0, beginAt)}${block}${existing.slice(endAt + GATE_SUMMARY_BLOCK_END.length)}`,
+    );
+    return { appended: false };
+  }
+  const separator = existing.length === 0 || existing.endsWith('\n') ? '' : '\n';
+  io.write(reportPath, `${existing}${separator}\n${block}\n`);
+  return { appended: true };
+}
