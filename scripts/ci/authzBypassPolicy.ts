@@ -46,10 +46,15 @@ export const HELPER_CALL_BASELINE = {
    * `classifyDenyCause` 调 `isAdminSubject` 把「admin 无码读 PHI」归因为 `phi-admin-bypass-blocked`。
    * 这是**对已发生判定的归因**（不改判定结果、不放行、不拒绝），但为了让「谁在判定角色」保持完整可见，
    * 仍按 S19-C2 纪律显式上调基线而不是隐式漂移。
+   *
+   * S49-C3 显式 +1 处 / +1 文件（79→80 / 43→44）：`src/bff/agents/profilePhiNarrowing.ts` 的
+   * `hasAdminPhiRole` 调 `hasRole` 判「是否持有专责角色 admin_phi」。这是 PHI 收窄的
+   * `admin-phi-role` 分支（默认 off、本轮不启用），走的是 authz.ts 的单一出口而不是内联
+   * `roles.includes(...)` —— 旁路扫描本身把内联写法判红（见同轮实测），故此处按纪律显式上调基线。
    */
-  callSites: 79,
+  callSites: 80,
   /** 出现 helper 调用的文件数 */
-  callFiles: 43,
+  callFiles: 44,
   /** authz.ts 内 `roles.includes/some` 的处数 */
   authzSelfBypass: AUTHZ_SELF_BYPASS_COUNT,
 } as const;

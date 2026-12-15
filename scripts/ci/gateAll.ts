@@ -22,6 +22,15 @@ import { join, resolve } from 'node:path';
 
 import { CI_YML, GATE_PIPELINE_STEPS } from './ciWorkflowPolicy';
 import {
+  AUDIT_WATCH_SCHEMA,
+  evaluateStepWatch,
+  readMaxSeq,
+  redactDsn,
+  resolveWatchConfig,
+  type MaxSeqReading,
+} from './auditWatchdog';
+import { sanitizeChildEnv } from './envIsolation';
+import {
   buildGatePlan,
   planAnnotations,
   validateGatePlan,
@@ -44,6 +53,11 @@ const REPO_ROOT = resolve(process.cwd());
 const GATE_RUNS_DIR = join(REPO_ROOT, 'reports', 'gate-runs');
 const BUN_BIN_DIR = 'C:\\Users\\lenovo\\.bun\\bin';
 const REPORT_SYNC_STEP_ID = 'report-sync';
+
+/** 快照文件名用的时间戳（`2026-12-16T04:22:xx` → `20261216-0422`） */
+function stampForFile(iso: string): string {
+  return iso.slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+}
 
 interface CliOptions {
   keepGoing: boolean;
@@ -120,11 +134,27 @@ interface ExecOutcome {
   durationMs: number;
 }
 
+/** 每步执行后的审计写入比对结果（看门狗注入点；单测可直接喂假探针） */
+export interface StepWatchOutcome {
+  hit: boolean;
+  code: string;
+  range: string | null;
+  before: number | null;
+  after: number | null;
+  detail?: string;
+}
+
+/** 看门狗命中后追加的独立记录 id（不伪造步骤 exit，而是单独记一条红） */
+export const AUDIT_WATCHDOG_RECORD_ID = 'audit-watchdog';
+
 function executeStep(step: PlannedStep, timeoutMs: number): ExecOutcome {
   const startedAt = process.hrtime.bigint();
   const cwd = step.cwd ? join(REPO_ROOT, step.cwd) : REPO_ROOT;
+  // S49-C1（r68）：所有步骤的子进程 env 一律先经 `sanitizeChildEnv()` 清洗，
+  // 再叠加步骤自身的显式 env（如 gate-3 的 TEST_DATABASE_URL）。
+  // 「继承父进程 .env → 单测连上院内主库」这条路在这里被结构性切断。
   const env: Record<string, string> = {
-    ...(process.env as Record<string, string>),
+    ...sanitizeChildEnv(step.id, process.env as Record<string, string>),
     ...(step.env ?? {}),
   };
   // bun 不在系统 PATH 里：显式前置，避免「本机跑绿、换机跑红」
@@ -143,18 +173,21 @@ function executeStep(step: PlannedStep, timeoutMs: number): ExecOutcome {
   return { exitCode, durationMs };
 }
 
-function executePlanSteps(
+export function executePlanSteps(
   plan: GatePlan,
   options: { keepGoing: boolean; timeoutMs: number },
   deps: {
     execute?: (step: PlannedStep, timeoutMs: number) => ExecOutcome;
     log?: (line: string) => void;
     logError?: (line: string) => void;
+    /** 每步执行后调用；命中（有增量）即整条流水线立即中止 */
+    watch?: (stepId: string) => StepWatchOutcome;
   } = {},
 ): GateStepRecord[] {
   const execute = deps.execute ?? executeStep;
   const log = deps.log ?? ((line: string) => console.log(line));
   const logError = deps.logError ?? ((line: string) => console.error(line));
+  const watch = deps.watch;
 
   const records: GateStepRecord[] = [];
   let failFastTriggered = false;
@@ -225,6 +258,33 @@ function executePlanSteps(
     log(
       `[gate-all] ${step.id.padEnd(24)} ${status.toUpperCase()} exit=${outcome.exitCode} ${(outcome.durationMs / 1000).toFixed(1)}s`,
     );
+
+    // 审计写入看门狗（S49-C1）：这一步到底有没有写库？只读 max(seq) 前后比对说了算。
+    // 命中即**整条流水线立即中止**：不伪造本步 exit，而是另记一条独立红记录（audit-watchdog），
+    // 经 computeOverall 让整体 ok=false、exit=1，且满足「fail 必须 exit≠0」的摘要约束。
+    if (watch) {
+      const verdict = watch(step.id);
+      if (verdict.hit) {
+        records.push({
+          id: AUDIT_WATCHDOG_RECORD_ID,
+          kind: 'toolchain',
+          name: `审计写入看门狗（命中于 ${step.id}，增量 seq ${verdict.range ?? '未知'}）`,
+          run: 'select coalesce(max(seq),0) from audit.events（只读前后比对）',
+          exitCode: 1,
+          durationMs: 0,
+          status: 'fail',
+          inReport: true,
+        });
+        logError(
+          `[gate-all] 看门狗命中：${step.id} 执行期间 audit.events 的 max_seq ${verdict.before} → ${verdict.after}` +
+            `（新增区间 ${verdict.range ?? '未知'}）—— 整条流水线立即中止，后续步骤一律不执行`,
+        );
+        failFastTriggered = true;
+      } else if (verdict.code === 'WATCH_UNAVAILABLE') {
+        logError(`[gate-all] 看门狗不可用（${step.id}）：${verdict.detail ?? '读数失败'}（本轮无运行态零写证据，如实记录）`);
+      }
+    }
+
     if (status === 'fail' && !options.keepGoing) {
       failFastTriggered = true;
       logError(`[gate-all] 门禁红：${step.id}（fail-fast，后续步骤不再执行；--keep-going 仅用于调试）`);
@@ -277,12 +337,63 @@ function main(): void {
   }
 
   const generatedAt = new Date().toISOString();
-  const records = executePlanSteps(plan, { keepGoing: options.keepGoing, timeoutMs: options.timeoutMs });
+  const outDir = options.outDir;
+  mkdirSync(outDir, { recursive: true });
+
+  // ── 审计写入看门狗（S49-C1）：开跑前落基线快照，每步后只读比对 max(seq) ──
+  const watchConfig = resolveWatchConfig();
+  let watchBaseline: MaxSeqReading = { ok: false, value: null, code: 'WATCH_DISABLED', detail: watchConfig.reason };
+  let watchLast: MaxSeqReading = watchBaseline;
+  const watchHits: { stepId: string; from: number; to: number }[] = [];
+  if (watchConfig.enabled) {
+    watchBaseline = readMaxSeq(watchConfig);
+    watchLast = watchBaseline;
+    const snapshotPath = join(outDir, `audit-watch-${stampForFile(generatedAt)}.json`);
+    writeFileSync(
+      snapshotPath,
+      `${JSON.stringify(
+        {
+          schema: AUDIT_WATCH_SCHEMA,
+          generatedAt,
+          head: context.head,
+          branch: context.branch,
+          target: redactDsn(watchConfig.dsn),
+          psqlBin: watchConfig.psqlBin,
+          baselineSeq: watchBaseline.value,
+          baselineOk: watchBaseline.ok,
+          baselineDetail: watchBaseline.detail,
+        },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
+    console.log(
+      `[gate-all] 看门狗基线：max_seq=${watchBaseline.value ?? 'n/a'}（${watchBaseline.code}）｜快照=${snapshotPath}`,
+    );
+  } else {
+    console.log(`[gate-all] 看门狗关闭：${watchConfig.reason}`);
+  }
+  const watchStep = watchConfig.enabled
+    ? (stepId: string): StepWatchOutcome => {
+        const reading = readMaxSeq(watchConfig);
+        watchLast = reading;
+        const verdict = evaluateStepWatch(watchBaseline.value, reading.value);
+        if (verdict.hit) watchHits.push({ stepId, from: verdict.before ?? 0, to: verdict.after ?? 0 });
+        return { ...verdict, detail: reading.detail };
+      }
+    : undefined;
+
+  const records = executePlanSteps(
+    plan,
+    { keepGoing: options.keepGoing, timeoutMs: options.timeoutMs },
+    watchStep ? { watch: watchStep } : {},
+  );
 
   // 摘要只在第一次落盘后逐次覆盖；report-sync 的结果记在 reportSync 字段里而**不进 steps**：
   // 若把 report-sync 也当一步，则「渲染区块 → 跑 report-sync → 再落盘」会让摘要的 totals 在区块写入之后变化，
   // 区块必然 STALE（自指环）。所以 report-sync 只影响 ok，不进入明细与 totals。
-  const buildSummary = (reportSync?: GateSummary['reportSync']): GateSummary => {
+  const buildSummary = (reportSync?: GateSummary['reportSync']): GateSummary & { auditWatch: unknown } => {
     const totals = computeTotals(records);
     const overall = computeOverall(records);
     return {
@@ -300,11 +411,22 @@ function main(): void {
       blocked: overall.blocked,
       totals,
       reportSync,
+      // 运行态零写证据：开跑前基线与最终读数，命中时列出步名与增量区间
+      auditWatch: {
+        schema: AUDIT_WATCH_SCHEMA,
+        enabled: watchConfig.enabled,
+        target: watchConfig.enabled ? redactDsn(watchConfig.dsn) : null,
+        reason: watchConfig.reason || null,
+        baselineSeq: watchBaseline.value,
+        baselineCode: watchBaseline.code,
+        finalSeq: watchLast.value,
+        finalCode: watchLast.code,
+        hits: watchHits,
+        zeroWrite: watchConfig.enabled && watchBaseline.value !== null && watchLast.value !== null && watchHits.length === 0,
+      },
     };
   };
 
-  const outDir = options.outDir;
-  mkdirSync(outDir, { recursive: true });
   let summary = buildSummary({ reportPath: options.reportPath ?? '', status: 'skipped' });
   const summaryFileNameValue = summaryFileName(generatedAt);
   let summaryPath = join(outDir, summaryFileNameValue);
@@ -383,9 +505,6 @@ if (import.meta.main) {
 }
 
 export { main as runGateAll };
-
-/** 供单测复用：计划执行器（可注入假执行器，用于「故意让某步红」的反证） */
-export { executePlanSteps };
 
 /** 供单测复用：注册表条目数（计划必须覆盖全部注册步骤） */
 export const REGISTRY_STEP_COUNT = GATE_PIPELINE_STEPS.length;

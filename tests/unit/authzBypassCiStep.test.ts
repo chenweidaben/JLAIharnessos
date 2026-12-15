@@ -110,7 +110,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     );
     expect(phiAuditGate?.job).toBe('unit-test');
     expect(phiAuditGate?.mustPrecede).toEqual(['bun run test:unit']);
-    expect(GATE_STEPS.length).toBe(13);
+    // S49-C1（第 14 条，r68）：环境隔离前置断言 —— r67 取证「单测连到院内主库并写入 809 行」后的
+    // 结构性闸门。必须在跑任何单测之前，且必须是真的 bun 脚本 step（不是文档、不是注释）。
+    expect(runs).toContain('bun run scripts/ci/envIsolationGuard.ts');
+    const envIsolationGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/envIsolationGuard.ts');
+    expect(envIsolationGate?.job).toBe('unit-test');
+    expect(envIsolationGate?.mustPrecede).toEqual(['bun run test:unit']);
+    expect(GATE_STEPS.length).toBe(14);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -120,12 +126,13 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 十三条门禁全部定位成功（unit-test 十一条 + integration-test 一条 + python-test 一条）
+    // 十四条门禁全部定位成功（unit-test 十二条 + integration-test 一条 + python-test 一条）
     expect(result.positions.map((p) => p.rule.job)).toEqual([
       'unit-test',
       'unit-test',
       'integration-test',
       'python-test',
+      'unit-test',
       'unit-test',
       'unit-test',
       'unit-test',
@@ -404,5 +411,29 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const phiAuditMovedResult = checkCiGateText(phiAuditMoved);
     expect(phiAuditMovedResult.ok).toBe(false);
     expect(phiAuditMovedResult.problems.join('\n')).toContain('之前');
+
+    // 反证 25（S49-C1）：删掉环境隔离前置断言 step —— 存在性必须报错（r67 的写库面不得悄悄消失）
+    const envGuardRemoved = REAL_CI.replace(
+      /\n {6}- name: 环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）\n {8}run: bun run scripts\/ci\/envIsolationGuard\.ts\n/,
+      '\n',
+    );
+    const envGuardRemovedResult = checkCiGateText(envGuardRemoved);
+    expect(envGuardRemovedResult.ok).toBe(false);
+    expect(envGuardRemovedResult.problems.join('\n')).toContain('envIsolationGuard.ts');
+
+    // 反证 26（S49-C1）：环境隔离 step 加 continue-on-error / 挪到 `bun run test:unit` 之后 —— 都必须失败
+    const envGuardTolerated = REAL_CI.replace(
+      'run: bun run scripts/ci/envIsolationGuard.ts',
+      'continue-on-error: true\n        run: bun run scripts/ci/envIsolationGuard.ts',
+    );
+    expect(checkCiGateText(envGuardTolerated).problems.join('\n')).toContain('continue-on-error');
+
+    const envGuardMoved = REAL_CI.replace(
+      /( *- name: 环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）\n *run: bun run scripts\/ci\/envIsolationGuard\.ts\n)((?:.*\n)*? *- name: 运行后端单元测试\n *run: bun run test:unit\n)/,
+      '$2$1',
+    );
+    const envGuardMovedResult = checkCiGateText(envGuardMoved);
+    expect(envGuardMovedResult.ok).toBe(false);
+    expect(envGuardMovedResult.problems.join('\n')).toContain('之前');
   });
 });

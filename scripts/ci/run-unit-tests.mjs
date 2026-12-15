@@ -100,6 +100,28 @@ function resolveBun() {
   return null;
 }
 
+/**
+ * [env-isolation] 显式清洗：构造一个不含任何 DB 地址的子进程环境。
+ * 与 `scripts/ci/envIsolation.ts` 的 `sanitizeChildEnv()` 保持同一口径：
+ *  - 置空 `DATABASE_URL`（空串而非 delete：让「忘了判空」的代码立刻拿到空串而不是父进程值）；
+ *  - 摘除 `PG_FALLBACK_KEYS`（PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD）；
+ *  - 打 `GATE_ENV_SANITIZED=1`（编排器与 `src/db/pool.ts` 的 fail-closed 判定都认这个标记）；
+ *  - 测试进程统一 `AUDIT_STORE=memory` + `DEMO_MODE=1`。
+ */
+const PG_FALLBACK_KEYS = ['PGHOST', 'PGPORT', 'PGDATABASE', 'PGUSER', 'PGPASSWORD'];
+const ENV_SANITIZED_MARKER = 'GATE_ENV_SANITIZED';
+
+export function buildIsolatedEnv(parentEnv) {
+  const child = { ...parentEnv };
+  delete child.TEST_DATABASE_URL;
+  child.DATABASE_URL = '';
+  for (const key of PG_FALLBACK_KEYS) delete child[key];
+  child.AUDIT_STORE = 'memory';
+  child.DEMO_MODE = '1';
+  child[ENV_SANITIZED_MARKER] = '1';
+  return child;
+}
+
 function parseSummary(stdout) {
   const pick = (re) => {
     const m = stdout.match(re);
@@ -150,6 +172,13 @@ function main() {
   const failures = [];
   const startedAt = Date.now();
 
+  // [env-isolation] 显式清洗（S49-C1 / r68）：不依赖进程继承，自己把 DB 地址摘干净再交给 bun。
+  // r67 已取证：`bun test` 会自动载入 `.env` 里的 DATABASE_URL，单测因此连到院内主库
+  // `jlmedaios` 并写入 809 行 audit.events。故此处**无条件**置空 DATABASE_URL、摘掉全部 PG* 回退键，
+  // 并给测试进程打上 GATE_ENV_SANITIZED=1 + AUDIT_STORE=memory + DEMO_MODE=1。
+  // 若将来有人新增测试需要真实库，必须走独立库并显式传 TEST_DATABASE_URL，不得恢复继承。
+  const childEnv = buildIsolatedEnv(process.env);
+
   chunks.forEach((batch, index) => {
     const label = `[run-unit-tests] ${index + 1}/${chunks.length} (${batch.length} files)`;
     // 必须带 "./" 前缀：Bun 1.2.x 对不带前缀的位置参数按「子串过滤器」处理（会全仓扫描
@@ -159,6 +188,7 @@ function main() {
       encoding: 'utf8',
       maxBuffer: 256 * 1024 * 1024,
       windowsHide: true,
+      env: childEnv,
     });
     const stdout = res.stdout ?? '';
     const stderr = res.stderr ?? '';

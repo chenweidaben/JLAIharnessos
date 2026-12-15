@@ -26,6 +26,66 @@ export type DbExecutor = postgres.ISql<any>;
 let _sql: Sql | null = null;
 let _shuttingDown = false;
 
+/** 显式放开「无 DATABASE_URL 时按 PG* 拼装」的开关（默认关闭；仅本地联调可开） */
+export const DATABASE_URL_ALLOW_FALLBACK = 'DATABASE_URL_ALLOW_FALLBACK';
+
+/**
+ * 是否处于**必须 fail-closed**的语境（测试 / 门禁 / CI / 编排器已清洗 env）。
+ *
+ * 背景（r67 → r68，S48/S49）：`bun test` 会自动载入 `.env`，单测因此连到院内主库
+ * `jlmedaios` 并写入 809 行 `audit."events"`。当时挡住它的不是本文件的语义，
+ * 而是「实例在 5433、回退默认 5432」这个巧合 —— 这种靠运气的隔离不算隔离。
+ *
+ * 判定口径（任一命中即 fail-closed）：
+ *  - `GATE_ENV_SANITIZED=1`：编排器/单测执行器已显式清洗过 env；
+ *  - `NODE_ENV=test`、`BUN_TEST=1`：测试运行器语境；
+ *  - `AUDIT_STORE=memory` 或 `DEMO_MODE=1`：测试 preload（`tests/support/testEnv.ts`）已声明不落库；
+ *  - `CI=true` / `GITHUB_ACTIONS=true`：CI 语境，绝不允许猜库名。
+ */
+export function isFailClosedContext(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): boolean {
+  if (env.GATE_ENV_SANITIZED === '1') return true;
+  if (env.NODE_ENV === 'test') return true;
+  if (env.BUN_TEST === '1') return true;
+  if (env.AUDIT_STORE === 'memory' || env.DEMO_MODE === '1') return true;
+  if (env.CI === 'true' || env.GITHUB_ACTIONS === 'true') return true;
+  return false;
+}
+
+/**
+ * 隔离语境下的「拒绝型」客户端：任何一次查询/事务/工具方法调用都抛错，
+ * **但它不指向任何具体库名**（没有 host、没有 database、没有端口）。
+ *
+ * 为什么是「用时抛」而不是「建池时抛」：全仓有十余个 repository 在**模块顶层**就
+ * `const db = getDb()`（只建句柄、不连库）。若在建池时就抛，任何 import 到这些模块的
+ * 单测都会在加载阶段炸掉（实测 6 个文件受影响）—— 那是把「代码组织方式」当成事故处理。
+ * 拒绝型客户端让「建句柄」保持无副作用，而**真正要连库/写库时**一律抛错，
+ * 语义上仍是不许回退、不许猜测库名。
+ */
+const _refusingClients = new WeakSet<object>();
+
+function isRefusingClient(sql: Sql): boolean {
+  return _refusingClients.has(sql);
+}
+
+function createRefusingClient(message: string): Sql {
+  const boom = (): never => {
+    throw new Error(message);
+  };
+  const target = (() => boom()) as unknown as Sql;
+  const proxy = new Proxy(target, {
+    apply: () => boom(),
+    get: (_target, prop) => {
+      // `then` 必须返回 undefined：否则 `await getDb()` 会被当成 thenable 触发拒绝
+      if (prop === 'then') return undefined;
+      return boom();
+    },
+  });
+  _refusingClients.add(proxy);
+  return proxy;
+}
+
 function createClient(): Sql {
   const url = process.env.DATABASE_URL;
   const max = Number(process.env.PG_POOL_MAX ?? 10);
@@ -46,17 +106,38 @@ function createClient(): Sql {
   if (url) {
     return postgres(url, base);
   }
+  // [env-isolation] fail-closed（S49-C1 / r68）：隔离语境下缺 url 一律拒绝，
+  // 绝不回退到任何具体库名（曾经这里回退 `PGDATABASE ?? 'jlmedaios'`，正是 r67 写库事故的隐身入口）。
+  if (isFailClosedContext()) {
+    return createRefusingClient(
+      '[env-isolation] fail-closed：隔离语境（测试/门禁/CI 或已清洗 env）下缺少 DATABASE_URL，拒绝连到任何具体库名、也拒绝回退；' +
+        '请显式注入 DATABASE_URL（测试请指向独立库或 AUDIT_STORE=memory）',
+    );
+  }
   // 生产环境禁止回落到本地默认主机/账号/口令；必须显式注入 DATABASE_URL
   if ((process.env.NODE_ENV ?? 'development') === 'production') {
     throw new Error('[db] 生产环境必须配置 DATABASE_URL 环境变量，禁止回退本地默认账号口令');
   }
+  // 非隔离语境的本地联调：仍需显式开闸（`DATABASE_URL_ALLOW_FALLBACK=1`）**且**把 PG* 给全，
+  // 缺任何一项都抛错 —— 不再有任何「猜一个库名」的默认值。
+  if (process.env[DATABASE_URL_ALLOW_FALLBACK] !== '1') {
+    throw new Error(
+      `[db] 缺少 DATABASE_URL；如确需按 PG* 拼装（仅本地联调），请显式设置 ${DATABASE_URL_ALLOW_FALLBACK}=1 并给全 PGHOST/PGDATABASE/PGUSER`,
+    );
+  }
+  const missing = (['PGHOST', 'PGDATABASE', 'PGUSER'] as const).filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    throw new Error(
+      `[db] 已设置 ${DATABASE_URL_ALLOW_FALLBACK}=1，但缺少 ${missing.join('、')}；拒绝猜测任何具体库名`,
+    );
+  }
   return postgres({
     ...base,
-    host: process.env.PGHOST ?? 'localhost',
+    host: process.env.PGHOST,
     port: Number(process.env.PGPORT ?? 5432),
-    database: process.env.PGDATABASE ?? 'jlmedaios',
-    username: process.env.PGUSER ?? 'postgres',
-    password: process.env.PGPASSWORD ?? 'postgres',
+    database: process.env.PGDATABASE,
+    username: process.env.PGUSER,
+    password: process.env.PGPASSWORD ?? '',
   });
 }
 
@@ -97,7 +178,7 @@ export async function withTx<T>(fn: (tx: TransactionSql) => Promise<T>): Promise
 export async function closeDb(): Promise<void> {
   _shuttingDown = true;
   if (_sql) {
-    await _sql.end({ timeout: 5 });
+    if (!isRefusingClient(_sql)) await _sql.end({ timeout: 5 });
     _sql = null;
   }
 }
@@ -117,7 +198,8 @@ export function _resetDbForTest(): void {
  */
 export async function closeDbForTest(): Promise<void> {
   if (_sql) {
-    await _sql.end({ timeout: 5 });
+    // 拒绝型客户端没有建立过任何物理连接，end() 只会触发拒绝语义，故直接跳过
+    if (!isRefusingClient(_sql)) await _sql.end({ timeout: 5 });
     _sql = null;
   }
   _shuttingDown = false;

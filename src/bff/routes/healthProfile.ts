@@ -49,6 +49,7 @@ import {
   resolveHealthProfileSource,
 } from '../agents/healthProfileSource.js';
 import { requirePermissionCode } from '../middleware/auth.js';
+import { evaluatePhiNarrowing, resolvePhiNarrowingMode } from '../agents/profilePhiNarrowing.js';
 import { HEALTH_PROFILE_PERMISSIONS } from '../permissions.js';
 import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types.js';
 
@@ -161,6 +162,28 @@ function recordProfileAccess(
 const SOURCE_ENDPOINT_PATH = '/api/v1/patient-profile/source';
 const TRANSPORT_ENDPOINT_PATH = '/api/v1/patient-profile/transport';
 
+/**
+ * S49-C3（r68）：PHI 收窄追加闸 —— 在 `patient_profile:read` 码门禁**通过之后**再判一次。
+ *
+ * 默认 `off`：直接返回 null（**现状一字不变**，`permissions:['*']` 的 admin 仍可读）。
+ * 三种收窄模式（`explicit-code` / `admin-phi-role` / `step-up-confirm`）由
+ * `MEDMUSE_PROFILE_PHI_NARROWING` 显式打开，未知值一律回落 `off`；判定全部在
+ * `agents/profilePhiNarrowing.ts` 的纯函数里完成，本函数只负责把拒绝翻成 HTTP 403。
+ *
+ * 本轮只接主读端点（`GET /api/v1/patient-profile/:patientRef`）—— 其余端点（source/transport/
+ * authz-metrics/snapshot）在模式拍板后同步接线，未接线前仍由既有码门禁负责（现状）。
+ */
+function denyPhiNarrowing(c: Ctx): Response | null {
+  const decision = evaluatePhiNarrowing({
+    mode: resolvePhiNarrowingMode(),
+    subject: { roles: c.user?.roles ?? [], permissions: c.user?.permissions ?? [] },
+    code: HEALTH_PROFILE_PERMISSIONS.READ,
+    stepUpConfirmed: false,
+  });
+  if (decision.allowed) return null;
+  return json(fail(ErrorCode.FORBIDDEN, `PHI 收窄拒绝[${decision.mode}]：${decision.reason}`, c.traceId), 403);
+}
+
 /** S45-C2：权限判定可观测端点（只读；同一 PHI 权限码，不新立码以保单一来源） */
 export const AUTHZ_METRICS_ENDPOINT_PATH = '/api/v1/patient-profile/authz-metrics';
 
@@ -205,6 +228,20 @@ export const healthProfileRoutes: RouteDef[] = [
           mappingMode: 'off',
         });
         return denied;
+      }
+
+      // S49-C3：码门禁通过后追加 PHI 收窄判定（默认 off → 恒 null，现状不变）
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordProfileAccess(c, {
+          patientRef: c.params.patientRef ?? '',
+          outcome: 'PERMISSION_DENIED',
+          occurredAt: new Date().toISOString(),
+          asOf: '',
+          source: 'unknown',
+          mappingMode: 'off',
+        });
+        return narrowed;
       }
 
       const patientRef = c.params.patientRef?.trim() ?? '';

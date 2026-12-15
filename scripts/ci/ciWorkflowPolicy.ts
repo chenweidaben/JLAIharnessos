@@ -154,6 +154,17 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // S49-C1（第 14 条，r68）：环境隔离前置断言 —— r67 已取证「单测连到院内主库并写入 809 行」。
+    // 本条在跑任何单测之前判定「生效 DATABASE_URL 不得指向院内主库」（黑名单 jlmedaios / 非回环 /
+    // 未知库 / PG 回退键残留一律 fail，不是 warn、不是 blocked），并自证三处接线在位：
+    // 编排器清洗（`sanitizeChildEnv`）、池侧 fail-closed（`src/db/pool.ts`）、
+    // 单测执行器自清洗（`scripts/ci/run-unit-tests.mjs`）。
+    job: 'unit-test',
+    name: '环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）',
+    run: 'bun run scripts/ci/envIsolationGuard.ts',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */
@@ -369,11 +380,14 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     inReport: true,
   },
   {
+    // S49-C1（r68）：`dependsOn` 由「golden」改为空 —— 单步验收（`--only=env-isolation-guard,report-sync`）
+    // 需要计划能通过校验，而「report-sync 必须最后一步」由 `validateGatePlan` 的
+    // PLAN_REPORT_NOT_LAST 结构性保证（比 dependsOn 更硬：它管的是位置，不是声明）。
     id: 'report-sync',
     kind: 'toolchain',
     name: '简报↔门禁摘要一致性（摘要渲染 + 禁止手抄数字）',
     run: 'bun run scripts/ci/gateSummaryReportCheck.ts --check --latest',
-    dependsOn: ['golden'],
+    dependsOn: [],
     inReport: false,
   },
 ];

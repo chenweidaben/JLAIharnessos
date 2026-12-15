@@ -117,10 +117,10 @@ function summaryCodes(raw: unknown): string[] {
 describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
   const base = buildGatePlan({ context: context() });
 
-  it('注册表里的 13 条门禁逐字派生自 GATE_STEPS（不存在第二份命令清单）', () => {
+  it('注册表里的 14 条门禁逐字派生自 GATE_STEPS（不存在第二份命令清单）', () => {
     const gateRules = GATE_PIPELINE_STEPS.filter((rule) => rule.kind === 'gate');
     expect(gateRules.length).toBe(GATE_STEPS.length);
-    expect(gateRules.length).toBe(13);
+    expect(gateRules.length).toBe(14);
     expect(gateRules.map((rule) => rule.id)).toEqual(
       GATE_STEPS.map((_, index) => `gate-${index + 1}`),
     );
@@ -130,12 +130,12 @@ describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
     }
   });
 
-  it('合法计划零 problem：13 门禁升序、report-sync 末位、3 条 env 阻塞带原因、第 9 条自动取真实区间', () => {
+  it('合法计划零 problem：14 门禁升序、report-sync 末位、3 条 env 阻塞带原因、第 9 条自动取真实区间', () => {
     expect(validateGatePlan(base)).toEqual([]);
     const gateIndexes = base.steps
       .filter((step) => step.kind === 'gate')
       .map((step) => Number(step.id.slice('gate-'.length)));
-    expect(gateIndexes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
+    expect(gateIndexes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     expect(base.steps[base.steps.length - 1].id).toBe('report-sync');
     const blocked = base.steps.filter((step) => step.blocked);
     expect(blocked.map((step) => step.id)).toEqual(['java-monolith-it', 'monolith-mvn-test', 'pg-integration']);
@@ -223,6 +223,39 @@ describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
   it('反证：--only 少带依赖 → PLAN_DEP_SKIPPED（不许只跑一条门禁却假装全绿）', () => {
     const only = buildGatePlan({ context: context(), only: ['gate-9', 'report-sync'] });
     expect(codes(only)).toContain('PLAN_DEP_SKIPPED');
+  });
+
+  it('S49-C1：第 14 条（环境隔离）排在所有测试型步骤之前，且单步验收路径可通', () => {
+    // 1) 位置不变式：环境隔离断言必须比任何「会连库/开连接」的步骤更早
+    const indexOf = (id: string): number => base.steps.findIndex((step) => step.id === id);
+    const guardIndex = indexOf('gate-14');
+    expect(guardIndex).toBeGreaterThanOrEqual(0);
+    for (const later of ['unit-full', 'web-vitest-profile', 'pytest', 'mvn-compile', 'golden']) {
+      expect(guardIndex, `第 14 条必须早于 ${later}`).toBeLessThan(indexOf(later));
+    }
+
+    // 2) 单步实跑（②）的可用路径：`--only=typecheck-root,gate-14,report-sync` 必须零 problem。
+    //    注册表的硬规则是「每条门禁都依赖 typecheck-root」（不许跳过类型检查直接跑门禁），
+    //    因此单步验收必须带上 typecheck-root —— 它只跑 tsc，**不触发任何测试**，
+    //    与「跑 guard 之前不得有测试进程」的要求不冲突。
+    const singleStep = buildGatePlan({ context: context(), only: ['typecheck-root', 'gate-14', 'report-sync'] });
+    expect(validateGatePlan(singleStep)).toEqual([]);
+    expect(singleStep.steps.filter((step) => !step.filteredOut).map((step) => step.id)).toEqual([
+      'typecheck-root',
+      'gate-14',
+      'report-sync',
+    ]);
+    // 减配反证：只带 gate-14 + report-sync 会被 PLAN_DEP_SKIPPED 拒绝（缺 typecheck-root 前置）
+    const missingDep = buildGatePlan({ context: context(), only: ['gate-14', 'report-sync'] });
+    expect(codes(missingDep)).toContain('PLAN_DEP_SKIPPED');
+
+    // 3) report-sync 的依赖显式为空，但「必须是最后一步」这条结构约束仍在（走 PLAN_REPORT_NOT_LAST 反证）
+    expect(stepById(base, 'report-sync').dependsOn).toEqual([]);
+  });
+
+  it('反证：把第 14 条提到最前面 → PLAN_ORDER_VIOLATION（门禁序号必须升序，不许插队）', () => {
+    const tampered = moveStep(base, 'gate-14', 0);
+    expect(codes(tampered)).toContain('PLAN_ORDER_VIOLATION');
   });
 
   it('reason 码全集登记齐全（新增码必须同时登记到 GATE_PLAN_PROBLEM_CODES）', () => {

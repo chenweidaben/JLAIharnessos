@@ -180,6 +180,14 @@ jobs:
       # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 13 条。
       - name: PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码）
         run: bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check
+      # S49-C1（第 14 条，r68）：环境隔离前置断言 —— r67 已取证「单测连到院内主库并写入 809 行
+      # audit.events（seq 2895–3703）」。本条在跑任何单测之前判定生效 DATABASE_URL：
+      # 命中黑名单（jlmedaios）/ 非回环主机 / 未知库 / PG 回退键残留一律失败，**不是 warn、不是 blocked**；
+      # 同时自证三处接线在位（编排器清洗、pool.ts fail-closed、run-unit-tests.mjs 自清洗）。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 14 条。
+      - name: 环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）
+        run: bun run scripts/ci/envIsolationGuard.ts
       - name: 运行后端单元测试
         run: bun run test:unit
 
