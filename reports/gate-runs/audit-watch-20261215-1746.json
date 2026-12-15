@@ -1,0 +1,11 @@
+{
+  "schema": "audit-watch/v1",
+  "generatedAt": "2026-12-15T17:46:28.146Z",
+  "head": "8faf7d2cee2a1777d958b93ce06d8387481e60da",
+  "branch": "consult-agent-m86",
+  "target": "postgres://***@127.0.0.1:5433/jlmedaios",
+  "psqlBin": "C:\\postgres\\pgsql\\bin\\psql.exe",
+  "baselineSeq": 3703,
+  "baselineOk": true,
+  "baselineDetail": "max(seq)=3703"
+}
