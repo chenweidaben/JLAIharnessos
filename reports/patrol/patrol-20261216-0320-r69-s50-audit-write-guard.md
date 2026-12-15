@@ -211,4 +211,19 @@ r67 红线（单测连真库写入 809 行 `audit.events`）的处置，本轮�
 
 ## 13. 三端 SHA
 
-（提交后回填）
+本轮四笔追加提交（无 `--amend`、无强推、ff 推送）：
+
+| 序 | 提交 | 内容 |
+| --- | --- | --- |
+| 1 | `f70a889ecf722332d9ea5129f06380e80291ef3f` | C1 审计写目标守卫 + 四条写路径接线 + 12 例单测 |
+| 2 | `3f220368accf9860c3026ec59e539f551765ef04` | C3 PHI 收窄五端点接线 + off 对拍 fixture 与 31 例单测 |
+| 3 | `fbef668f49e663c0d71667d15a3d3b4e8e087299` | C2 环境解封手册 + 本简报 + 验收门禁摘要 |
+| 4 | `2e46ebf8d3ae8188c1f0d6c86782a93f33a49fde` | 验收跑看门狗基线快照 |
+
+三端逐字核对（`git rev-parse HEAD` 与 `git ls-remote <remote> refs/heads/consult-agent-m86` 的 40 位 SHA 直接比对）：
+
+- local = `2e46ebf8d3ae8188c1f0d6c86782a93f33a49fde`
+- origin（`git@gitcode.com:weixin_46642356/JLMEDAIOS.git`）= `2e46ebf8d3ae8188c1f0d6c86782a93f33a49fde`
+- mirror（`git@ssh.github.com:chenweidaben/JLAIharnessos.git`）= `2e46ebf8d3ae8188c1f0d6c86782a93f33a49fde`
+- 三端一致：是（推送区间 `a6c2cb93..2e46ebf8`，两远端均报 fast-forward）。`heagentos` 未推。
+
