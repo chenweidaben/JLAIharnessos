@@ -115,7 +115,7 @@ web 侧下判（前端不宣称未证明的归属，计数为 0）；③ 403 在
 | 6 | `bun run scripts/ci/profileAccessLogCountCheck.ts --fixture` | **exit 0** 事件 3 条 = 期望 3 条 |
 | 7 | `bun run scripts/ci/healthProfileContractCompat.ts --check` | **exit 0** 兼容（surfaces=10 enums=15 semantics=19） |
 | 8 | `bun run scripts/ci/healthProfileInvariantSmoke.ts` | **exit 0**，**14 项全 PASS**，externalRequests=0，耗时 0.19s |
-| 9 | `bun run scripts/ci/healthProfileContractBaselineSync.ts --range=c5773d70..HEAD` | **exit 0**（提交 0 个、产物变更 0，配对 skip） |
+| 9 | `bun run scripts/ci/healthProfileContractBaselineSync.ts --range=c5773d70..3eb63b8c` | **exit 0**（提交 2 个、产物变更 0、生成器变更 0，配对 skip） |
 | 10 | `bun run scripts/ci/healthProfilePiiScan.ts --check` | **exit 0** 扫描 39 文件、违规 0、白名单 0 |
 | 11 | `bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check` | **exit 0** 场景 11 个全部符合、networkUsed=false |
 | 12 | `bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check` | **exit 0** 场景 15 个全绿、结果码 11 个全覆盖 |
@@ -164,16 +164,23 @@ web 侧下判（前端不宣称未证明的归属，计数为 0）；③ 403 在
 
 ### 三端实测回填
 
-| 端 | ref | SHA |
-| --- | --- | --- |
-| HEAD（本地） | consult-agent-m86 | 待回填 |
-| origin（gitcode） | refs/heads/consult-agent-m86 | 待回填 |
-| mirror（github） | refs/heads/consult-agent-m86 | 待回填 |
+| 端 | ref | SHA | 取证方式 |
+| --- | --- | --- | --- |
+| 起点（r64 收口） | consult-agent-m86 | `c5773d70127b43f5190b86419ec29509a81ca4cb` | 开轮 `git rev-parse HEAD` |
+| 代码+文档提交后 HEAD | consult-agent-m86 | `dd355037fd61b9f26c40fc8c58c7f637924527a7` | `git log -1 --format=%H` |
+| 简报提交后 HEAD | consult-agent-m86 | `3eb63b8cc9a987356ecc50772a3d562229375427` | 同上 |
+| origin（gitcode） | refs/heads/consult-agent-m86 | `3eb63b8cc9a987356ecc50772a3d562229375427` | `git ls-remote` |
+| mirror（github） | refs/heads/consult-agent-m86 | `3eb63b8cc9a987356ecc50772a3d562229375427` | `git ls-remote` |
+
+推送实测（ff，非强推）：`c5773d70..3eb63b8c consult-agent-m86 -> consult-agent-m86`（两个远端同一区间）；两笔后三端逐字一致。
+
+第 3 笔（本表回填）自身 SHA 无法自指，按惯例由下一轮 r66 开轮用 `git rev-parse HEAD` + `git ls-remote` 复核；
+本轮回填只提交本文件，不触碰代码。
 
 ### 提交链（本轮新增）
 
 | 顺序 | 提交 | 内容 |
 | --- | --- | --- |
-| 1 | 待回填 | S46-C1/C2/C3 代码 + 文档（合成源、对拍、smoke 14 项、页面级端到端、前端码常量、design §10.5、runbook 新节） |
-| 2 | 待回填 | r65 简报（本文件） |
-| 3 | 待回填 | 三端 SHA 回填（本表） |
+| 1 | `dd355037` | S46-C1/C2/C3 代码 + 文档（合成源、对拍、smoke 14 项、页面级端到端、前端码常量、design §10.5、runbook 新节） |
+| 2 | `3eb63b8c` | r65 简报（本文件） |
+| 3 | 本文件回填提交 | 三端 SHA 回填（本表） |
