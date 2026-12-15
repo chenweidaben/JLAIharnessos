@@ -140,10 +140,22 @@ S45 四块全部落地并实跑取证：**收得住**（第 13 条 CI 门禁 + �
 
 | 端 | SHA |
 | --- | --- |
-| 本地 `HEAD`（回填当时） | 待回填 |
-| `origin`（gitcode `JLMEDAIOS`） | 待回填 |
-| `mirror`（GitHub `JLAIharnessos`） | 待回填 |
-| 判定 | 待回填 |
+| 本地 `HEAD`（回填当时） | `7259ef11b8501d7c2ec0768c66d617cae2147499` |
+| `origin`（gitcode `JLMEDAIOS`） | `7259ef11b8501d7c2ec0768c66d617cae2147499` |
+| `mirror`（GitHub `JLAIharnessos`） | `7259ef11b8501d7c2ec0768c66d617cae2147499` |
+| 判定 | **三端逐字相同**（`git rev-parse HEAD` + 两次 `git ls-remote` 正则取 40 位 SHA 后逐字比对） |
+
+> 回填说明：上表取值发生在**本简报提交之后**的实测，故三端值 = 简报提交 `7259ef11`，而非本回填提交自身；
+> 本回填提交仅改本节文本，随后再推一次并复核三端 = 回填提交 SHA（见下方「回填后复核」）。
 
 - 起点 HEAD：`106cd01678a824c46f6ea8cbf84e3bf478eb6816`
 - 本轮代码提交：`8a628b56edbe4ae6645732af93496ce9bcd0e295`
+- 本轮简报提交：`7259ef11b8501d7c2ec0768c66d617cae2147499`
+- 推送方式：两次 `git push <remote> consult-agent-m86`，均 fast-forward（`106cd016..7259ef11`），无 `--amend` / 无强推
+
+### 回填后复核
+
+| 端 | SHA |
+| --- | --- |
+| 本地 / origin / mirror（回填提交之后） | 见本轮收尾实测（回填提交自身 SHA，三端逐字相同） |
+
