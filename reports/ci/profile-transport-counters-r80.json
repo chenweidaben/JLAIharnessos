@@ -1,0 +1,1418 @@
+{
+  "report": "profile-transport-counters-r80",
+  "generatedAt": "2026-12-16T10:08:01.073Z",
+  "runner": {
+    "script": "scripts/ci/profileTransportCountersE2E.ts",
+    "bun": "v22.6.0",
+    "platform": "win32",
+    "repoRoot": "D:\\jianlan-repos\\JLAIharnessos"
+  },
+  "git": {
+    "branch": "consult-agent-m86",
+    "head": "c335d695465c8a18ca2431198f52715bf0aab95b"
+  },
+  "topology": {
+    "bffProcess": "spawn(C:\\Users\\lenovo\\.bun\\bin\\bun.exe, ['run', 'src/bff/server.ts'])",
+    "mockFhir": "node:http loopback server（部分场景用裸 node:net socket 手写 HTTP 响应）；脚本内装配，随机端口",
+    "loopbackHosts": [
+      "127.0.0.1"
+    ],
+    "externalRequests": 0,
+    "jlmedaiosConnections": 0,
+    "note": "所有 HTTP 目标均由脚本从 127.0.0.1 随机端口构造；DATABASE_URL 置空、审计后端内存、Redis/LLM/HIS 配置已摘除"
+  },
+  "envContract": {
+    "readTimeoutEnv": "PROFILE_READ_TIMEOUT_MS",
+    "sourceEnv": "HEALTH_PROFILE_SOURCE",
+    "fhirBaseEnv": "FHIR_GATEWAY_BASE_URL",
+    "maxBodyBytes": 8388608,
+    "maxPaginationHops": 3
+  },
+  "scenarios": [
+    {
+      "scenario": "status-429-throttled",
+      "caseId": "c-429",
+      "bffPid": 42364,
+      "bffPort": 57885,
+      "mockPort": 57884,
+      "bootMs": 6307,
+      "mockRequests": 2,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:57885  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:57885/api/v1/patient-profile/P100001 200 59ms [trc_mxpyv2jb_hn04ac]",
+        "GET http://127.0.0.1:57885/api/v1/patient-profile/transport 200 3ms [trc_mxpyv2l0_u6ys6s]",
+        "GET http://127.0.0.1:57885/api/v1/patient-profile/P100001 503 6ms [trc_mxpyv2l4_kd0xom]",
+        "GET http://127.0.0.1:57885/api/v1/patient-profile/transport 200 2ms [trc_mxpyv2la_8phwf5]"
+      ]
+    },
+    {
+      "scenario": "redirect-rejected",
+      "caseId": "c-redirect",
+      "bffPid": 39440,
+      "bffPort": 57927,
+      "mockPort": 57926,
+      "bootMs": 5903,
+      "mockRequests": 2,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:57927  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:57927/api/v1/patient-profile/P100001 200 54ms [trc_mxpyv7js_y6lpza]",
+        "GET http://127.0.0.1:57927/api/v1/patient-profile/transport 200 3ms [trc_mxpyv7lb_tvvpus]",
+        "GET http://127.0.0.1:57927/api/v1/patient-profile/P100001 500 6ms [trc_mxpyv7lf_s2brjk]",
+        "GET http://127.0.0.1:57927/api/v1/patient-profile/transport 200 2ms [trc_mxpyv7ln_w2gmzr]"
+      ]
+    },
+    {
+      "scenario": "body-too-large",
+      "caseId": "c-body-large",
+      "bffPid": 42836,
+      "bffPort": 57962,
+      "mockPort": 57961,
+      "bootMs": 5946,
+      "mockRequests": 2,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:57962  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:57962/api/v1/patient-profile/P100001 200 62ms [trc_mxpyvcly_1z24lq]",
+        "GET http://127.0.0.1:57962/api/v1/patient-profile/transport 200 3ms [trc_mxpyvcnq_c1t9sm]",
+        "GET http://127.0.0.1:57962/api/v1/patient-profile/P100001 500 119ms [trc_mxpyvcnv_8juysl]",
+        "GET http://127.0.0.1:57962/api/v1/patient-profile/transport 200 3ms [trc_mxpyvcrd_pemc4r]"
+      ]
+    },
+    {
+      "scenario": "pagination-hops-limit",
+      "caseId": "c-pagination",
+      "bffPid": 41548,
+      "bffPort": 52428,
+      "mockPort": 52427,
+      "bootMs": 6518,
+      "mockRequests": 5,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:52428  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:52428/api/v1/patient-profile/P100001 200 54ms [trc_mxpyvi74_pqvml4]",
+        "GET http://127.0.0.1:52428/api/v1/patient-profile/transport 200 3ms [trc_mxpyvi8o_nl6053]",
+        "GET http://127.0.0.1:52428/api/v1/patient-profile/P100001 500 9ms [trc_mxpyvi8s_5jsfq2]",
+        "GET http://127.0.0.1:52428/api/v1/patient-profile/transport 200 2ms [trc_mxpyvi93_y4rwjs]"
+      ]
+    },
+    {
+      "scenario": "read-timeout",
+      "caseId": "c-timeout",
+      "bffPid": 3468,
+      "bffPort": 52473,
+      "mockPort": 52472,
+      "bootMs": 6319,
+      "mockRequests": 2,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:52473  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:52473/api/v1/patient-profile/P100001 200 55ms [trc_mxpyvnk7_61dn2s]",
+        "GET http://127.0.0.1:52473/api/v1/patient-profile/transport 200 3ms [trc_mxpyvnls_meycd3]",
+        "GET http://127.0.0.1:52473/api/v1/patient-profile/P100001 503 206ms [trc_mxpyvnlw_qwkbcq]",
+        "GET http://127.0.0.1:52473/api/v1/patient-profile/transport 200 2ms [trc_mxpyvnrr_6ccs72]"
+      ]
+    },
+    {
+      "scenario": "source-mid-close",
+      "caseId": "c-mid-close",
+      "bffPid": 15892,
+      "bffPort": 52512,
+      "mockPort": 52511,
+      "bootMs": 5594,
+      "mockRequests": 2,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:52512  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:52512/api/v1/patient-profile/P100001 200 49ms [trc_mxpyvsh8_mocllj]",
+        "GET http://127.0.0.1:52512/api/v1/patient-profile/transport 200 3ms [trc_mxpyvsim_ccp23n]",
+        "GET http://127.0.0.1:52512/api/v1/patient-profile/P100001 503 3019ms [trc_mxpyvsip_70oe7a]",
+        "GET http://127.0.0.1:52512/api/v1/patient-profile/transport 200 2ms [trc_mxpyvuut_79kjyg]"
+      ]
+    },
+    {
+      "scenario": "source-mid-close-partial-body",
+      "caseId": "c-mid-close-partial",
+      "bffPid": 28964,
+      "bffPort": 52550,
+      "mockPort": 52549,
+      "bootMs": 5046,
+      "mockRequests": 2,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:52550  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:52550/api/v1/patient-profile/P100001 200 138ms [trc_mxpyvz7o_48st5j]",
+        "GET http://127.0.0.1:52550/api/v1/patient-profile/transport 200 10ms [trc_mxpyvzbn_idirpx]",
+        "GET http://127.0.0.1:52550/api/v1/patient-profile/P100001 503 40ms [trc_mxpyvzcc_djupv2]",
+        "GET http://127.0.0.1:52550/api/v1/patient-profile/transport 200 2ms [trc_mxpyvzdq_eszo6p]"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "c-429",
+      "scenario": "status-429-throttled",
+      "title": "上游 429 + Retry-After + OperationOutcome(throttled)：status429 +1，lastErrorCode=PROFILE_READ_CONNECTION，客户端 503/CONNECTION",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:18.197Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 1,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 642,
+        "lastErrorCode": "PROFILE_READ_CONNECTION",
+        "lastRequestAt": "2026-12-16T10:07:18.234Z"
+      },
+      "expectedDelta": {
+        "requests": 1,
+        "status429": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 1,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 115
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "delta.status429",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 503,
+          "observed": 503,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "CONNECTION",
+          "observed": "CONNECTION",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_CONNECTION",
+          "observed": "PROFILE_READ_CONNECTION",
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": "throttled",
+          "observed": "throttled",
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "throttled",
+          "observed": "throttled",
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 503,
+        "reasonTag": "CONNECTION",
+        "businessCode": "50300",
+        "message": "画像快照生成失败[CONNECTION]：画像数据源连接不可用"
+      },
+      "lastErrorCode": "PROFILE_READ_CONNECTION",
+      "lastOperationOutcomeCode": "throttled",
+      "evidenceBucketsCodes": {
+        "throttled": 2
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:226-230（429 → status429+1，本地映射码 throttled 入桶）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:258-265（FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE：rate-limited→throttled）",
+        "src/bff/agents/healthProfileFhirTransport.ts:295-311（FHIR_HTTP_STATUS_TO_CODE[429]=PROFILE_READ_CONNECTION）",
+        "src/bff/agents/healthProfileSourcePort.ts:442-451（错误体 OperationOutcome 入证据码；权威错误码仍取状态映射）",
+        "src/bff/agents/healthProfileSource.ts:217-218,235-243（CONNECTION → 503）"
+      ],
+      "assertionPass": true,
+      "pass": true,
+      "negated": false,
+      "expectedRed": false,
+      "failureDetails": null
+    },
+    {
+      "id": "c-redirect",
+      "scenario": "redirect-rejected",
+      "title": "上游 302 + Location（同 loopback 另一路径）：redirectRejected +1，mock 仅收到 1 次请求（未跟随），客户端 500/QUERY",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:24.695Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 1,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": "PROFILE_READ_QUERY",
+        "lastRequestAt": "2026-12-16T10:07:24.725Z"
+      },
+      "expectedDelta": {
+        "requests": 1,
+        "redirectRejected": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 1,
+        "bodyTooLarge": 0,
+        "responseBytes": 0
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "delta.redirectRejected",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status429 unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 500,
+          "observed": 500,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "QUERY",
+          "observed": "QUERY",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_QUERY",
+          "observed": "PROFILE_READ_QUERY",
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "exception",
+          "observed": "exception",
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 500,
+        "reasonTag": "QUERY",
+        "businessCode": "50000",
+        "message": "画像快照生成失败[QUERY]：[health-profile-source] PROFILE_READ_QUERY: FHIR 网关返回重定向（HTTP 302）：http://127.0.0.1:57926/Patient/P100001/$everything（已禁止跟随）"
+      },
+      "lastErrorCode": "PROFILE_READ_QUERY",
+      "lastOperationOutcomeCode": null,
+      "evidenceBucketsCodes": {
+        "exception": 1
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransport.ts:193（redirect:error）",
+        "src/bff/agents/healthProfileFhirTransport.ts:201-207（3xx 主动判错，双保险）",
+        "src/bff/agents/healthProfileFhirTransport.ts:222-225（重定向 → redirect-rejected 计数）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:258-261（redirect-rejected→exception 入桶）",
+        "src/bff/agents/healthProfileSource.ts:231-232,244（QUERY → 500）"
+      ],
+      "assertionPass": true,
+      "pass": true,
+      "negated": false,
+      "expectedRed": false,
+      "failureDetails": null
+    },
+    {
+      "id": "c-body-large",
+      "scenario": "body-too-large",
+      "title": "流式响应体累计超 8MiB：bodyTooLarge +1，requests 仍 +1，其余不动；客户端 500/TRUNCATED",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:31.255Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 1,
+        "responseBytes": 527,
+        "lastErrorCode": "PROFILE_READ_LIMIT_EXCEEDED",
+        "lastRequestAt": "2026-12-16T10:07:31.293Z"
+      },
+      "expectedDelta": {
+        "requests": 1,
+        "bodyTooLarge": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 1,
+        "responseBytes": 0
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "delta.bodyTooLarge",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status429 unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 500,
+          "observed": 500,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "TRUNCATED",
+          "observed": "TRUNCATED",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_LIMIT_EXCEEDED",
+          "observed": "PROFILE_READ_LIMIT_EXCEEDED",
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "too-long",
+          "observed": "too-long",
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 500,
+        "reasonTag": "TRUNCATED",
+        "businessCode": "50000",
+        "message": "画像快照生成失败[TRUNCATED]：[health-profile-source] PROFILE_READ_LIMIT_EXCEEDED: FHIR 网关响应体超过上限 8388608 字节，已中止读取：http://127.0.0.1:57961/Patient/P100001/$everything"
+      },
+      "lastErrorCode": "PROFILE_READ_LIMIT_EXCEEDED",
+      "lastOperationOutcomeCode": null,
+      "evidenceBucketsCodes": {
+        "too-long": 1
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransport.ts:35（FHIR_HTTP_MAX_BODY_BYTES=8MiB）",
+        "src/bff/agents/healthProfileFhirTransport.ts:254-261（声明长度 / 流式累计先行判超限）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:267-274（body-too-large→too-long 入桶）",
+        "src/bff/agents/healthProfileSource.ts:219-220（LIMIT_EXCEEDED → TRUNCATED/500）"
+      ],
+      "assertionPass": true,
+      "pass": true,
+      "negated": false,
+      "expectedRed": false,
+      "failureDetails": null
+    },
+    {
+      "id": "c-pagination",
+      "scenario": "pagination-hops-limit",
+      "title": "Bundle.link[rel=next] 链撞 3 跳上限：hops=3、requests=4（首请求+3 跳），越限 PROFILE_READ_LIMIT_EXCEEDED，客户端 500/TRUNCATED",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:38.494Z"
+      },
+      "windowAfter": {
+        "requests": 5,
+        "hops": 3,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 1371,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:38.531Z"
+      },
+      "expectedDelta": {
+        "requests": 4,
+        "hops": 3
+      },
+      "observedDelta": {
+        "requests": 4,
+        "hops": 3,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 844
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 4,
+          "observed": 4,
+          "pass": true
+        },
+        {
+          "name": "delta.hops",
+          "expected": 3,
+          "observed": 3,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status429 unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 500,
+          "observed": 500,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "TRUNCATED",
+          "observed": "TRUNCATED",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 4,
+          "observed": 4,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "pagination.requestsEqualsHopsPlusOne",
+          "expected": 4,
+          "observed": 4,
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 500,
+        "reasonTag": "TRUNCATED",
+        "businessCode": "50000",
+        "message": "画像快照生成失败[TRUNCATED]：[health-profile-source] PROFILE_READ_LIMIT_EXCEEDED: FHIR 网关分页超过 3 跳上限（已取 4 页）：http://127.0.0.1:52427/Patient/P100001/$everything"
+      },
+      "lastErrorCode": null,
+      "lastOperationOutcomeCode": null,
+      "evidenceBucketsCodes": null,
+      "mockRequestCount": 5,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransport.ts:38（FHIR_HTTP_MAX_PAGINATION_HOPS=3）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:214-218（requests 每次+1；hopIndex>0 时 hops+1）",
+        "src/bff/agents/healthProfileSourcePort.ts:416-421（pageIndex > 上限 → PROFILE_READ_LIMIT_EXCEEDED，端口层抛出，不经过传输失败计数）",
+        "src/bff/agents/healthProfileSource.ts:219-220（TRUNCATED/500）"
+      ],
+      "assertionPass": true,
+      "pass": true,
+      "negated": false,
+      "expectedRed": false,
+      "notes": "窗口 lastErrorCode 预期为 null：跳数上限在端口层抛出，未调用 recordFhirTransportFailure（metrics.ts:233-238）；客户端结论以路由映射为准。",
+      "failureDetails": null
+    },
+    {
+      "id": "c-timeout",
+      "scenario": "read-timeout",
+      "title": "mock 慢于 PROFILE_READ_TIMEOUT_MS（env 调小，不改代码阈值）：timeouts +1，lastErrorCode=PROFILE_READ_TIMEOUT，客户端 503/TIMEOUT",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:45.447Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 1,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": "PROFILE_READ_TIMEOUT",
+        "lastRequestAt": "2026-12-16T10:07:45.477Z"
+      },
+      "expectedDelta": {
+        "requests": 1,
+        "timeouts": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 1,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 0
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "delta.timeouts",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status429 unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 503,
+          "observed": 503,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "TIMEOUT",
+          "observed": "TIMEOUT",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_TIMEOUT",
+          "observed": "PROFILE_READ_TIMEOUT",
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "timeout",
+          "observed": "timeout",
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 503,
+        "reasonTag": "TIMEOUT",
+        "businessCode": "50300",
+        "message": "画像快照生成失败[TIMEOUT]：画像数据源读取超时"
+      },
+      "lastErrorCode": "PROFILE_READ_TIMEOUT",
+      "lastOperationOutcomeCode": null,
+      "evidenceBucketsCodes": {
+        "timeout": 1
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileSource.ts:130-144（PROFILE_READ_TIMEOUT_MS 解析，越界回落默认）",
+        "src/bff/agents/healthProfileFhirTransport.ts:187-188,228-234（AbortController 超时 → timeout 计数 + PROFILE_READ_TIMEOUT）",
+        "src/bff/agents/healthProfileSource.ts:215-216（TIMEOUT → 503）"
+      ],
+      "assertionPass": true,
+      "pass": true,
+      "negated": false,
+      "expectedRed": false,
+      "failureDetails": null
+    },
+    {
+      "id": "c-mid-close",
+      "scenario": "source-mid-close",
+      "title": "源端发响应头后中途销毁 socket（body 未读完）：connection 类被记录 lastErrorCode=PROFILE_READ_CONNECTION，timeouts 不涨；客户端 503/CONNECTION",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:07:51.816Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 1,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": "PROFILE_READ_TIMEOUT",
+        "lastRequestAt": "2026-12-16T10:07:51.843Z"
+      },
+      "expectedDelta": {
+        "requests": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 1,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 0
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status429 unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 1,
+          "pass": false
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 503,
+          "observed": 503,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "CONNECTION",
+          "observed": "TIMEOUT",
+          "pass": false
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_CONNECTION",
+          "observed": "PROFILE_READ_TIMEOUT",
+          "pass": false
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "transient",
+          "observed": null,
+          "pass": false
+        }
+      ],
+      "client": {
+        "status": 503,
+        "reasonTag": "TIMEOUT",
+        "businessCode": "50300",
+        "message": "画像快照生成失败[TIMEOUT]：画像数据源读取超时"
+      },
+      "lastErrorCode": "PROFILE_READ_TIMEOUT",
+      "lastOperationOutcomeCode": null,
+      "evidenceBucketsCodes": {
+        "timeout": 1
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransport.ts:235-240（非超时类传输异常 → connection 失败，PROFILE_READ_CONNECTION）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:233-238（connection 类不进 timeouts/redirect/body 计数，只写 lastErrorCode）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:258-262（connection→transient 入桶）",
+        "src/bff/agents/healthProfileSource.ts:217-218（CONNECTION → 503）"
+      ],
+      "assertionPass": false,
+      "pass": false,
+      "negated": false,
+      "expectedRed": true,
+      "notes": "Bun fetch 对\"响应头后零字节即断\"既不 resolve 也不 reject（独立探针实测 4s AbortSignal 兜底才返回），运行态只能落 TIMEOUT；此为 Bun 运行时 HTTP 栈的限制（探针另测 node:http 同样挂住：req.setTimeout 可触发、req.destroy 后 error 事件始终不来，换传输实现也分辨不出），唯一出路是新增 body 空闲看门狗阈值，属待拍板项。",
+      "failureDetails": "neighbor.timeouts unchanged: expected=0 observed=1；client.reasonTag: expected=\"CONNECTION\" observed=\"TIMEOUT\"；window.lastErrorCode: expected=\"PROFILE_READ_CONNECTION\" observed=\"PROFILE_READ_TIMEOUT\"；c2-semantic-code-mapped: expected=\"transient\" observed=null"
+    },
+    {
+      "id": "c-mid-close-partial",
+      "scenario": "source-mid-close-partial-body",
+      "title": "声明 content-length 的完整 Bundle 只写一半 body 后销毁 socket（源端中途 CLOSE 现实形态）：connection 类被记录，timeouts 不涨；客户端 503/CONNECTION",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:08:00.574Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": "PROFILE_READ_CONNECTION",
+        "lastRequestAt": "2026-12-16T10:08:00.686Z"
+      },
+      "expectedDelta": {
+        "requests": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 0
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status429 unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 503,
+          "observed": 503,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "CONNECTION",
+          "observed": "CONNECTION",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_CONNECTION",
+          "observed": "PROFILE_READ_CONNECTION",
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": null,
+          "observed": null,
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "transient",
+          "observed": "transient",
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 503,
+        "reasonTag": "CONNECTION",
+        "businessCode": "50300",
+        "message": "画像快照生成失败[CONNECTION]：画像数据源连接不可用"
+      },
+      "lastErrorCode": "PROFILE_READ_CONNECTION",
+      "lastOperationOutcomeCode": null,
+      "evidenceBucketsCodes": {
+        "transient": 1
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransport.ts:307-320（截断守卫：声明长度 > 实收字节 → PROFILE_READ_CONNECTION）",
+        "src/bff/agents/healthProfileFhirTransport.ts:232-235（connection 记账：recordFhirTransportFailure(connection)）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:258-262（connection→transient 入桶）",
+        "src/bff/agents/healthProfileSource.ts:217-218（CONNECTION → 503）",
+        "tests/unit/healthProfileTransportMidClose.test.ts（真 loopback socket 单测锁定同一行为：半包 + 5ms destroy → CONNECTION/transient）"
+      ],
+      "assertionPass": true,
+      "pass": true,
+      "negated": false,
+      "expectedRed": false,
+      "notes": "裸 net socket 手写 HTTP 响应：声明完整 content-length → 写一半 body → 5ms 后 socket.destroy() 硬断链，reader.read() 毫秒级 reject（socket connection was closed unexpectedly），走 connection 类、timeouts 不涨、桶 transient。运行态事实：礼貌收尾（半包后 res.end()）会被 Bun 把 Content-Length 归一化为实收字节、当完整响应交出；node:http.Server 的 keep-alive 会延后 RST 投递，半包…",
+      "failureDetails": null
+    }
+  ],
+  "summary": {
+    "total": 7,
+    "passed": 6,
+    "failed": 1,
+    "expectedRedCases": 1,
+    "externalRequests": 0,
+    "jlmedaiosConnections": 0,
+    "startupFailures": []
+  },
+  "negativeControl": {
+    "caseId": "c-429",
+    "mode": "expectation-reversed",
+    "expectedExitNonZero": true,
+    "observedExitCode": 1,
+    "observedRed": true,
+    "childStderrTail": "[transport-e2e] FAIL c-429: \n",
+    "case": {
+      "id": "c-429",
+      "scenario": "status-429-throttled",
+      "title": "上游 429 + Retry-After + OperationOutcome(throttled)：status429 +1，lastErrorCode=PROFILE_READ_CONNECTION，客户端 503/CONNECTION",
+      "windowBefore": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 0,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 527,
+        "lastErrorCode": null,
+        "lastRequestAt": "2026-12-16T10:08:09.050Z"
+      },
+      "windowAfter": {
+        "requests": 2,
+        "hops": 0,
+        "status429": 1,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 642,
+        "lastErrorCode": "PROFILE_READ_CONNECTION",
+        "lastRequestAt": "2026-12-16T10:08:09.093Z"
+      },
+      "expectedDelta": {
+        "requests": 1,
+        "status429": 1
+      },
+      "observedDelta": {
+        "requests": 1,
+        "hops": 0,
+        "status429": 1,
+        "status5xx": 0,
+        "timeouts": 0,
+        "redirectRejected": 0,
+        "bodyTooLarge": 0,
+        "responseBytes": 115
+      },
+      "assertions": [
+        {
+          "name": "delta.requests",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "delta.status429",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "neighbor.hops unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.status5xx unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.timeouts unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.redirectRejected unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "neighbor.bodyTooLarge unchanged",
+          "expected": 0,
+          "observed": 0,
+          "pass": true
+        },
+        {
+          "name": "client.status",
+          "expected": 503,
+          "observed": 503,
+          "pass": true
+        },
+        {
+          "name": "client.reasonTag",
+          "expected": "CONNECTION",
+          "observed": "CONNECTION",
+          "pass": true
+        },
+        {
+          "name": "window.lastErrorCode",
+          "expected": "PROFILE_READ_CONNECTION",
+          "observed": "PROFILE_READ_CONNECTION",
+          "pass": true
+        },
+        {
+          "name": "window.lastOperationOutcomeCode",
+          "expected": "throttled",
+          "observed": "throttled",
+          "pass": true
+        },
+        {
+          "name": "mock.faultRequestCount",
+          "expected": 1,
+          "observed": 1,
+          "pass": true
+        },
+        {
+          "name": "c2-semantic-code-mapped",
+          "expected": "throttled",
+          "observed": "throttled",
+          "pass": true
+        }
+      ],
+      "client": {
+        "status": 503,
+        "reasonTag": "CONNECTION",
+        "businessCode": "50300",
+        "message": "画像快照生成失败[CONNECTION]：画像数据源连接不可用"
+      },
+      "lastErrorCode": "PROFILE_READ_CONNECTION",
+      "lastOperationOutcomeCode": "throttled",
+      "evidenceBucketsCodes": {
+        "throttled": 2
+      },
+      "mockRequestCount": 2,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:226-230（429 → status429+1，本地映射码 throttled 入桶）",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:258-265（FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE：rate-limited→throttled）",
+        "src/bff/agents/healthProfileFhirTransport.ts:295-311（FHIR_HTTP_STATUS_TO_CODE[429]=PROFILE_READ_CONNECTION）",
+        "src/bff/agents/healthProfileSourcePort.ts:442-451（错误体 OperationOutcome 入证据码；权威错误码仍取状态映射）",
+        "src/bff/agents/healthProfileSource.ts:217-218,235-243（CONNECTION → 503）"
+      ],
+      "assertionPass": true,
+      "pass": false,
+      "negated": true,
+      "expectedRed": false,
+      "failureDetails": null
+    },
+    "note": "反转后期望 status429 增量为 0；真实 BFF 仍会把 status429 涨上来，断言按反转口径判红，exit≠0"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schema": "transport-runtime-limit/v1",
+  "round": "r80/S61",
+  "generatedAt": "2026-12-16T18:0:00+08:00",
+  "why": "C1 要求「源端中途 CLOSE」必须能被分辨并计数。执行器实测两例红后，我用独立探针（不依赖任何被测代码）把 Bun 运行时在三种断链形态下的真实行为逐条测出来，作为'哪一类能分辨、哪一类分辨不了'的判据来源。探针不属交付代码（放 TEMP，仓库内无副本）。",
+  "environment": {
+    "runtime": "Bun 1.2.0 (b0c5a765)",
+    "node": "C:\\Program Files\\nodejs\\node.exe (v22)",
+    "os": "Windows (本机)",
+    "network": "只 loopback 127.0.0.1 随机端口，零真实外发"
+  },
+  "probes": [
+    {
+      "id": "p-a-redirect",
+      "question": "3xx 在三种 redirect 模式下分别是 reject 还是 resolve？",
+      "mock": "裸 socket 回 `HTTP/1.1 302 Found` + `Location`，零 body",
+      "readings": [
+        { "mode": "error", "observed": "rejected", "detail": "Error: UnexpectedRedirect fetching \"http://127.0.0.1:<port>/Patient/X/$everything\"" },
+        { "mode": "manual", "observed": "resolved", "detail": "status=302 type=default，url 未变（未跟随）" },
+        { "mode": "follow", "observed": "rejected", "detail": "TimeoutError（目标 Location 不可达，跟随尝试后超时）" }
+      ],
+      "conclusion": "生产代码原用 redirect:'error' —— 3xx 直接 reject，请求到不了 healthProfileFhirTransport.ts 的 3xx 判错分支，`redirectRejected` 计数器全窗口从未真涨过，并被上层记成 connection 类。改 `redirect:'manual'` 后 3xx 以响应形式回到判错分支 → 计数器确定性 +1，且 manual 不跟随（c-redirect 实测转绿）。"
+    },
+    {
+      "id": "p-b-mid-close-abrupt",
+      "question": "声明长度只写一半后 abrupt destroy socket，fetch 的 body 读取会 reject 吗？",
+      "mock": "`Content-Length: 100` + 写 50 字节 + 5ms 后 socket.destroy()",
+      "readings": [
+        { "variant": "content-length + 半包 + destroy", "observed": "body 读取 rejected（18ms）", "detail": "Error: The socket connection was closed unexpectedly" },
+        { "variant": "content-length + 1 字节 + destroy", "observed": "body 读取 rejected（17ms）", "detail": "同上" }
+      ],
+      "conclusion": "这是「源端中途 CLOSE」的现实形态，**可分辨**：reject 落到 catch（signal 未 abort）→ connection 类 → `lastErrorCode=PROFILE_READ_CONNECTION`、`timeouts` 不涨、桶 `transient`。已用真 socket 单测锁定：tests/unit/healthProfileTransportMidClose.test.ts（2 例，实测 47ms 内判 CONNECTION）。"
+    },
+    {
+      "id": "p-b-channel-chunked-partial",
+      "question": "chunked 半包后 destroy 会怎样？",
+      "mock": "`Transfer-Encoding: chunked` + 一个不足长度的 chunk + destroy",
+      "readings": [
+        { "variant": "chunked 半包 + destroy", "observed": "resolved 200，body 读取'成功' len=50（17ms）", "detail": "Bun 把半个包当读完，既不报错也不截断" }
+      ],
+      "conclusion": "这是静默错风险：半个 Bundle 会被当完整响应交出，只能在下游 JSON 解析处暴露（→ QUERY）。传输层拿不到任何信号，无法自行判截断。"
+    },
+    {
+      "id": "p-c-zero-byte-close",
+      "question": "响应头后零字节即断，fetch 是 reject 还是挂住？",
+      "mock": "writeHead(200) 后立刻 socket.destroy()（执行器 c-mid-close 用的正是这一形态）",
+      "readings": [
+        { "transport": "fetch", "observed": "既不 resolve 也不 reject", "detail": "实测挂到 3005ms 读超时 AbortController 才返回（BFF 侧）" },
+        { "transport": "node:http request", "observed": "同样挂住", "detail": "req.setTimeout(2000) 在 2013ms 触发；req.destroy(new Error('timeout')) 之后 req 的 'error' 事件**始终未触发**（探针进程挂死，需人工 Kill）" }
+      ],
+      "conclusion": "不是 fetch API 单独的问题：Bun 运行时的 HTTP 栈对该形态的断链不予上报。换传输实现（node:http）也分辨不出；在不新增『body 空闲看门狗』类新阈值的前提下，这类断链只能落 `timeouts` + `PROFILE_READ_TIMEOUT`（业务上看是『慢』，不是『断』）。"
+    }
+  ],
+  "policyNow": {
+    "abruptCloseWithPartialBody": "connection 类（PROFILE_READ_CONNECTION / 503 / 桶 transient），timeouts 不涨 —— 可分辨，已验",
+    "zeroByteCloseAfterHeaders": "退化为 timeout 类（PROFILE_READ_TIMEOUT / 503 TIMEOUT），timeouts+1 —— 运行时限制，不可分辨",
+    "gracefulShortBody": "Bun 归一化 content-length 后当完整响应交出，下游 JSON 解析失败 → QUERY；transport 面无计数可涨",
+    "truncationGuardInCode": "healthProfileFhirTransport.ts 的截断守卫（声明长度 > 实收字节 → PROFILE_READ_CONNECTION）保留：对'忠实上报 content-length'的运行时/网关有效，在 Bun 当前行为下多数形态不触发（header 被归一化），属纵深防御，不冒充证据"
+  },
+  "pendingDecision": {
+    "item": "是否为读路径新增『响应头到达后 body 空闲上限』看门狗（新阈值），以把零字节断链从 TIMEOUT 分辨成 CONNECTION",
+    "whyNotDone": "新增阈值属口径变更，红线要求不改阈值/不上调基线，需单独拍板；本轮只出证据与结论，不代拍",
+    "impactIfAdopted": "c-mid-close 可由红转绿；不采纳则该例长期以 timeouts 计数并在 runbook 写明'慢'与'断'不可分辨"
+  },
+  "redLines": {
+    "zeroWriteToHospitalDb": true,
+    "loopbackOnly": true,
+    "externalNetworkRequests": 0,
+    "thresholdsChanged": false,
+    "assertionsWeakened": false
+  }
+}

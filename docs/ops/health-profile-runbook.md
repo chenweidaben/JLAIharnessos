@@ -355,3 +355,33 @@
 4. **两种坏值分开记**：缺时区 → `datetime-without-timezone:<字段>`；根本不合法（如 `not-a-time`）→ `datetime-unparsable:<字段>`。值班一眼可分「源端没带时区」与「源端给了垃圾」。
 5. **与 `mapping=enforce` 的一致性**：被拒的时间串在 enforce 下仍报 `effective-at-invalid`（**不是** `effective-at-missing` —— 那是「源端没给」），因为拒绝值已在 `buildHealthProfile()` 落过 `datetime-*` 明细，enforce 据此还原 `invalid` 语义。
 6. **值域红线**：策略只做「接不接受 + 怎么记缺失」，**不改写展示值**（不接受就置 null），不写库、不猜时区、不动 `asOf` 口径。
+
+## 传输层六计数器逐个真触发（r80 / S61-C1）
+
+> 起因：r79 的 `/transport` 六计数器只有「存在性」没有「会响」的证据（`c-transport` 全窗口只涨 `requests`）。
+> 本节的可分辨/不可分辨结论全部来自 `reports/ci/profile-transport-runtime-limit-r80.json` 的独立探针读数
+> （Bun 1.2.0 本机实测），**不是推断**。
+
+1. **逐例实测（执行器 `scripts/ci/profileTransportCountersE2E.ts`，每例独立真实 BFF 子进程 + loopback mock）**：
+
+| 场景 | 期望增量 | 实测 | 客户端 / 错误码 | 桶码 |
+| --- | --- | --- | --- | --- |
+| `c-429` | `requests+1`、`status429+1` | 命中，邻项全 0 | 503 / `PROFILE_READ_CONNECTION` | `throttled` |
+| `c-redirect`（302 + Location） | `requests+1`、`redirectRejected+1`、mock 只收 1 次 | 命中（**改 `redirect:'manual'` 前此计数器从未涨过**） | 500 / `PROFILE_READ_QUERY` | `exception` |
+| `c-body-large`（超 8MiB） | `requests+1`、`bodyTooLarge+1` | 命中 | 500 / `PROFILE_READ_LIMIT_EXCEEDED` | `too-long` |
+| `c-pagination`（`next` 撞 3 跳上限） | `requests+4`、`hops+3` | 命中（`requests = hops + 1`） | 500 / 端口层 `LIMIT_EXCEEDED` | 无（不经传输失败记账） |
+| `c-timeout`（`PROFILE_READ_TIMEOUT_MS` 调小） | `requests+1`、`timeouts+1` | 命中 | 503 / `PROFILE_READ_TIMEOUT` | `timeout` |
+| `c-mid-close-partial`（声明长度 + 半包 + **abrupt destroy**） | `requests+1`、`timeouts=0` | 命中：连接类 | 503 / `PROFILE_READ_CONNECTION` | `transient` |
+| `c-mid-close`（响应头后**零字节**即断） | `requests+1`、`timeouts=0`、连接类 | **未命中（如实记红）**：实测 `timeouts+1`、503 / `PROFILE_READ_TIMEOUT` | 503 / `PROFILE_READ_TIMEOUT` | `timeout` |
+
+   执行器实跑读数 `total=7 passed=6 failed=1`，唯一红例即上表最后一行 —— 它是**运行态限制**（见本节第 3 条），不是判据放宽：期望一律未改，`failureDetails` 单列未通过断言。
+
+2. **两处真修正（据实测红改的源码，不是改判据）**：
+   - `healthProfileFhirTransport.ts` 的 `redirect:'error'` → **`redirect:'manual'`**：Bun 对 `redirect:'error'` 的 3xx 直接 reject（探针实测 `UnexpectedRedirect`），请求到不了 3xx 判错分支，于是 `redirectRejected` 从未真涨过、且被上层记成 connection；改 manual 后 3xx 以响应形式回到判错分支、确定性 +1，且仍然**不跟随**（mock 只收到 1 次请求）。
+   - **截断守卫**：声明了 `content-length` 却实收不足 → 判 `PROFILE_READ_CONNECTION` 并记账。属纵深防御（对忠实上报长度的运行时/网关有效）。
+3. **一类不可分辨的断链（如实登记，不粉饰）**：**响应头已到、body 一个字节都没发就断**。
+   探针实测：`fetch` 既不 resolve 也不 reject（挂到读超时 AbortController）；换 `node:http` 同样挂住（`req.setTimeout` 能触发，但 `req.destroy()` 之后 `error` 事件始终不来）。
+   结论：这是 **Bun 运行时 HTTP 栈**的形态限制，**换传输实现也分辨不出**；在不新增「body 空闲上限」这类新阈值的前提下，这类断链只能落 `timeouts + PROFILE_READ_TIMEOUT`（值班看到的是「慢」，不是「断」）。
+   值班判别建议：若某上游「平时 50ms、最近总是恰好卡在超时上限整点返回、且 `requests` 与成功数同时掉」，优先怀疑对端断链而非慢查询，直接查对端连接数与 LB 空闲超时。
+4. **另一类静默错：`res.end()` 提前收尾的半包**。Bun 会把 `content-length` **归一化成实收字节**并当完整响应交出（探针实测声明 100、实收 50 却被读成"读完"），传输层拿不到信号，只能由下游 JSON 解析失败暴露为 `QUERY`。因此**永远不能把「HTTP 200 + 有 body」当成「快照完整」**，要看 `completeness` 与 `missing`。
+5. **待拍板（不代拍）**：是否为读路径新增「响应头到达后 body 空闲上限」看门狗（新阈值）以把「零字节断链」从 TIMEOUT 分辨为 CONNECTION。采纳则 `c-mid-close` 可由红转绿；不采纳则长期按上条 3 的口径登记。

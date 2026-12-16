@@ -1,0 +1,1910 @@
+{
+  "report": "profile-runtime-e2e-r79",
+  "generatedAt": "2026-12-16T09:40:21.311Z",
+  "runner": {
+    "script": "scripts/ci/profileRuntimeE2E.ts",
+    "bun": "v22.6.0",
+    "platform": "win32",
+    "repoRoot": "D:\\jianlan-repos\\JLAIharnessos"
+  },
+  "git": {
+    "branch": "consult-agent-m86",
+    "head": "1248bdd5bef8762affe6d8143b59e3539d7bfa0c"
+  },
+  "topology": {
+    "bffProcess": "spawn(C:\\Users\\lenovo\\.bun\\bin\\bun.exe, ['run', 'src/bff/server.ts'])",
+    "mockFhir": "node:http loopback server（脚本内装配，随机端口）",
+    "loopbackHosts": [
+      "127.0.0.1"
+    ],
+    "externalRequests": 0,
+    "jlmedaiosConnections": 0,
+    "note": "所有 HTTP 目标均由脚本从 127.0.0.1 随机端口构造；DATABASE_URL 置空、审计后端内存、Redis/LLM/HIS 配置已摘除"
+  },
+  "envContract": {
+    "readTimeoutEnv": "PROFILE_READ_TIMEOUT_MS",
+    "concurrencyEnv": "PROFILE_READ_MAX_CONCURRENCY",
+    "breakerEnv": "PROFILE_READ_BREAKER",
+    "breakerFailuresEnv": "PROFILE_READ_BREAKER_FAILURES",
+    "phiNarrowingEnv": "MEDMUSE_PROFILE_PHI_NARROWING",
+    "phiNarrowingModes": [
+      "off",
+      "explicit-code",
+      "admin-phi-role",
+      "step-up-confirm"
+    ],
+    "sourceEnv": "HEALTH_PROFILE_SOURCE",
+    "fhirBaseEnv": "FHIR_GATEWAY_BASE_URL"
+  },
+  "concurrencyPolicy": {
+    "mode": "reject-immediately",
+    "queueCapacity": 0,
+    "env": "PROFILE_READ_MAX_CONCURRENCY",
+    "reasonCode": "BUSY",
+    "httpStatus": 503,
+    "source": [
+      "src/bff/agents/healthProfileReadConcurrency.ts:35（PROFILE_READ_QUEUE_CAPACITY = 0）",
+      "src/bff/agents/healthProfileReadConcurrency.ts:68-76（环境变量解析，越界回落默认 2）",
+      "src/bff/agents/healthProfileReadConcurrency.ts:147-170（满槽且队列满 → 立即拒绝，不排队）",
+      "src/bff/routes/healthProfile.ts:341-356（闸拒绝映射 503，不计入读指标）"
+    ]
+  },
+  "scenarios": [
+    {
+      "scenario": "basic",
+      "bffPid": 46740,
+      "bffPort": 49686,
+      "mockPort": 49685,
+      "bootMs": 1738,
+      "mockRequests": 2,
+      "mockFhirResources": 6,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:49686  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:49686/api/v1/patient-profile/P100001 200 34ms [trc_mxpxw4dn_qgcbdy]",
+        "GET http://127.0.0.1:49686/api/v1/patient-profile/contract 200 2ms [trc_mxpxw4em_rxb9u7]",
+        "GET http://127.0.0.1:49686/api/v1/patient-profile/source 200 2ms [trc_mxpxw4eq_v4b725]",
+        "GET http://127.0.0.1:49686/api/v1/patient-profile/transport 200 1ms [trc_mxpxw4et_dmhz5c]",
+        "GET http://127.0.0.1:49686/api/v1/patient-profile/authz-metrics 200 1ms [trc_mxpxw4ev_p7zhrz]",
+        "GET http://127.0.0.1:49686/api/v1/patient-profile/P100001 200 3ms [trc_mxpxw4ew_5ii4cn]"
+      ]
+    },
+    {
+      "scenario": "no-condition-proof",
+      "bffPid": 35928,
+      "bffPort": 49702,
+      "mockPort": 49701,
+      "bootMs": 1651,
+      "mockRequests": 1,
+      "mockFhirResources": 5,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:49702  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:49702/api/v1/patient-profile/P100001 200 30ms [trc_mxpxw66t_w5p8de]"
+      ]
+    },
+    {
+      "scenario": "timeout",
+      "bffPid": 42376,
+      "bffPort": 49717,
+      "mockPort": 49716,
+      "bootMs": 1784,
+      "mockRequests": 1,
+      "mockFhirResources": 6,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:49717  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:49717/api/v1/patient-profile/P100001 503 233ms [trc_mxpxw7zq_gx4rqf]",
+        "GET http://127.0.0.1:49717/api/v1/patient-profile/metrics 200 2ms [trc_mxpxw868_f7x7ya]"
+      ]
+    },
+    {
+      "scenario": "breaker",
+      "bffPid": 35540,
+      "bffPort": 49742,
+      "mockPort": 49739,
+      "bootMs": 1739,
+      "mockRequests": 3,
+      "mockFhirResources": 6,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:49742  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:49742/api/v1/patient-profile/P100001 503 34ms [trc_mxpxwapi_sx56cc]",
+        "GET http://127.0.0.1:49742/api/v1/patient-profile/P100001 503 3ms [trc_mxpxwaqg_f4ihdo]",
+        "GET http://127.0.0.1:49742/api/v1/patient-profile/P100001 503 1ms [trc_mxpxwaqk_a6k4m8]",
+        "GET http://127.0.0.1:49742/api/v1/patient-profile/P100001 503 1ms [trc_mxpxwaqm_42kfre]",
+        "GET http://127.0.0.1:49742/api/v1/patient-profile/transport 200 2ms [trc_mxpxwaqo_mtc4uj]"
+      ]
+    },
+    {
+      "scenario": "concurrency",
+      "bffPid": 37760,
+      "bffPort": 49757,
+      "mockPort": 49756,
+      "bootMs": 1692,
+      "mockRequests": 2,
+      "mockFhirResources": 6,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:49757  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:49757/api/v1/patient-profile/P100001 503 1ms [trc_mxpxwcf9_t3v89f]",
+        "GET http://127.0.0.1:49757/api/v1/patient-profile/P100001 200 748ms [trc_mxpxwceq_dj3zkv]",
+        "GET http://127.0.0.1:49757/api/v1/patient-profile/P100001 200 730ms [trc_mxpxwcf8_108xhb]"
+      ]
+    },
+    {
+      "scenario": "phi-on",
+      "bffPid": 22564,
+      "bffPort": 49775,
+      "mockPort": 49774,
+      "bootMs": 1730,
+      "mockRequests": 0,
+      "mockFhirResources": 6,
+      "startupFailure": null,
+      "bootLogs": [
+        "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+        "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+        "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+        "[jianlan-bff] starting  nodeEnv=development  DEMO_MODE=ON (内存演示数据，不连 PG)",
+        "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+        "[audit] store=memory",
+        "[jianlan-bff] listening on http://0.0.0.0:49775  (WebSocket /ws/chat [auth required])",
+        "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production.",
+        "[audit] backfilled 0 events, lastArchivedSeq=0",
+        "[audit] backfill done: filled=0 total=0 truncated=false",
+        "[jianlan-bff] rate-limit backend=memory(单进程)",
+        "GET http://127.0.0.1:49775/api/v1/patient-profile/P100001 403 20ms [trc_mxpxwepe_s1ub0m]"
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "c-main-read",
+      "title": "主读端点 → 200：快照形状齐全且五维内容非空（Patient/Condition/MedicationRequest/Observation/Encounter 真实映射）",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200,
+        "fields": {
+          "source": "fhir-gateway",
+          "realDataSourceConnected": false
+        }
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 35,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "source": "fhir-gateway",
+          "realDataSourceConnected": false,
+          "contract": {
+            "contractVersion": "v1",
+            "snapshotKeys": [
+              "version",
+              "patientRef",
+              "asOf",
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk",
+              "missing",
+              "completeness",
+              "redaction"
+            ],
+            "dimensions": [
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk"
+            ],
+            "dimensionFields": {
+              "demographics": [
+                "birthDate",
+                "gender",
+                "ageYears"
+              ],
+              "diagnoses": [
+                "code",
+                "system",
+                "display",
+                "onsetDate",
+                "clinicalStatus"
+              ],
+              "medications": [
+                "code",
+                "system",
+                "display",
+                "status",
+                "authoredOn"
+              ],
+              "labs": [
+                "code",
+                "display",
+                "value",
+                "unit",
+                "effectiveAt",
+                "conflict"
+              ],
+              "followups": [
+                "plannedAt",
+                "status",
+                "kind"
+              ],
+              "risk": [
+                "level",
+                "score",
+                "basis"
+              ]
+            },
+            "missingFields": [
+              "dimension",
+              "code",
+              "detail"
+            ],
+            "missingCodes": [
+              "NO_ENTRIES",
+              "UNSUPPORTED_RESOURCE",
+              "CONFLICTING_VALUES",
+              "INVALID_FIELD"
+            ],
+            "redactionFields": [
+              "strippedFields"
+            ],
+            "mappingMode": "off",
+            "labelRegistryVersion": "v1"
+          },
+          "read": null,
+          "snapshot": {
+            "version": "v1",
+            "patientRef": "Patient/P100001",
+            "asOf": "2026-12-16T09:40:07.625Z",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnoses": [
+              {
+                "code": "38341003",
+                "system": "http://snomed.info/sct",
+                "display": "高血压",
+                "onsetDate": "2024-03-10",
+                "clinicalStatus": "active"
+              }
+            ],
+            "medications": [
+              {
+                "code": "387135004",
+                "system": "http://snomed.info/sct",
+                "display": "氨氯地平",
+                "status": "active",
+                "authoredOn": "2024-03-11"
+              }
+            ],
+            "labs": [
+              {
+                "code": "2160-0",
+                "display": "肌酐",
+                "value": 88,
+                "unit": "umol/L",
+                "effectiveAt": "2024-03-12T08:30:00Z",
+                "conflict": false
+              }
+            ],
+            "followups": [
+              {
+                "plannedAt": "2024-03-12T09:00:00Z",
+                "status": "finished",
+                "kind": "encounter"
+              }
+            ],
+            "risk": {
+              "level": "medium",
+              "score": null,
+              "basis": [
+                "RiskAssessment:moderate"
+              ]
+            },
+            "missing": [],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "present",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            },
+            "redaction": {
+              "strippedFields": [
+                "name"
+              ]
+            }
+          },
+          "contentCheck": {
+            "patientRef": "Patient/P100001",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnosisCount": 1,
+            "diagnosisCode": "38341003",
+            "medicationCount": 1,
+            "labCount": 1,
+            "labCode": "2160-0",
+            "followupCount": 1,
+            "followupAt": "2024-03-12T09:00:00Z",
+            "missingCodes": [],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "present",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            }
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic…"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:279-324",
+        "src/bff/agents/healthProfile.ts:213-422"
+      ],
+      "notes": "断言咬住真实映射：patientRef/demographics/诊断/用药/检验/随访非空，missing 无 NO_ENTRIES"
+    },
+    {
+      "id": "c-contract",
+      "title": "契约探针 GET /contract → 200：信封 12 快照键、六维、读查询参数契约齐全",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200,
+        "fields": {
+          "contractVersion": "v1"
+        }
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 2,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "contractVersion": "v1",
+          "snapshotKeys": [
+            "version",
+            "patientRef",
+            "asOf",
+            "demographics",
+            "diagnoses",
+            "medications",
+            "labs",
+            "followups",
+            "risk",
+            "missing",
+            "completeness",
+            "redaction"
+          ],
+          "dimensions": [
+            "demographics",
+            "diagnoses",
+            "medications",
+            "labs",
+            "followups",
+            "risk"
+          ],
+          "dimensionFields": {
+            "demographics": [
+              "birthDate",
+              "gender",
+              "ageYears"
+            ],
+            "diagnoses": [
+              "code",
+              "system",
+              "display",
+              "onsetDate",
+              "clinicalStatus"
+            ],
+            "medications": [
+              "code",
+              "system",
+              "display",
+              "status",
+              "authoredOn"
+            ],
+            "labs": [
+              "code",
+              "display",
+              "value",
+              "unit",
+              "effectiveAt",
+              "conflict"
+            ],
+            "followups": [
+              "plannedAt",
+              "status",
+              "kind"
+            ],
+            "risk": [
+              "level",
+              "score",
+              "basis"
+            ]
+          },
+          "missingFields": [
+            "dimension",
+            "code",
+            "detail"
+          ],
+          "missingCodes": [
+            "NO_ENTRIES",
+            "UNSUPPORTED_RESOURCE",
+            "CONFLICTING_VALUES",
+            "INVALID_FIELD"
+          ],
+          "redactionFields": [
+            "strippedFields"
+          ],
+          "mappingMode": "off",
+          "labelRegistryVersion": "v1",
+          "readQuery": {
+            "params": [
+              "asOf",
+              "lookbackDays"
+            ],
+            "lookbackRange": {
+              "minDays": 1,
+              "maxDays": 3650
+            },
+            "requiresAsOfForLookback": true,
+            "badRequestReasons": [
+              "ASOF_DUPLICATE",
+              "ASOF_INVALID",
+              "ASOF_IN_FUTURE",
+              "LOOKBACK_DAYS_DUPLICATE",
+              "LOOKBACK_DAYS_NOT_INTEGER",
+              "LOOKBACK_DAYS_OUT_OF_RANGE",
+              "LOOKBACK_DAYS_WITHOUT_ASOF"
+            ]
+          },
+          "contentCheck": {
+            "snapshotKeyCount": 12,
+            "dimensionCount": 6,
+            "readQueryParams": [
+              "asOf",
+              "lookbackDays"
+            ]
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medications\":[\"code\",\"system\",\"display\",\"status\",\"authoredOn\"],\"labs\":[\"c…"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:473-492",
+        "src/bff/agents/healthProfileContract.ts:73-117"
+      ]
+    },
+    {
+      "id": "c-metrics-prom",
+      "title": "Prometheus 指标端点 GET /metrics → 200，文本指标非空",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 1,
+        "reasonTag": null,
+        "message": null,
+        "fields": {},
+        "bodyExcerpt": "# HELP jianlan_agent_runs_total 智能体运行次数\n# TYPE jianlan_agent_runs_total counter\n# HELP jianlan_agent_run_duration_seconds 智能体运行时长（秒）\n# TYPE jianlan_agent_run_duration_seconds histogram\n# HELP jianlan_tool_calls_total 医疗工具调用次数\n# TYPE jianlan_tool_calls_total counter\n# HELP jianlan_human_tasks_total 人工在环任务处理次数\n# TYPE jianlan_human_tasks_total counter\n# HELP jianlan_cds_alerts_total CDS 临床决策提醒次数\n# TYPE jianlan_cds_alerts_total counter\n# HELP jianlan_up BFF 进程是否存活（1=存活）\n# TYPE jianlan_up gauge\njianl…"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/server.ts:115-123"
+      ]
+    },
+    {
+      "id": "c-source",
+      "title": "数据源描述 GET /source → 200，fhir-gateway 已装配并在接读流量",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200,
+        "fields": {
+          "kind": "fhir-gateway",
+          "configured": true,
+          "transport": "http-fhir",
+          "authMode": "bearer-token",
+          "writePolicy": "read-only",
+          "tokenPresent": true,
+          "servingReads": true
+        }
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 3,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "kind": "fhir-gateway",
+          "transport": "http-fhir",
+          "authMode": "bearer-token",
+          "configured": true,
+          "servingReads": true,
+          "timeoutMs": 3000,
+          "maxRows": 500,
+          "limitsEnforced": true,
+          "writePolicy": "read-only",
+          "baseOrigin": "http://127.0.0.1:49685",
+          "tokenPresent": true,
+          "reasonCode": null
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"kind\":\"fhir-gateway\",\"transport\":\"http-fhir\",\"authMode\":\"bearer-token\",\"configured\":true,\"servingReads\":true,\"timeoutMs\":3000,\"maxRows\":500,\"limitsEnforced\":true,\"writePolicy\":\"read-only\",\"baseOrigin\":\"http://127.0.0.1:49685\",\"tokenPresent\":true,\"reasonCode\":null},\"timestamp\":\"2026-12-16T09:40:07.636Z\",\"traceId\":\"trc_mxpxw4eq_v4b725\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:386-427",
+        "src/bff/agents/healthProfileSourceDescriptor.ts:205-219"
+      ]
+    },
+    {
+      "id": "c-transport",
+      "title": "传输层可观测 GET /transport → 200：真实样本已入窗、无 5xx、熔断关闭",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200,
+        "fields": {
+          "breakerOpen": false
+        }
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 1,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "available": true,
+          "reason": null,
+          "window": {
+            "requests": 1,
+            "hops": 0,
+            "status429": 0,
+            "status5xx": 0,
+            "timeouts": 0,
+            "redirectRejected": 0,
+            "bodyTooLarge": 0,
+            "responseBytes": 1271,
+            "lastErrorCode": null,
+            "lastRequestAt": "2026-12-16T09:40:07.612Z"
+          },
+          "breakerOpen": false,
+          "breakerOpenedAt": null,
+          "breakerOpenCount": 0,
+          "breakerHalfOpenSuccess": 0,
+          "lastOperationOutcomeCode": null,
+          "evidenceBuckets": null,
+          "contentCheck": {
+            "available": true,
+            "requests": 1,
+            "status5xx": 0,
+            "timeouts": 0,
+            "breakerOpen": false
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"available\":true,\"reason\":null,\"window\":{\"requests\":1,\"hops\":0,\"status429\":0,\"status5xx\":0,\"timeouts\":0,\"redirectRejected\":0,\"bodyTooLarge\":0,\"responseBytes\":1271,\"lastErrorCode\":null,\"lastRequestAt\":\"2026-12-16T09:40:07.612Z\"},\"breakerOpen\":false,\"breakerOpenedAt\":null,\"breakerOpenCount\":0,\"breakerHalfOpenSuccess\":0,\"lastOperationOutcomeCode\":null,\"evidenceBuckets\":null},\"timestamp\":\"2026-12-16T09:40:07.638Z\",\"traceId\":\"trc_mxpxw4et_dmhz5c\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:432-452",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:247-271"
+      ]
+    },
+    {
+      "id": "c-authz-metrics",
+      "title": "权限判定可观测 GET /authz-metrics → 200，本窗已有判定记录",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 1,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "available": true,
+          "reason": null,
+          "window": {
+            "codeCap": 24,
+            "countCap": 1000000000,
+            "decisions": 5,
+            "allowed": 5,
+            "denied": 0,
+            "byBasis": {
+              "explicit": 5,
+              "wildcard": 0,
+              "admin": 0,
+              "report-group": 0,
+              "none": 0
+            },
+            "byDenyCause": {
+              "unauthenticated": 0,
+              "phi-admin-bypass-blocked": 0,
+              "phi-wildcard-exempt": 0,
+              "no-code": 0
+            },
+            "byCode": {
+              "patient_profile:read": 5
+            },
+            "overflowedCodes": 0,
+            "lastDecisionAt": "2026-12-16T09:40:07.639Z"
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"available\":true,\"reason\":null,\"window\":{\"codeCap\":24,\"countCap\":1000000000,\"decisions\":5,\"allowed\":5,\"denied\":0,\"byBasis\":{\"explicit\":5,\"wildcard\":0,\"admin\":0,\"report-group\":0,\"none\":0},\"byDenyCause\":{\"unauthenticated\":0,\"phi-admin-bypass-blocked\":0,\"phi-wildcard-exempt\":0,\"no-code\":0},\"byCode\":{\"patient_profile:read\":5},\"overflowedCodes\":0,\"lastDecisionAt\":\"2026-12-16T09:40:07.639Z\"}},\"timestamp\":\"2026-12-16T09:40:07.640Z\",\"traceId\":\"trc_mxpxw4ev_p7zhrz\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:502-517"
+      ]
+    },
+    {
+      "id": "c-phi-off",
+      "title": "PHI 收窄 off 态：主读端点 → 200（默认现状，仅由 patient_profile:read 码门禁负责）",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 4,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "source": "fhir-gateway",
+          "realDataSourceConnected": false,
+          "contract": {
+            "contractVersion": "v1",
+            "snapshotKeys": [
+              "version",
+              "patientRef",
+              "asOf",
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk",
+              "missing",
+              "completeness",
+              "redaction"
+            ],
+            "dimensions": [
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk"
+            ],
+            "dimensionFields": {
+              "demographics": [
+                "birthDate",
+                "gender",
+                "ageYears"
+              ],
+              "diagnoses": [
+                "code",
+                "system",
+                "display",
+                "onsetDate",
+                "clinicalStatus"
+              ],
+              "medications": [
+                "code",
+                "system",
+                "display",
+                "status",
+                "authoredOn"
+              ],
+              "labs": [
+                "code",
+                "display",
+                "value",
+                "unit",
+                "effectiveAt",
+                "conflict"
+              ],
+              "followups": [
+                "plannedAt",
+                "status",
+                "kind"
+              ],
+              "risk": [
+                "level",
+                "score",
+                "basis"
+              ]
+            },
+            "missingFields": [
+              "dimension",
+              "code",
+              "detail"
+            ],
+            "missingCodes": [
+              "NO_ENTRIES",
+              "UNSUPPORTED_RESOURCE",
+              "CONFLICTING_VALUES",
+              "INVALID_FIELD"
+            ],
+            "redactionFields": [
+              "strippedFields"
+            ],
+            "mappingMode": "off",
+            "labelRegistryVersion": "v1"
+          },
+          "read": null,
+          "snapshot": {
+            "version": "v1",
+            "patientRef": "Patient/P100001",
+            "asOf": "2026-12-16T09:40:07.643Z",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnoses": [
+              {
+                "code": "38341003",
+                "system": "http://snomed.info/sct",
+                "display": "高血压",
+                "onsetDate": "2024-03-10",
+                "clinicalStatus": "active"
+              }
+            ],
+            "medications": [
+              {
+                "code": "387135004",
+                "system": "http://snomed.info/sct",
+                "display": "氨氯地平",
+                "status": "active",
+                "authoredOn": "2024-03-11"
+              }
+            ],
+            "labs": [
+              {
+                "code": "2160-0",
+                "display": "肌酐",
+                "value": 88,
+                "unit": "umol/L",
+                "effectiveAt": "2024-03-12T08:30:00Z",
+                "conflict": false
+              }
+            ],
+            "followups": [
+              {
+                "plannedAt": "2024-03-12T09:00:00Z",
+                "status": "finished",
+                "kind": "encounter"
+              }
+            ],
+            "risk": {
+              "level": "medium",
+              "score": null,
+              "basis": [
+                "RiskAssessment:moderate"
+              ]
+            },
+            "missing": [],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "present",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            },
+            "redaction": {
+              "strippedFields": [
+                "name"
+              ]
+            }
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic…"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:233-245",
+        "src/bff/agents/profilePhiNarrowing.ts:97-100"
+      ],
+      "notes": "env MEDMUSE_PROFILE_PHI_NARROWING 未设 → 解析回落 off"
+    },
+    {
+      "id": "c-main-read-no-condition",
+      "title": "撤掉 Condition 的 Bundle：200 但 diagnoses=[] 且 missing 含 NO_ENTRIES，内容断言必须失败",
+      "scenario": "no-condition-proof",
+      "expectation": {
+        "status": 200
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 32,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "source": "fhir-gateway",
+          "realDataSourceConnected": false,
+          "contract": {
+            "contractVersion": "v1",
+            "snapshotKeys": [
+              "version",
+              "patientRef",
+              "asOf",
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk",
+              "missing",
+              "completeness",
+              "redaction"
+            ],
+            "dimensions": [
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk"
+            ],
+            "dimensionFields": {
+              "demographics": [
+                "birthDate",
+                "gender",
+                "ageYears"
+              ],
+              "diagnoses": [
+                "code",
+                "system",
+                "display",
+                "onsetDate",
+                "clinicalStatus"
+              ],
+              "medications": [
+                "code",
+                "system",
+                "display",
+                "status",
+                "authoredOn"
+              ],
+              "labs": [
+                "code",
+                "display",
+                "value",
+                "unit",
+                "effectiveAt",
+                "conflict"
+              ],
+              "followups": [
+                "plannedAt",
+                "status",
+                "kind"
+              ],
+              "risk": [
+                "level",
+                "score",
+                "basis"
+              ]
+            },
+            "missingFields": [
+              "dimension",
+              "code",
+              "detail"
+            ],
+            "missingCodes": [
+              "NO_ENTRIES",
+              "UNSUPPORTED_RESOURCE",
+              "CONFLICTING_VALUES",
+              "INVALID_FIELD"
+            ],
+            "redactionFields": [
+              "strippedFields"
+            ],
+            "mappingMode": "off",
+            "labelRegistryVersion": "v1"
+          },
+          "read": null,
+          "snapshot": {
+            "version": "v1",
+            "patientRef": "Patient/P100001",
+            "asOf": "2026-12-16T09:40:09.970Z",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnoses": [],
+            "medications": [
+              {
+                "code": "387135004",
+                "system": "http://snomed.info/sct",
+                "display": "氨氯地平",
+                "status": "active",
+                "authoredOn": "2024-03-11"
+              }
+            ],
+            "labs": [
+              {
+                "code": "2160-0",
+                "display": "肌酐",
+                "value": 88,
+                "unit": "umol/L",
+                "effectiveAt": "2024-03-12T08:30:00Z",
+                "conflict": false
+              }
+            ],
+            "followups": [
+              {
+                "plannedAt": "2024-03-12T09:00:00Z",
+                "status": "finished",
+                "kind": "encounter"
+              }
+            ],
+            "risk": {
+              "level": "medium",
+              "score": null,
+              "basis": [
+                "RiskAssessment:moderate"
+              ]
+            },
+            "missing": [
+              {
+                "dimension": "diagnoses",
+                "code": "NO_ENTRIES",
+                "detail": "no-condition-resource"
+              }
+            ],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "absent",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            },
+            "redaction": {
+              "strippedFields": [
+                "name"
+              ]
+            }
+          },
+          "contentCheck": {
+            "patientRef": "Patient/P100001",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnosisCount": 0,
+            "diagnosisCode": null,
+            "medicationCount": 1,
+            "labCount": 1,
+            "labCode": "2160-0",
+            "followupCount": 1,
+            "followupAt": "2024-03-12T09:00:00Z",
+            "missingCodes": [
+              "NO_ENTRIES"
+            ],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "absent",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            }
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic…"
+      },
+      "assertionPass": false,
+      "expectedRed": true,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfile.ts:259-294,283-289",
+        "src/bff/routes/healthProfile.ts:279-324"
+      ],
+      "notes": "diagnoses 为空（缺 Condition 映射）；missing 含 NO_ENTRIES：NO_ENTRIES；completeness 仍为 absent 的维度：diagnoses"
+    },
+    {
+      "id": "c-timeout",
+      "title": "mock 故意慢于阈值，端点必须 503 且失败原因判为超时类",
+      "scenario": "timeout",
+      "expectation": {
+        "status": 503,
+        "reasonTag": "TIMEOUT"
+      },
+      "observed": {
+        "status": 503,
+        "elapsedMs": 234,
+        "reasonTag": "TIMEOUT",
+        "message": "画像快照生成失败[TIMEOUT]：画像数据源读取超时",
+        "fields": {
+          "readMetricsAvailable": true,
+          "readMetricsByReason": {
+            "TIMEOUT": 1,
+            "CONNECTION": 0,
+            "QUERY": 0,
+            "TRUNCATED": 0,
+            "CLOSE": 0,
+            "SOURCE_CLOSED": 0
+          }
+        },
+        "bodyExcerpt": "{\"code\":50300,\"message\":\"画像快照生成失败[TIMEOUT]：画像数据源读取超时\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:12.511Z\",\"traceId\":\"trc_mxpxw7zq_gx4rqf\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileSource.ts:130-144",
+        "src/bff/agents/healthProfileFhirTransport.ts:228-234",
+        "src/bff/routes/healthProfile.ts:357-372"
+      ],
+      "notes": "读指标窗 byReason.TIMEOUT ≥ 1；超时由 AbortController 触发，定时器必清理"
+    },
+    {
+      "id": "c-breaker-fail-1",
+      "title": "第 1 次失败：503 CONNECTION（计入连续失败）",
+      "scenario": "breaker",
+      "expectation": {
+        "status": 503,
+        "reasonTag": "CONNECTION"
+      },
+      "observed": {
+        "status": 503,
+        "elapsedMs": 34,
+        "reasonTag": "CONNECTION",
+        "message": "画像快照生成失败[CONNECTION]：画像数据源连接不可用",
+        "fields": {},
+        "bodyExcerpt": "{\"code\":50300,\"message\":\"画像快照生成失败[CONNECTION]：画像数据源连接不可用\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:15.831Z\",\"traceId\":\"trc_mxpxwapi_sx56cc\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileReadBreaker.ts:50-55,234-250",
+        "src/bff/agents/healthProfileFhirTransport.ts:295-307"
+      ]
+    },
+    {
+      "id": "c-breaker-fail-2",
+      "title": "第 2 次失败：503 CONNECTION（连续失败累加）",
+      "scenario": "breaker",
+      "expectation": {
+        "status": 503,
+        "reasonTag": "CONNECTION"
+      },
+      "observed": {
+        "status": 503,
+        "elapsedMs": 4,
+        "reasonTag": "CONNECTION",
+        "message": "画像快照生成失败[CONNECTION]：画像数据源连接不可用",
+        "fields": {},
+        "bodyExcerpt": "{\"code\":50300,\"message\":\"画像快照生成失败[CONNECTION]：画像数据源连接不可用\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:15.835Z\",\"traceId\":\"trc_mxpxwaqg_f4ihdo\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileReadBreaker.ts:234-250"
+      ]
+    },
+    {
+      "id": "c-breaker-fail-3",
+      "title": "第 3 次失败：503 CONNECTION（达阈值，熔断器打开）",
+      "scenario": "breaker",
+      "expectation": {
+        "status": 503,
+        "reasonTag": "CONNECTION"
+      },
+      "observed": {
+        "status": 503,
+        "elapsedMs": 2,
+        "reasonTag": "CONNECTION",
+        "message": "画像快照生成失败[CONNECTION]：画像数据源连接不可用",
+        "fields": {},
+        "bodyExcerpt": "{\"code\":50300,\"message\":\"画像快照生成失败[CONNECTION]：画像数据源连接不可用\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:15.837Z\",\"traceId\":\"trc_mxpxwaqk_a6k4m8\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileReadBreaker.ts:245-249"
+      ]
+    },
+    {
+      "id": "c-breaker-open-4",
+      "title": "第 4 次请求：熔断打开期内零请求快失败，503 BREAKER_OPEN",
+      "scenario": "breaker",
+      "expectation": {
+        "status": 503,
+        "reasonTag": "BREAKER_OPEN"
+      },
+      "observed": {
+        "status": 503,
+        "elapsedMs": 2,
+        "reasonTag": "BREAKER_OPEN",
+        "message": "画像快照生成失败[BREAKER_OPEN]：画像读取熔断已打开（连续可用性失败 3 次）：冷却 60s 内不向数据源发起任何请求，冷却结束后半开探测 1 次；请稍后重试",
+        "fields": {},
+        "bodyExcerpt": "{\"code\":50300,\"message\":\"画像快照生成失败[BREAKER_OPEN]：画像读取熔断已打开（连续可用性失败 3 次）：冷却 60s 内不向数据源发起任何请求，冷却结束后半开探测 1 次；请稍后重试\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:15.839Z\",\"traceId\":\"trc_mxpxwaqm_42kfre\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileReadBreaker.ts:194-205,290-305",
+        "src/bff/routes/healthProfile.ts:326-340"
+      ],
+      "notes": "快失败：不等待上游；mock 收到请求数停在 3 可反证零外发"
+    },
+    {
+      "id": "c-breaker-state",
+      "title": "/transport 核对熔断状态：breakerOpen=true，breakerOpenCount≥1",
+      "scenario": "breaker",
+      "expectation": {
+        "status": 200,
+        "fields": {
+          "breakerOpen": true
+        }
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 2,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "available": true,
+          "reason": null,
+          "window": {
+            "requests": 3,
+            "hops": 0,
+            "status429": 0,
+            "status5xx": 3,
+            "timeouts": 0,
+            "redirectRejected": 0,
+            "bodyTooLarge": 0,
+            "responseBytes": 258,
+            "lastErrorCode": "PROFILE_READ_CONNECTION",
+            "lastRequestAt": "2026-12-16T09:40:15.836Z"
+          },
+          "breakerOpen": true,
+          "breakerOpenedAt": "2026-12-16T09:40:15.837Z",
+          "breakerOpenCount": 1,
+          "breakerHalfOpenSuccess": 0,
+          "lastOperationOutcomeCode": "processing",
+          "evidenceBuckets": {
+            "codes": {
+              "transient": 3,
+              "processing": 3
+            },
+            "keyCount": 2,
+            "otherCount": 0
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"available\":true,\"reason\":null,\"window\":{\"requests\":3,\"hops\":0,\"status429\":0,\"status5xx\":3,\"timeouts\":0,\"redirectRejected\":0,\"bodyTooLarge\":0,\"responseBytes\":258,\"lastErrorCode\":\"PROFILE_READ_CONNECTION\",\"lastRequestAt\":\"2026-12-16T09:40:15.836Z\"},\"breakerOpen\":true,\"breakerOpenedAt\":\"2026-12-16T09:40:15.837Z\",\"breakerOpenCount\":1,\"breakerHalfOpenSuccess\":0,\"lastOperationOutcomeCode\":\"processing\",\"evidenceBuckets\":{\"codes\":{\"transient\":3,\"processing\":3},\"keyCount…"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileReadBreaker.ts:267-280",
+        "src/bff/agents/healthProfileFhirTransportMetrics.ts:257-267"
+      ]
+    },
+    {
+      "id": "c-concurrency-3",
+      "title": "并发 3 个读：2 个占槽成功 200，1 个达上限立即拒绝 503 BUSY",
+      "scenario": "concurrency",
+      "expectation": {
+        "status": 503,
+        "reasonTag": "BUSY",
+        "distribution": {
+          "success": 2,
+          "rejected": 1
+        }
+      },
+      "observed": {
+        "status": 503,
+        "elapsedMs": 507,
+        "reasonTag": "BUSY",
+        "fields": {
+          "distribution": {
+            "success": 2,
+            "rejected": 1
+          },
+          "rejectedStatus": 503,
+          "rejectedReasonTag": "BUSY"
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic… || {\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic… || {\"code\":50300,\"message\":\"画像快照生成失败[BUSY]：画像读取并发已达上限 2（等待队列上限 0，超限即拒）：请稍后重试\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:18.022Z\",\"traceId\":\"trc_mxpxwcf9_t3v89f\"}",
+        "responses": [
+          {
+            "status": 200,
+            "elapsedMs": 749,
+            "reasonTag": null,
+            "message": "ok",
+            "fields": {
+              "source": "fhir-gateway",
+              "realDataSourceConnected": false,
+              "contract": {
+                "contractVersion": "v1",
+                "snapshotKeys": [
+                  "version",
+                  "patientRef",
+                  "asOf",
+                  "demographics",
+                  "diagnoses",
+                  "medications",
+                  "labs",
+                  "followups",
+                  "risk",
+                  "missing",
+                  "completeness",
+                  "redaction"
+                ],
+                "dimensions": [
+                  "demographics",
+                  "diagnoses",
+                  "medications",
+                  "labs",
+                  "followups",
+                  "risk"
+                ],
+                "dimensionFields": {
+                  "demographics": [
+                    "birthDate",
+                    "gender",
+                    "ageYears"
+                  ],
+                  "diagnoses": [
+                    "code",
+                    "system",
+                    "display",
+                    "onsetDate",
+                    "clinicalStatus"
+                  ],
+                  "medications": [
+                    "code",
+                    "system",
+                    "display",
+                    "status",
+                    "authoredOn"
+                  ],
+                  "labs": [
+                    "code",
+                    "display",
+                    "value",
+                    "unit",
+                    "effectiveAt",
+                    "conflict"
+                  ],
+                  "followups": [
+                    "plannedAt",
+                    "status",
+                    "kind"
+                  ],
+                  "risk": [
+                    "level",
+                    "score",
+                    "basis"
+                  ]
+                },
+                "missingFields": [
+                  "dimension",
+                  "code",
+                  "detail"
+                ],
+                "missingCodes": [
+                  "NO_ENTRIES",
+                  "UNSUPPORTED_RESOURCE",
+                  "CONFLICTING_VALUES",
+                  "INVALID_FIELD"
+                ],
+                "redactionFields": [
+                  "strippedFields"
+                ],
+                "mappingMode": "off",
+                "labelRegistryVersion": "v1"
+              },
+              "read": null,
+              "snapshot": {
+                "version": "v1",
+                "patientRef": "Patient/P100001",
+                "asOf": "2026-12-16T09:40:18.748Z",
+                "demographics": {
+                  "birthDate": "1977-02-15",
+                  "gender": "male",
+                  "ageYears": 49
+                },
+                "diagnoses": [
+                  {
+                    "code": "38341003",
+                    "system": "http://snomed.info/sct",
+                    "display": "高血压",
+                    "onsetDate": "2024-03-10",
+                    "clinicalStatus": "active"
+                  }
+                ],
+                "medications": [
+                  {
+                    "code": "387135004",
+                    "system": "http://snomed.info/sct",
+                    "display": "氨氯地平",
+                    "status": "active",
+                    "authoredOn": "2024-03-11"
+                  }
+                ],
+                "labs": [
+                  {
+                    "code": "2160-0",
+                    "display": "肌酐",
+                    "value": 88,
+                    "unit": "umol/L",
+                    "effectiveAt": "2024-03-12T08:30:00Z",
+                    "conflict": false
+                  }
+                ],
+                "followups": [
+                  {
+                    "plannedAt": "2024-03-12T09:00:00Z",
+                    "status": "finished",
+                    "kind": "encounter"
+                  }
+                ],
+                "risk": {
+                  "level": "medium",
+                  "score": null,
+                  "basis": [
+                    "RiskAssessment:moderate"
+                  ]
+                },
+                "missing": [],
+                "completeness": {
+                  "demographics": "present",
+                  "diagnoses": "present",
+                  "medications": "present",
+                  "labs": "present",
+                  "followups": "present",
+                  "risk": "present"
+                },
+                "redaction": {
+                  "strippedFields": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic…"
+          },
+          {
+            "status": 200,
+            "elapsedMs": 749,
+            "reasonTag": null,
+            "message": "ok",
+            "fields": {
+              "source": "fhir-gateway",
+              "realDataSourceConnected": false,
+              "contract": {
+                "contractVersion": "v1",
+                "snapshotKeys": [
+                  "version",
+                  "patientRef",
+                  "asOf",
+                  "demographics",
+                  "diagnoses",
+                  "medications",
+                  "labs",
+                  "followups",
+                  "risk",
+                  "missing",
+                  "completeness",
+                  "redaction"
+                ],
+                "dimensions": [
+                  "demographics",
+                  "diagnoses",
+                  "medications",
+                  "labs",
+                  "followups",
+                  "risk"
+                ],
+                "dimensionFields": {
+                  "demographics": [
+                    "birthDate",
+                    "gender",
+                    "ageYears"
+                  ],
+                  "diagnoses": [
+                    "code",
+                    "system",
+                    "display",
+                    "onsetDate",
+                    "clinicalStatus"
+                  ],
+                  "medications": [
+                    "code",
+                    "system",
+                    "display",
+                    "status",
+                    "authoredOn"
+                  ],
+                  "labs": [
+                    "code",
+                    "display",
+                    "value",
+                    "unit",
+                    "effectiveAt",
+                    "conflict"
+                  ],
+                  "followups": [
+                    "plannedAt",
+                    "status",
+                    "kind"
+                  ],
+                  "risk": [
+                    "level",
+                    "score",
+                    "basis"
+                  ]
+                },
+                "missingFields": [
+                  "dimension",
+                  "code",
+                  "detail"
+                ],
+                "missingCodes": [
+                  "NO_ENTRIES",
+                  "UNSUPPORTED_RESOURCE",
+                  "CONFLICTING_VALUES",
+                  "INVALID_FIELD"
+                ],
+                "redactionFields": [
+                  "strippedFields"
+                ],
+                "mappingMode": "off",
+                "labelRegistryVersion": "v1"
+              },
+              "read": null,
+              "snapshot": {
+                "version": "v1",
+                "patientRef": "Patient/P100001",
+                "asOf": "2026-12-16T09:40:18.750Z",
+                "demographics": {
+                  "birthDate": "1977-02-15",
+                  "gender": "male",
+                  "ageYears": 49
+                },
+                "diagnoses": [
+                  {
+                    "code": "38341003",
+                    "system": "http://snomed.info/sct",
+                    "display": "高血压",
+                    "onsetDate": "2024-03-10",
+                    "clinicalStatus": "active"
+                  }
+                ],
+                "medications": [
+                  {
+                    "code": "387135004",
+                    "system": "http://snomed.info/sct",
+                    "display": "氨氯地平",
+                    "status": "active",
+                    "authoredOn": "2024-03-11"
+                  }
+                ],
+                "labs": [
+                  {
+                    "code": "2160-0",
+                    "display": "肌酐",
+                    "value": 88,
+                    "unit": "umol/L",
+                    "effectiveAt": "2024-03-12T08:30:00Z",
+                    "conflict": false
+                  }
+                ],
+                "followups": [
+                  {
+                    "plannedAt": "2024-03-12T09:00:00Z",
+                    "status": "finished",
+                    "kind": "encounter"
+                  }
+                ],
+                "risk": {
+                  "level": "medium",
+                  "score": null,
+                  "basis": [
+                    "RiskAssessment:moderate"
+                  ]
+                },
+                "missing": [],
+                "completeness": {
+                  "demographics": "present",
+                  "diagnoses": "present",
+                  "medications": "present",
+                  "labs": "present",
+                  "followups": "present",
+                  "risk": "present"
+                },
+                "redaction": {
+                  "strippedFields": [
+                    "name"
+                  ]
+                }
+              }
+            },
+            "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic…"
+          },
+          {
+            "status": 503,
+            "elapsedMs": 22,
+            "reasonTag": "BUSY",
+            "message": "画像快照生成失败[BUSY]：画像读取并发已达上限 2（等待队列上限 0，超限即拒）：请稍后重试",
+            "fields": {},
+            "bodyExcerpt": "{\"code\":50300,\"message\":\"画像快照生成失败[BUSY]：画像读取并发已达上限 2（等待队列上限 0，超限即拒）：请稍后重试\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:18.022Z\",\"traceId\":\"trc_mxpxwcf9_t3v89f\"}"
+          }
+        ]
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/agents/healthProfileReadConcurrency.ts:35",
+        "src/bff/agents/healthProfileReadConcurrency.ts:68-76",
+        "src/bff/agents/healthProfileReadConcurrency.ts:147-170",
+        "src/bff/routes/healthProfile.ts:341-356"
+      ],
+      "notes": "口径：队列容量固定 0 → 无排队，满槽即拒；拒绝请求不占槽位、不计入读指标"
+    },
+    {
+      "id": "c-phi-on",
+      "title": "主读端点 → 403，message 含 PHI 收窄模式与缺少二次确认理由",
+      "scenario": "phi-on",
+      "expectation": {
+        "status": 403
+      },
+      "observed": {
+        "status": 403,
+        "elapsedMs": 22,
+        "reasonTag": "step-up-confirm",
+        "message": "PHI 收窄拒绝[step-up-confirm]：缺少读前二次确认（票据面未实现前一律拒绝）",
+        "fields": {
+          "phiNarrowingMode": "step-up-confirm",
+          "phiReason": "缺少读前二次确认（票据面未实现前一律拒绝）"
+        },
+        "bodyExcerpt": "{\"code\":40300,\"message\":\"PHI 收窄拒绝[step-up-confirm]：缺少读前二次确认（票据面未实现前一律拒绝）\",\"data\":null,\"timestamp\":\"2026-12-16T09:40:20.997Z\",\"traceId\":\"trc_mxpxwepe_s1ub0m\"}"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": true,
+      "negated": false,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:176-185,233-245",
+        "src/bff/agents/profilePhiNarrowing.ts:112-120"
+      ],
+      "notes": "JWT 显式持码，但 step-up-confirm 票据面未实现前 fail-closed 一律拒绝"
+    }
+  ],
+  "dataNegativeControl": [
+    {
+      "caseId": "c-main-read-no-condition",
+      "scenario": "no-condition-proof",
+      "assertionPass": false,
+      "observedRed": true,
+      "note": "diagnoses 为空（缺 Condition 映射）；missing 含 NO_ENTRIES：NO_ENTRIES；completeness 仍为 absent 的维度：diagnoses"
+    }
+  ],
+  "summary": {
+    "total": 16,
+    "passed": 16,
+    "failed": 0,
+    "mockFhirResources": 35,
+    "expectedRedCases": 1,
+    "startupFailures": []
+  },
+  "negativeControl": {
+    "caseId": "c-main-read",
+    "mode": "expectation-reversed",
+    "expectedExitNonZero": true,
+    "observedExitCode": 1,
+    "observedRed": true,
+    "childStderrTail": "[profile-e2e] FAIL c-main-read: 断言咬住真实映射：patientRef/demographics/诊断/用药/检验/随访非空，missing 无 NO_ENTRIES\n",
+    "case": {
+      "id": "c-main-read",
+      "title": "主读端点 → 200：快照形状齐全且五维内容非空（Patient/Condition/MedicationRequest/Observation/Encounter 真实映射）",
+      "scenario": "basic",
+      "expectation": {
+        "status": 200,
+        "fields": {
+          "source": "fhir-gateway",
+          "realDataSourceConnected": false
+        }
+      },
+      "observed": {
+        "status": 200,
+        "elapsedMs": 37,
+        "reasonTag": null,
+        "message": "ok",
+        "fields": {
+          "source": "fhir-gateway",
+          "realDataSourceConnected": false,
+          "contract": {
+            "contractVersion": "v1",
+            "snapshotKeys": [
+              "version",
+              "patientRef",
+              "asOf",
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk",
+              "missing",
+              "completeness",
+              "redaction"
+            ],
+            "dimensions": [
+              "demographics",
+              "diagnoses",
+              "medications",
+              "labs",
+              "followups",
+              "risk"
+            ],
+            "dimensionFields": {
+              "demographics": [
+                "birthDate",
+                "gender",
+                "ageYears"
+              ],
+              "diagnoses": [
+                "code",
+                "system",
+                "display",
+                "onsetDate",
+                "clinicalStatus"
+              ],
+              "medications": [
+                "code",
+                "system",
+                "display",
+                "status",
+                "authoredOn"
+              ],
+              "labs": [
+                "code",
+                "display",
+                "value",
+                "unit",
+                "effectiveAt",
+                "conflict"
+              ],
+              "followups": [
+                "plannedAt",
+                "status",
+                "kind"
+              ],
+              "risk": [
+                "level",
+                "score",
+                "basis"
+              ]
+            },
+            "missingFields": [
+              "dimension",
+              "code",
+              "detail"
+            ],
+            "missingCodes": [
+              "NO_ENTRIES",
+              "UNSUPPORTED_RESOURCE",
+              "CONFLICTING_VALUES",
+              "INVALID_FIELD"
+            ],
+            "redactionFields": [
+              "strippedFields"
+            ],
+            "mappingMode": "off",
+            "labelRegistryVersion": "v1"
+          },
+          "read": null,
+          "snapshot": {
+            "version": "v1",
+            "patientRef": "Patient/P100001",
+            "asOf": "2026-12-16T09:40:24.795Z",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnoses": [
+              {
+                "code": "38341003",
+                "system": "http://snomed.info/sct",
+                "display": "高血压",
+                "onsetDate": "2024-03-10",
+                "clinicalStatus": "active"
+              }
+            ],
+            "medications": [
+              {
+                "code": "387135004",
+                "system": "http://snomed.info/sct",
+                "display": "氨氯地平",
+                "status": "active",
+                "authoredOn": "2024-03-11"
+              }
+            ],
+            "labs": [
+              {
+                "code": "2160-0",
+                "display": "肌酐",
+                "value": 88,
+                "unit": "umol/L",
+                "effectiveAt": "2024-03-12T08:30:00Z",
+                "conflict": false
+              }
+            ],
+            "followups": [
+              {
+                "plannedAt": "2024-03-12T09:00:00Z",
+                "status": "finished",
+                "kind": "encounter"
+              }
+            ],
+            "risk": {
+              "level": "medium",
+              "score": null,
+              "basis": [
+                "RiskAssessment:moderate"
+              ]
+            },
+            "missing": [],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "present",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            },
+            "redaction": {
+              "strippedFields": [
+                "name"
+              ]
+            }
+          },
+          "contentCheck": {
+            "patientRef": "Patient/P100001",
+            "demographics": {
+              "birthDate": "1977-02-15",
+              "gender": "male",
+              "ageYears": 49
+            },
+            "diagnosisCount": 1,
+            "diagnosisCode": "38341003",
+            "medicationCount": 1,
+            "labCount": 1,
+            "labCode": "2160-0",
+            "followupCount": 1,
+            "followupAt": "2024-03-12T09:00:00Z",
+            "missingCodes": [],
+            "completeness": {
+              "demographics": "present",
+              "diagnoses": "present",
+              "medications": "present",
+              "labs": "present",
+              "followups": "present",
+              "risk": "present"
+            }
+          }
+        },
+        "bodyExcerpt": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"fhir-gateway\",\"realDataSourceConnected\":false,\"contract\":{\"contractVersion\":\"v1\",\"snapshotKeys\":[\"version\",\"patientRef\",\"asOf\",\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\",\"missing\",\"completeness\",\"redaction\"],\"dimensions\":[\"demographics\",\"diagnoses\",\"medications\",\"labs\",\"followups\",\"risk\"],\"dimensionFields\":{\"demographics\":[\"birthDate\",\"gender\",\"ageYears\"],\"diagnoses\":[\"code\",\"system\",\"display\",\"onsetDate\",\"clinicalStatus\"],\"medic…"
+      },
+      "assertionPass": true,
+      "expectedRed": false,
+      "pass": false,
+      "negated": true,
+      "sourceRefs": [
+        "src/bff/routes/healthProfile.ts:279-324",
+        "src/bff/agents/healthProfile.ts:213-422"
+      ],
+      "notes": "断言咬住真实映射：patientRef/demographics/诊断/用药/检验/随访非空，missing 无 NO_ENTRIES"
+    },
+    "note": "反转后期望主读非 200；真实 BFF 仍返回 200，断言按反转口径判红，exit≠0"
+  }
+}
