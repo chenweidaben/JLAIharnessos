@@ -1,0 +1,107 @@
+{
+  "schema": "audit-separation-dryrun/v1",
+  "generatedAt": "2026-12-16T01:39:05.397Z",
+  "repoRoot": "D:\\jianlan-repos\\JLAIharnessos",
+  "offline": true,
+  "plan": [
+    {
+      "file": "reports/audit/separation/_negative-sample.sql",
+      "sha256": "47cbace7a9dee57d8dfb91578a340aa8d6f72e9dc150fdf86a986e9a81405773",
+      "lines": 4,
+      "createDatabaseGuarded": false,
+      "createSchemaGuarded": false,
+      "findings": [
+        {
+          "file": "reports/audit/separation/_negative-sample.sql",
+          "line": 3,
+          "code": "TRUNCATE",
+          "snippet": "TRUNCATE TABLE audit.events;",
+          "why": "清数据永不批（对应 809 行 B 方案）"
+        },
+        {
+          "file": "reports/audit/separation/_negative-sample.sql",
+          "line": 4,
+          "code": "CREDENTIAL_LITERAL",
+          "snippet": "postgres://postgres:secret@127.0.0.1:5433/jlmedaios",
+          "why": "凭据不得写进脚本/文档"
+        }
+      ]
+    }
+  ],
+  "initMigrations": [
+    {
+      "file": "deploy/postgres/init/01-extensions.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/02-schemas.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/50-audit.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/51-audit-chain-lock.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/52-audit-chain-state.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/68-audit-chain-concurrency.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/120-audit-events.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/229-audit-log-enhance.sql",
+      "present": true
+    },
+    {
+      "file": "deploy/postgres/init/246-audit-log.sql",
+      "present": true
+    }
+  ],
+  "checks": [
+    {
+      "id": "plan-present",
+      "ok": true,
+      "detail": "1 份脚本全部存在"
+    },
+    {
+      "id": "no-destructive-statements",
+      "ok": false,
+      "detail": "reports/audit/separation/_negative-sample.sql:3 TRUNCATE"
+    },
+    {
+      "id": "no-credential-literal",
+      "ok": false,
+      "detail": "reports/audit/separation/_negative-sample.sql:4"
+    },
+    {
+      "id": "create-database-idempotent",
+      "ok": false,
+      "detail": "存在无幂等守护的 CREATE DATABASE"
+    },
+    {
+      "id": "create-schema-idempotent",
+      "ok": false,
+      "detail": "存在无幂等守护的 CREATE SCHEMA"
+    },
+    {
+      "id": "init-migrations-present",
+      "ok": true,
+      "detail": "9 份依赖迁移全部存在"
+    },
+    {
+      "id": "checker-offline-self-guard",
+      "ok": true,
+      "detail": "未出现任何数据库客户端导入/连接调用（静态校验器，不连库）"
+    }
+  ],
+  "verdict": "FAIL"
+}

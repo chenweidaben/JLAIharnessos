@@ -1,0 +1,70 @@
+{
+  "schema": "audit-separation-schema-bypass/v1",
+  "generatedAt": "2026-12-16T01:39:56.386Z",
+  "targetDatabase": "jl_s10_it",
+  "probes": [
+    {
+      "searchPath": "audit",
+      "currentDatabase": "jl_s10_it",
+      "currentSchema": "audit"
+    },
+    {
+      "searchPath": "audit_e2e",
+      "currentDatabase": "jl_s10_it",
+      "currentSchema": null
+    },
+    {
+      "searchPath": "public",
+      "currentDatabase": "jl_s10_it",
+      "currentSchema": "public"
+    }
+  ],
+  "guardMatrix": [
+    {
+      "database": "jlmedaios",
+      "allow": false,
+      "code": "AUDIT_TARGET_HOSPITAL_DATABASE"
+    },
+    {
+      "database": "jl_s10_it",
+      "allow": true,
+      "code": "AUDIT_TARGET_OK"
+    }
+  ],
+  "auditSchemasPresent": [
+    "audit"
+  ],
+  "guardSource": {
+    "usesCurrentDatabase": true,
+    "mentionsSchema": false,
+    "sqlSnippet": "onst rows = await q`SELECT current_database() AS db`; co"
+  },
+  "checks": [
+    {
+      "id": "current-database-constant-across-search-path",
+      "ok": true,
+      "detail": "search_path=audit/audit_e2e/public 下 current_database 取值集合={jl_s10_it}"
+    },
+    {
+      "id": "current-schema-actually-varies",
+      "ok": true,
+      "detail": "current_schema 取值集合={audit,<null>,public}（若只有一个值，说明 SET search_path 没生效，本反证无效）"
+    },
+    {
+      "id": "hospital-target-denied-regardless-of-schema",
+      "ok": true,
+      "detail": "decideAuditWriteTarget('jlmedaios') → allow=false code=AUDIT_TARGET_HOSPITAL_DATABASE"
+    },
+    {
+      "id": "whitelisted-target-allowed",
+      "ok": true,
+      "detail": "decideAuditWriteTarget('jl_s10_it') → allow=true code=AUDIT_TARGET_OK"
+    },
+    {
+      "id": "guard-source-only-reads-database",
+      "ok": true,
+      "detail": "守卫只读库名：onst rows = await q`SELECT current_database() AS db`; co"
+    }
+  ],
+  "verdict": "PASS"
+}
