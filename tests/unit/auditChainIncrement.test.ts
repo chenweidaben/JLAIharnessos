@@ -189,4 +189,43 @@ describe('C2-C 反证：旧写法（进程内计数当 seq）产生的新行必�
     expect(v.newRows).toBe(2);
     expect(v.newDebt).toEqual([5]);
   });
+
+  test('r74：空基线（maxSeq=0/rowCount=0）历史区读到 null → 不算 HistoryDrift，首行仍从 seq=1 起判', () => {
+    // 空表上建的基线是 legitimité 状态（新部署首跑）。历史区永远读不到行，调用方按约定给 null，
+    // 不能因此每轮误判"历史被动过"。
+    const empty: ChainBaseline = {
+      schema: BASELINE_SCHEMA,
+      capturedAt: '2026-12-16T00:00:00.000Z',
+      table: 'audit.events',
+      maxSeq: 0,
+      rowCount: 0,
+      headHash: null,
+      headOccurredAt: null,
+      breakpointsTotal: 0,
+      selfConsistentTotal: 0,
+      genesisRestarts: 0,
+      accidentWindow: { from: 2895, to: 3703 },
+      accidentBreaks: 0,
+      preAccidentBreaks: 0,
+      breakSeqs: [],
+      legacyVerdict: 'registered-legacy-debt',
+    };
+    const first = row(1, 'GENESIS');
+    const v = judgeIncrement(empty, { histCount: 0, histMaxSeq: null, histHeadHash: null, newRows: [first] });
+    expect(v.history.drift).toBe(false);
+    expect(v.history.maxSeqOk).toBe(true);
+    expect(v.verdict).toBe('GREEN');
+    expect(v.continuity.firstSeq).toBe(1);
+    expect(v.newDebt).toEqual([]);
+  });
+
+  test('r74：非空基线被掏空（histCount=0 / histMaxSeq=null）→ 仍判 HistoryDrift RED（这条钉住"没放宽"）', () => {
+    const hist = chain(3);
+    const base = baselineOf(hist);
+    const v = judgeIncrement(base, { histCount: 0, histMaxSeq: null, histHeadHash: null, newRows: [] });
+    expect(v.history.countOk).toBe(false);
+    expect(v.history.maxSeqOk).toBe(false);
+    expect(v.history.drift).toBe(true);
+    expect(v.verdict).toBe('RED');
+  });
 });

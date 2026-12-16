@@ -64,3 +64,43 @@ bun run scripts/audit/verify-chain.ts --url 'postgres://<账号>@127.0.0.1:5433/
 - 真实 PG 写入路径在 r73 未实跑（`pg-integration` 仍 `blocked:env`）：本轮用假执行器把
   事务内 SQL 语句、封签值、seq 漂移 fail-closed 逐项钉住。解封后应用一次真库写入并立即重算验证。
 - 基线文件 `reports/audit/chain-baseline.json` 是**证据**，不是配置：不要手工改它的数字来"变绿"。
+
+## 5. 运行态证据（r74）：同一进程、写完立刻重算
+
+单测只能证明"公式对"，证明不了"真库写进去的那几行本身可重算"。所以补了一个可复跑的运行态取证：
+
+```powershell
+bun run scripts/audit/runtime-seal-proof.ts --url 'postgres://<账号>@127.0.0.1:5433/jl_s10_it' --schema audit `
+  --baseline-out reports/audit/chain-baseline-jl_s10_it.json --report-out reports/audit/runtime-seal-proof-r74.json
+```
+
+脚本做的事（**同一进程、进程未重启、写与算连续**）：
+
+1. 读白名单测试库的现状 → 落基线（空表就是 maxSeq=0 / rowCount=0）；
+2. 用**真实写路径**（aggregator `recordEvent` → `PgAuditStore.append` → 事务内 advisory lock + `MAX(seq)+1` + 链头 hash → JS 封签 → INSERT）写 3 条；
+3. **紧接着**读回落库行，按增量判定重算 → 必须 GREEN、newDebt 为空、每行 hash 与库内值一致；
+4. 反证：直插一条"hash 按错 seq（seq-1）算"的行 —— 这正是 r73 之前的写法 —— 增量判定必须 RED，且新债恰为该 seq；
+5. 收尾默认删掉本次植入行（`--keep` 可留），再判一次必须 GREEN / 新增 0 行；
+6. 全程对 `jlmedaios` 只发一条 SELECT（行数 + 最大 seq），前后读数必须相同（零写入旁路证明）。
+
+取证结果（r74，测试库 `jl_s10_it`，表由迁移 `deploy/postgres/init/120-audit-events.sql` 建立，**测试库 DDL，院内库零操作**）：
+
+| 场次 | 读数 |
+| --- | --- |
+| 3 条真实写入 | seq 1/2/3，prev 依次 `GENESIS` → h1 → h2，`persisted=true` |
+| 写完立刻增量重算 | `GREEN`，newRows=3，newBreaks=0，newDebt=[]，continuity ok（首行 seq=1） |
+| 逐行重算 | seq 1/2/3 全部 `match=true` |
+| 植入错链行 | `RED`，newDebt=[4]（hash_recompute） |
+| CLI 增量（错链行在） | 退出 1，新债 seq 4（`reports/audit/verify-chain-jl_s10_it-red.json`） |
+| CLI 增量（删错链行后） | 退出 0（`...-green.json`） |
+| CLI 增量（全部删除后） | 退出 0，新增 0 行（`...-empty.json`） |
+| `jlmedaios` 旁路 | 前后均 3703 行 / max seq 3703（零写入） |
+
+**S53 的教训落在这里**：重启后全绿只能证明"代码对"；只有"同一进程写完立刻重算"才能证明"这一笔落库的行本身可重算"。
+重启换来的绿不算证据。
+
+## 6. 空基线的哨兵口径（r74 修正）
+
+基线若建在空表上（`maxSeq=0 / rowCount=0`），历史区永远读不到行，调用方按约定给 `null`。
+`judgeIncrement` 现在把 `null` 归一成 `0` 再比较，避免"空基线每轮误判 HistoryDrift"。
+这不是放宽：行数对不上仍由 `countOk` 咬住；非空基线一旦被掏空仍是 `0 ≠ maxSeq` → 照样 RED（已加用例钉住）。

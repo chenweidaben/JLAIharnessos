@@ -493,9 +493,14 @@ export interface IncrementVerdict {
  *  - 历史断点属已登记存量：不阻塞，但必须出现在 legacy 字段里。
  */
 export function judgeIncrement(baseline: ChainBaseline, input: IncrementInput): IncrementVerdict {
+  // r74：空基线的哨兵口径。seq 从 1 起，0 表示"基线覆盖区间里一行都没有"。
+  // 若基线本身建在空表上（maxSeq=0 / rowCount=0），历史区永远读不到行 → 调用方按约定给 null，
+  // 直接与 0 比较会每轮误判 HistoryDrift。这里把 null 归一成 0 再比：空基线下仍须"历史区确实空"
+  // （行数对得上由 countOk 管），不是放宽——非空基线一旦变空仍是 0 ≠ maxSeq，照样红。
+  const histMax = input.histMaxSeq ?? 0;
   const history = {
     countOk: input.histCount === baseline.rowCount,
-    maxSeqOk: input.histMaxSeq === baseline.maxSeq,
+    maxSeqOk: histMax === baseline.maxSeq,
     headOk: baseline.headHash === null ? true : input.histHeadHash === baseline.headHash,
     drift: false,
   };

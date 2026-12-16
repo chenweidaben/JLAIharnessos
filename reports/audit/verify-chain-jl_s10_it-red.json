@@ -1,0 +1,57 @@
+{
+  "schema": "audit-chain-increment/v1",
+  "generatedAt": "2026-12-16T01:24:34.371Z",
+  "target": "postgres://***@127.0.0.1:5433/jl_s10_it（库 jl_s10_it）",
+  "baselinePath": "C:\\Users\\lenovo\\AppData\\Local\\Temp\\_r74_it_baseline.json",
+  "baseline": {
+    "schema": "audit-chain-baseline/v1",
+    "capturedAt": "2026-12-16T01:24:33.548Z",
+    "table": "audit.events",
+    "maxSeq": 0,
+    "rowCount": 0,
+    "headHash": null,
+    "headOccurredAt": null,
+    "breakpointsTotal": 0,
+    "selfConsistentTotal": 0,
+    "genesisRestarts": 0,
+    "accidentWindow": {
+      "from": 2895,
+      "to": 3703
+    },
+    "accidentBreaks": 0,
+    "preAccidentBreaks": 0,
+    "breakSeqs": [],
+    "legacyVerdict": "registered-legacy-debt"
+  },
+  "increment": {
+    "mode": "incremental",
+    "baselineMaxSeq": 0,
+    "newRows": 4,
+    "newBreaks": 1,
+    "newDebt": [
+      4
+    ],
+    "continuity": {
+      "ok": true,
+      "firstSeq": 1,
+      "gapSeqs": [],
+      "detail": "首行 seq=1，期望 1；末行 seq=4"
+    },
+    "history": {
+      "countOk": true,
+      "maxSeqOk": true,
+      "headOk": true,
+      "drift": false
+    },
+    "legacy": {
+      "breakpointsTotal": 0,
+      "selfConsistentTotal": 0,
+      "genesisRestarts": 0,
+      "note": "历史断点是已登记存量：本轮不阻塞，但必须逐轮带出，直到 A/B/C 处置被批准并落地"
+    },
+    "verdict": "RED",
+    "reasons": [
+      "seq 4：hash_recompute（重算 hash≠库内 hash（重算 31267d86b119…，库内 9cf7fa21653e…；可能是写入时字段口径不同（占位 seq / occurredAt 形态），也可能是内容被改））"
+    ]
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "schema": "audit-runtime-seal-proof/v1",
+  "generatedAt": "2026-12-16T01:24:33.016Z",
+  "target": "postgres://***@127.0.0.1:5433/jl_s10_it",
+  "schemaName": "audit",
+  "steps": [
+    {
+      "name": "baseline",
+      "ok": true,
+      "maxSeq": 0,
+      "rowCount": 0,
+      "headHash": null
+    },
+    {
+      "name": "three-writes-persisted",
+      "ok": true,
+      "written": [
+        {
+          "seq": 1,
+          "eventId": "421a949e-5fca-46cf-8aee-d13b26bb6763",
+          "hash": "81265872b7c6a9c51e8c14bd337e41a4278a493c01c491bff5bea870c17a4f67",
+          "prevHash": "GENESIS",
+          "persisted": true
+        },
+        {
+          "seq": 2,
+          "eventId": "b4889868-2ad3-4bd4-a0da-7cd51e8933c7",
+          "hash": "f935dedf8f5530e66949f44b19f87f8b5f0920b9c5a79e8c47b5eed527cbe646",
+          "prevHash": "81265872b7c6a9c51e8c14bd337e41a4278a493c01c491bff5bea870c17a4f67",
+          "persisted": true
+        },
+        {
+          "seq": 3,
+          "eventId": "70f01e08-d2ea-4173-90d5-a56c4642c178",
+          "hash": "26054f0a419178dc1a350090eeff4f982893ad04df41df952f4dda2835466385",
+          "prevHash": "f935dedf8f5530e66949f44b19f87f8b5f0920b9c5a79e8c47b5eed527cbe646",
+          "persisted": true
+        }
+      ]
+    },
+    {
+      "name": "increment-green-right-after-write",
+      "ok": true,
+      "verdict": "GREEN",
+      "newRows": 3,
+      "newBreaks": 0,
+      "newDebt": [],
+      "continuity": {
+        "ok": true,
+        "firstSeq": 1,
+        "gapSeqs": [],
+        "detail": "首行 seq=1，期望 1；末行 seq=3"
+      },
+      "history": {
+        "countOk": true,
+        "maxSeqOk": true,
+        "headOk": true,
+        "drift": false
+      }
+    },
+    {
+      "name": "each-new-row-recomputable",
+      "ok": true,
+      "recomputed": [
+        {
+          "seq": 1,
+          "match": true
+        },
+        {
+          "seq": 2,
+          "match": true
+        },
+        {
+          "seq": 3,
+          "match": true
+        }
+      ]
+    },
+    {
+      "name": "tampered-row-turns-red",
+      "ok": true,
+      "verdict": "RED",
+      "newRows": 4,
+      "newBreaks": 1,
+      "newDebt": [
+        4
+      ],
+      "plantedSeq": 4,
+      "wrongHash": "9cf7fa21653e4188e262fe9148ae8bd0664b30c6569697e01e4e4c7c84b040f4",
+      "actualHeadHash": "26054f0a419178dc1a350090eeff4f982893ad04df41df952f4dda2835466385"
+    },
+    {
+      "name": "cleanup-skipped",
+      "ok": true,
+      "kept": [
+        "3 条正常写 + 1 条反证行"
+      ]
+    },
+    {
+      "name": "jlmedaios-zero-write",
+      "ok": true,
+      "before": {
+        "rows": 3703,
+        "maxSeq": 3703
+      },
+      "after": {
+        "rows": 3703,
+        "maxSeq": 3703
+      }
+    }
+  ],
+  "summary": {
+    "verdict": "PASS",
+    "checks": 7,
+    "failures": []
+  }
+}
