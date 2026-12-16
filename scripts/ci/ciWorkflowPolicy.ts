@@ -45,6 +45,11 @@ export interface GateStepRule {
   run: string;
   /** 必须排在这些 run 之前（否则拦不住） */
   mustPrecede: string[];
+  /**
+   * 「环境不可用」的退出码：编排器见到即记 blocked:env（**不计通过**，整体不得 PASS）。
+   * 只给真正依赖外部环境（如院内库可达性）的门禁用，不许拿它当绕过红判据的通道。
+   */
+  blockedExitCodes?: readonly number[];
 }
 
 /** 所有前置门禁 step（新增前置 step 必须登记到这里，单测断言 GATE_STEPS.length） */
@@ -177,6 +182,21 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/pgClientTarget.ts --gate',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // r75 / S56-C2（第 16 条）：审计链完整性门禁 —— r73 修好「seq/hash 同源」、r74 证明「同进程写完可重算」、
+    // r75 证明「跨进程冷启仍接链头」之后，必须有一道机器闸拦住「代码被改回去 / 基线被改小 / 哈希口径被悄悄改」。
+    // 三层离线判据：①基线守卫（sha256 登记 + 行数/seq 下限 + 链头与存量债数字锁定）；
+    // ②sealHash 口径棘轮（两个固定 fixture 的 hash 必须与登记一致）；③judgeContinuity 三形态 +
+    // auditEventStore 的 prev_hash 来源静态扫描（必须取自库内链头、不得出现内存队尾）。
+    // 运行态段（AUDIT_CHAIN_GATE_DB=1，仅本机编排开启）不可达 → exit 3 → 编排器记 blocked:env，
+    // **不计通过**、整体不得 PASS；CI 里该 step 不设此变量，只跑离线判据（不替运行态背书）。
+    // 基线变动（显式声明）：GATE_STEPS 15 → 16，GATE_PIPELINE_STEPS 32 → 33。
+    job: 'unit-test',
+    name: '审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env）',
+    run: 'bun run scripts/ci/auditChainIntegrityGate.ts --gate',
+    mustPrecede: ['bun run test:unit'],
+    blockedExitCodes: [3],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */
@@ -214,6 +234,8 @@ export interface PipelineStepRule {
   envBlockedReason?: string;
   /** 是否参与「简报摘要表」渲染（report-sync 自身不入表，避免自指） */
   inReport?: boolean;
+  /** 「环境不可用」退出码：编排器见到即记 blocked:env（不计通过），不进 pass 计数 */
+  blockedExitCodes?: readonly number[];
 }
 
 /** 需要运行时参数注入的门禁：仅第 9 条（契约产物同批机检必须吃真实提交区间） */
@@ -224,6 +246,9 @@ const GATE_ARG_TEMPLATES: Readonly<Record<string, string>> = {
 /** 第 3 条（测试库预检）需要只读库地址；值来自 runbook 的本地 loopback 口径，非凭据 */
 const GATE_STEP_ENVS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'gate-3': { TEST_DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/jl_s10_it' },
+  // gate-16 的「运行态段」：只在本机编排里开（本机有院内库只读 DSN）；
+  // CI 的 ci.yml 该 step 不设此变量 → 只跑离线判据，不替运行态背书。
+  'gate-16': { AUDIT_CHAIN_GATE_DB: '1' },
 };
 
 const NODE_HEAP_ENV = { NODE_OPTIONS: '--max-old-space-size=4096' } as const;
@@ -249,7 +274,7 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     dependsOn: ['typecheck-root'],
     inReport: true,
   },
-  // 全部 CI 前置门禁（r72 起 15 条）：顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
+  // 全部 CI 前置门禁（r75 起 16 条）：顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
   ...GATE_STEPS.map((rule, index) => ({
     id: `gate-${index + 1}`,
     kind: 'gate' as const,
@@ -257,6 +282,7 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     run: rule.run,
     argTemplate: GATE_ARG_TEMPLATES[`gate-${index + 1}`],
     env: GATE_STEP_ENVS[`gate-${index + 1}`],
+    blockedExitCodes: rule.blockedExitCodes,
     dependsOn: ['typecheck-root'] as const,
     inReport: true,
   })),

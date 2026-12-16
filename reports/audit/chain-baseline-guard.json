@@ -1,0 +1,22 @@
+{
+  "schema": "audit-chain-baseline-guard/v1",
+  "baselinePath": "reports/audit/chain-baseline.json",
+  "database": "jlmedaios",
+  "baselineSha256": "2b2ebcbae96972a293a18987bff87d37be802e716c108a6dea5b37aba2adc005",
+  "minRowCount": 3703,
+  "minMaxSeq": 3703,
+  "headHash": "de66373098e4b6c586f6bb00cea7037b9987a7dcd185432b442e1edec77effeb",
+  "breakpointsTotal": 2150,
+  "genesisRestarts": 622,
+  "selfConsistentTotal": 1553,
+  "hashPins": [
+    {
+      "name": "genesis-first-row",
+      "expected": "0f9aeabfe8122597dfd789d2e00ca3d458aeff5e445d40cd1fecd660923fcdb3"
+    },
+    {
+      "name": "linked-second-row",
+      "expected": "d58c4c14f8824240aeb67aa2b9f868843a3b894977a9c0f705cc1f1cf80bb163"
+    }
+  ]
+}

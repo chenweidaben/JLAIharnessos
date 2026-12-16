@@ -224,7 +224,7 @@ describe('③ 子进程清洗（少摘一个键就等于没隔离）', () => {
 
   it('注册表每一条步骤清洗后都不残留 DB 地址与 PG 回退键（将来新加步骤也自动受检）', () => {
     // 基线变动（显式声明，r72 / S53-C3：第 15 条 PG 客户端身份前置断言入库）：GATE_PIPELINE_STEPS 31 → 32
-    expect(GATE_PIPELINE_STEPS.length).toBe(32);
+    expect(GATE_PIPELINE_STEPS.length).toBe(33);
     for (const rule of GATE_PIPELINE_STEPS) {
       const child = sanitizeChildEnv(rule.id, parentEnv);
       expect(child.DATABASE_URL, `${rule.id} 泄漏了 DATABASE_URL`).toBe('');
@@ -266,8 +266,8 @@ describe('④ 前置断言步（guard 五项检查）与源码棘轮', () => {
     expect(report.checks.map((check) => check.id)).toEqual(['G1', 'G5', 'G2', 'G3', 'G4']);
     for (const check of report.checks) expect(check.ok, `${check.id}：${check.detail}`).toBe(true);
     expect(report.ok).toBe(true);
-    // 基线变动（显式声明，r72 / S53-C3）：GATE_PIPELINE_STEPS 31 → 32
-    expect(report.facts.stepCount).toBe(32);
+    // 基线变动（显式声明，r75 / S56-C2）：GATE_PIPELINE_STEPS 32 → 33
+    expect(report.facts.stepCount).toBe(33);
     // 锚点常量本身不得被清空（清空等于把棘轮悄悄拆掉）
     expect(POOL_FAIL_CLOSED_ANCHORS.length).toBe(3);
     expect(UNIT_RUNNER_SANITIZE_ANCHORS.length).toBe(3);

@@ -198,6 +198,16 @@ jobs:
       # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 15 条。
       - name: PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败）
         run: bun run scripts/ci/pgClientTarget.ts --gate
+      # S56-C2（第 16 条，r75）：审计链完整性门禁 —— r73 修「seq/hash 同源」、r74 证明「同进程写完可重算」、
+      # r75 证明「跨进程冷启仍接链头」之后，必须有机器闸拦住「代码被改回去 / 基线被改小 / 哈希口径被悄悄改」。
+      # 判据：①基线 sha256 登记 + 行数/seq 下限 + 链头与存量债数字锁定；②sealHash 口径棘轮；
+      # ③judgeContinuity 三形态 + 存储层 prev_hash 来源静态扫描；④运行态段（需 AUDIT_CHAIN_GATE_DB=1）。
+      # CI 不设 AUDIT_CHAIN_GATE_DB → 只跑离线判据，输出会明写「运行态段未开启」，不替它背书；
+      # 本机编排（gate-16）会开启并读取院内库**只读**；库不可达 → exit 3 → 编排器记 blocked:env，绝不算 pass。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 16 条。
+      - name: 审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env）
+        run: bun run scripts/ci/auditChainIntegrityGate.ts --gate
       - name: 运行后端单元测试
         run: bun run test:unit
 

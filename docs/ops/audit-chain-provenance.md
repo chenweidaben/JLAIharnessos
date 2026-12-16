@@ -125,3 +125,12 @@ bun run scripts/audit/runtime-seal-proof.ts --url 'postgres://<账号>@127.0.0.1
 
 **结论口径**：至此"根因已消除"有资格写进文档——不是"某一次跑对了"，而是**进程退出、另一进程冷启之后，seq 与 prev_hash 仍然接在同一链上，且第三个进程只读重算仍 GREEN**。
 边界同样要写清：这证明的是"同一个库 + 同一份 `audit.events` 表口径下跨进程连续"，**不覆盖**多实例并发抢锁以外的场景，也不覆盖"历史已断的 2150 处断点"——存量债仍按 A/B/C 待批处置，不因本轮取证而消失。
+## 8. 第 16 条门禁：这条结论的机器哨兵（r75 / S56-C2）
+
+§7 的结论是人跑出来的；第 16 条门禁（`scripts/ci/auditChainIntegrityGate.ts`）把它变成机器守的约束：
+基线 sha256/下限/链头/存量债数字锁定、`sealHash` fixture 口径棘轮、`judgeContinuity` 三形态 + `prev_hash` 来源静态扫描
+（必须有库内 advisory lock + 库内 `MAX(seq)+1` + 库内链头 `AS prev_hash`，**不得**出现 `memTail`），
+外加一个「只在 `AUDIT_CHAIN_GATE_DB=1` 时开」的院内库**只读**运行态段：连不上即 `blocked:env`（不计通过、整体不得 PASS）。
+
+口径细节、两种假绿的堵法、三条反证与 CI/本机差异见 `docs/ops/audit-chain-gate.md`；
+反证报告 `reports/audit/chain-gate-negative-r75.json`。

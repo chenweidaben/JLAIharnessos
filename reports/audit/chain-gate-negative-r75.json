@@ -1,0 +1,50 @@
+{
+  "schema": "audit-chain-gate-negative/v1",
+  "generatedAt": "2026-12-16T03:23:45.668Z",
+  "gate": "scripts/ci/auditChainIntegrityGate.ts",
+  "baseline": {
+    "path": "reports/audit/chain-baseline.json",
+    "sha256Before": "2b2ebcbae96972a293a18987bff87d37be802e716c108a6dea5b37aba2adc005",
+    "sha256After": "2b2ebcbae96972a293a18987bff87d37be802e716c108a6dea5b37aba2adc005",
+    "restored": true
+  },
+  "cases": [
+    {
+      "id": "db-unreachable-blocked-env",
+      "expectExit": 3,
+      "actualExit": 3,
+      "ok": true,
+      "detail": "运行态段开启 + 关闭端口 → 必须 blocked:env(3)，不许 0",
+      "tail": [
+        "  [PASS] store-no-memory-tail — 存储层不得出现 memTail / 模块级 lastHash（事故根源）",
+        "  [PASS] counter-proof-still-present — 反证脚本仍在（memory-tail 形态可复现、判据纯函数在位）",
+        "  [FAIL] live-db-unreachable — 目标库不可达（读数失败）—— 记 blocked:env，不折算成 pass",
+        "[audit-chain-gate] BLOCKED(env)：DB_UNREACHABLE —— 本步不计通过（编排器记 blocked:env，整体不得 PASS）"
+      ]
+    },
+    {
+      "id": "baseline-shrunk-red",
+      "expectExit": 1,
+      "actualExit": 1,
+      "ok": true,
+      "detail": "rowCount 3703→3000 → 必须 exit 1（不许被\"改小基线\"换绿）",
+      "tail": [
+        "  [PASS] store-no-memory-tail — 存储层不得出现 memTail / 模块级 lastHash（事故根源）",
+        "  [PASS] counter-proof-still-present — 反证脚本仍在（memory-tail 形态可复现、判据纯函数在位）",
+        "  [NOT-RUN] live-leg-disabled — AUDIT_CHAIN_GATE_DB≠1：运行态段未跑（本条只证明离线判据；运行态证据由 restart-continuity-proof 单独取证）",
+        "[audit-chain-gate] 红：baseline-sha256-pinned(BASELINE_TAMPERED)、baseline-not-shrunk(BASELINE_SHRUNK)、baseline-count-consistent(BASELINE_INCONSISTENT)"
+      ]
+    },
+    {
+      "id": "guard-missing-exit2",
+      "expectExit": 2,
+      "actualExit": 2,
+      "ok": true,
+      "detail": "缺登记文件 → 必须 exit 2（不许\"没登记就算过\"）",
+      "tail": [
+        "[audit-chain-gate] 缺登记文件 reports/audit/chain-baseline-guard.json：先用 --refresh-pin 生成并提交"
+      ]
+    }
+  ],
+  "verdict": "PASS"
+}

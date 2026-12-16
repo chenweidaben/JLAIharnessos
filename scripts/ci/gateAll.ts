@@ -244,6 +244,44 @@ export function executePlanSteps(
 
     log(`[gate-all] ▶ ${step.id}：${step.name}`);
     const outcome = execute(step, options.timeoutMs);
+    // r75 / S56-C2：声明的「环境不可用」退出码 → blocked:env（**不计通过、不伪造 exit**）。
+    // 只认步骤里显式登记过的码，其它非零一律按 fail 处理，不许拿它当绕过红判据的通道。
+    if (step.blockedExitCodes?.includes(outcome.exitCode ?? -1)) {
+      records.push({
+        id: step.id,
+        kind: step.kind,
+        name: step.name,
+        run: step.run,
+        exitCode: outcome.exitCode,
+        durationMs: outcome.durationMs,
+        status: 'blocked',
+        blocked: 'env',
+        blockedReason: `环境不可用（exit=${outcome.exitCode}，按步骤登记口径记为 blocked:env，不计通过）`,
+        inReport: step.inReport,
+      });
+      log(
+        `[gate-all] ${step.id.padEnd(24)} BLOCKED(env) exit=${outcome.exitCode} ${(outcome.durationMs / 1000).toFixed(1)}s` +
+          `（环境不可用：不计通过，整体不得 PASS）`,
+      );
+      if (watch) {
+        const verdict = watch(step.id);
+        if (verdict.hit) {
+          records.push({
+            id: AUDIT_WATCHDOG_RECORD_ID,
+            kind: 'toolchain',
+            name: `审计写入看门狗（命中于 ${step.id}，增量 seq ${verdict.range ?? '未知'}）`,
+            run: 'select coalesce(max(seq),0) from audit.events（只读前后比对）',
+            exitCode: 1,
+            durationMs: 0,
+            status: 'fail',
+            inReport: true,
+          });
+          logError(`[gate-all] 看门狗命中：${step.id} 执行期间 audit.events 的 max_seq ${verdict.before} → ${verdict.after}——整条流水线立即中止`);
+          failFastTriggered = true;
+        }
+      }
+      continue;
+    }
     const status: GateStepRecord['status'] = outcome.exitCode === 0 ? 'pass' : 'fail';
     records.push({
       id: step.id,

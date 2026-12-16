@@ -51,6 +51,11 @@ export interface PlannedStep {
   blockedReason: string | null;
   /** 被 `--only` / `--skip` 过滤掉的调试态（摘要里也留痕） */
   filteredOut: boolean;
+  /**
+   * 该 step 的「环境不可用」退出码：命中即记 `blocked:env`（**不计通过**）。
+   * 不伪造 exit、不记 pass；门禁级 blocked 会让整体 `ok=false`。
+   */
+  blockedExitCodes?: readonly number[];
 }
 
 export interface GatePlan {
@@ -147,6 +152,7 @@ export function buildGatePlan({ context, only, skip }: BuildGatePlanOptions): Ga
       blocked: filteredOut ? null : blocked ? (rule.envBlockedReason ? 'env' : 'context') : null,
       blockedReason: filteredOut ? null : blockReasonFor(rule, context),
       filteredOut,
+      blockedExitCodes: rule.blockedExitCodes,
     };
   });
 
