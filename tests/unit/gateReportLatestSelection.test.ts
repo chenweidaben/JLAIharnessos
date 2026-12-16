@@ -42,7 +42,15 @@ function summaryOf(generatedAt: string, reportRel: string | null): GateSummary {
     blocked: [],
     totals: computeTotals(steps),
     stepCounts: { planned: 3, inReport: 2, selfReferential: 1, gates: 2, blocked: 0 },
-    reportSync: reportRel ? { reportPath: reportRel, status: 'ok' } : undefined,
+    reportSync: reportRel
+      ? {
+          // r79/S60-C3①：判据是 `reportPathRepo`（仓库相对）；`reportPath` 只作补充，
+          // 这里故意写成"别的机器上的绝对路径"，证明它**不参与**任何相等判定
+          reportPath: `D:\\some-other-machine\\JLAIharnessos\\${reportRel.replace(/\//g, '\\')}`,
+          reportPathRepo: reportRel,
+          status: 'ok',
+        }
+      : undefined,
   };
 }
 
@@ -246,6 +254,31 @@ describe('C2 交付物同一性：sha256 + 路径', () => {
     const s = scaffold({ stamp: '20261216-0900', generatedAt: '2026-12-16T09:00:00.000Z', reportName: 'patrol-20261216-r78-s59.md' });
     const result = checkReportAgainstSummary({ repoRoot: s.root, reportPath: s.reportPath, summaryPath: s.summaryPath });
     expect(codesOf(result)).not.toContain('REPORT_PATH_STAMP_MISMATCH');
+    rmSync(s.root, { recursive: true, force: true });
+  });
+
+  test('C3①：摘要里的绝对路径指向别的机器也不影响判定（判据是 reportPathRepo）', () => {
+    const s = scaffold({ stamp: '20261216-0900', generatedAt: '2026-12-16T09:00:00.000Z', reportName: 'patrol-20261216-0900-r78-s59.md' });
+    // scaffold 已把 reportPath 写成 `D:\some-other-machine\...`，reportPathRepo 才是仓库相对路径
+    expect(s.summary.reportSync!.reportPath).toContain('some-other-machine');
+    const result = checkReportAgainstSummary({ repoRoot: s.root, reportPath: s.reportPath, summaryPath: s.summaryPath });
+    expect(codesOf(result)).toEqual([]);
+    rmSync(s.root, { recursive: true, force: true });
+  });
+
+  test('C3①：repo 相对路径不一致即判 REPORT_MUTATED_AFTER_GATE（绝对路径相同也没用）', () => {
+    const s = scaffold({ stamp: '20261216-0900', generatedAt: '2026-12-16T09:00:00.000Z', reportName: 'patrol-20261216-0900-r78-s59.md' });
+    const tampered: GateSummary = {
+      ...s.summary,
+      reportSync: {
+        ...s.summary.reportSync!,
+        reportPath: s.reportPath, // 绝对路径"看起来正确"
+        reportPathRepo: 'reports/patrol/patrol-20261216-0900-renamed.md', // 相对路径才是判据
+      },
+    };
+    writeFileSync(s.summaryPath, `${JSON.stringify(tampered, null, 2)}\n`, 'utf8');
+    const result = checkReportAgainstSummary({ repoRoot: s.root, reportPath: s.reportPath, summaryPath: s.summaryPath });
+    expect(codesOf(result)).toContain('REPORT_MUTATED_AFTER_GATE');
     rmSync(s.root, { recursive: true, force: true });
   });
 });

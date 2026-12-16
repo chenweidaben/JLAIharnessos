@@ -90,3 +90,54 @@
 - `TIMEOUT_GUARD` 与 `BODY_SIZE_CAP` 在自检中由专用 stub 端点（`/hang` 挂起、`/big` 流式超限）触发，验收的是探针客户端护栏能否按时中止；对真实网关压测时，若网关未提供受控慢响应 / 大报文端点，常规 GET 不挂死、不超限只能作为观测项，不能据此单独判定上游护栏——需结合客户端超时与体积配置在接入评审中复核。
 - `ERR_STATUS_SEMANTICS` 对真实网关通常只能稳定观测到 404；401/403/429/500 的归类为协议映射口径，不强制探针逐一触发。
 - 本套件只做契约一致性验收，不替代性能压测、安全渗透与业务数据核对。
+## 反证矩阵：一条缺陷 → 只有该项改变（r79/S60-C1）
+
+`--self-test` 的"劣质网关"是**一锅端**（11 FAIL + 1 UNSUPPORTED），只能证明"这套尺子会红"，
+不能证明"每一项各自咬得住、且不会互相冒充"。所以补一个**逐条注入**的反证矩阵：
+
+```powershell
+bun run scripts/ci/fhir-gateway-conformance.ts --counter-proof-matrix --json=reports/ci/fhir-counter-proof-r79.json
+```
+
+### 判据（矩阵自己的断言，不是人工阅读）
+
+1. **参考网关**（零缺陷）12 项必须全 `PASS`；
+2. **注入一条缺陷**时，只有被点名的那一项改变（`PASS→FAIL`），**其余 11 项必须仍是 `PASS`**
+   —— 这条断言把"判据灵敏度"和"整锅红"区分开；
+3. **能力缺失**的注入必须落 `UNSUPPORTED`，**不许冒充 `PASS`**，且不得把别的项一并带红；
+4. **非法报文**（非法 JSON、`entry` 不是数组）必须落 `FAIL`，**执行器不崩**（用例记录 `crash=null`）。
+
+### 用例表（18 条）
+
+| 用例 | 注入缺陷 | 目标项 | 期望 |
+| --- | --- | --- | --- |
+| `baseline` | 无 | 全项 | 12 项全 `PASS` |
+| `d-bundle-type` | 缺 `Bundle.type` | `BUNDLE_SHAPE` | `FAIL` |
+| `d-count` | `_count` 被忽略（回 5 条） | `COUNT_HONORED` | `FAIL` |
+| `d-rel-next` | 只回首页且无 `next` | `PAG_REL_NEXT` | `FAIL` |
+| `d-abs-next` | `next` 指向另一 origin | `PAG_ABS_NEXT` | `FAIL` |
+| `d-hops` | `next` 绕回自身 | `PAG_HOPS_LIMIT` | `FAIL` |
+| `d-cycle` | `next` 链永不重复 | `PAG_CYCLE_DETECT` | `FAIL` |
+| `d-outcome-shape` | `issue` 缺 `severity` | `OPERATION_OUTCOME` | `FAIL`（不是 `UNSUPPORTED`） |
+| `d-status` | 过期令牌回 200 | `ERR_STATUS_SEMANTICS` | `FAIL` |
+| `d-etag` | 有 `ETag` 但条件头被忽略 | `CONDITIONAL_REQUEST` | `FAIL`（不是 `UNSUPPORTED`） |
+| `d-hang` | 受控慢响应端点秒回 | `TIMEOUT_GUARD` | `FAIL` |
+| `d-big` | 报文远低于 8MiB | `BODY_SIZE_CAP` | `FAIL` |
+| `d-content-type` | 回 HTML 类型但 body 是合法 Bundle | `CONTENT_TYPE` | `FAIL` |
+| `u-etag` | 完全没有 ETag | `CONDITIONAL_REQUEST` | `UNSUPPORTED` |
+| `u-outcome` | 无标准错误体（纯文本 404） | `OPERATION_OUTCOME` | `UNSUPPORTED` |
+| `u-content-type` | 响应完全不带 `content-type` 头 | `CONTENT_TYPE` | `UNSUPPORTED` |
+| `m-json` | 非法 JSON（截断报文） | `BUNDLE_SHAPE` | `FAIL`，`crash=null` |
+| `m-entry` | `Bundle.entry` 不是数组 | `BUNDLE_SHAPE` | `FAIL`，`crash=null` |
+
+### 一处显式例外（口径写明，不糊）
+
+`u-content-type` 是 `scope=single-check`：**Bun 的 `node:http` 会给缺省响应自动补
+`content-type: text/plain`**，所以"根本没提供类型"没法用 `ServerResponse` 表达。该用例改用裸 socket
+（`startRawStub`）写原始 HTTP 报文（不带 `content-type`），只跑 `CONTENT_TYPE` 一项；其余 11 项的
+PASS 由 `baseline` 用例负责证明。这是**唯一**的例外，任何新增 `single-check` 用例都必须写明同类理由。
+
+### 退出码与机器报告
+
+- 全部用例达标 → `0`；任一用例不达标 → `1`（"尺子自己失效"按失败处理，不允许因缺陷注入未咬住而看似绿）；
+- `--json` 落 `generatedAt / baseUrl / externalRequests / baselineAllPass / cases[]（observed/affected/satisfied/crash）/ summary{failIsolated, unsupportedNotPass, malformedNoCrash}`。

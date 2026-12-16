@@ -19,7 +19,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import { CI_YML, GATE_PIPELINE_STEPS } from './ciWorkflowPolicy';
 import {
@@ -529,8 +529,12 @@ function main(): void {
       // 之后任何改稿/改名都会在 report-sync（或事后复核）里判 REPORT_MUTATED_AFTER_GATE。
       const reportBytes = readFileSync(options.reportPath);
       const reportSha256 = createHash('sha256').update(reportBytes).digest('hex');
+      // r79 / S60-C3①：判据用**仓库相对路径**（POSIX），绝对路径只作补充字段 ——
+      // 否则换机器/换 CI 工作区时绝对路径根本对不上，判据就成了"拿机器路径当身份"。
+      const reportPathRepo = relative(REPO_ROOT, options.reportPath).split('\\').join('/');
       summary = buildSummary({
         reportPath: options.reportPath,
+        reportPathRepo,
         status: 'skipped',
         message: `校验中（sha256=${reportSha256.slice(0, 12)}… 已记，待 report-sync 结论）`,
         reportSha256,
@@ -546,6 +550,7 @@ function main(): void {
       console.log(`[gate-all] ${reportSyncStep.id.padEnd(24)} exit=${outcome.exitCode} ${(durationMs / 1000).toFixed(1)}s`);
       const nextReportSync: GateSummary['reportSync'] = {
         reportPath: options.reportPath,
+        reportPathRepo,
         status: outcome.exitCode === 0 ? 'ok' : 'fail',
         message:
           outcome.exitCode === 0

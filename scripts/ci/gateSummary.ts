@@ -39,6 +39,15 @@ export interface GateSummaryReportSync {
   status: 'ok' | 'fail' | 'skipped';
   message?: string;
   /**
+   * r79 / S60-C3①：简报的**仓库相对路径**（POSIX 分隔符），这是**唯一判据**。
+   *
+   * 为什么：r78 的摘要把 `reportPath` 记成了 Windows 绝对路径（`D:\jianlan-repos\...`），
+   * 换机器 / 换 CI 工作区就完全对不上，而判据又拿它逐字比字符串 —— 那等于把"机器路径"当身份。
+   * 现在判据只看本字段（相对仓库根、正斜杠），`reportPath`（绝对路径）降级为**补充字段**，
+   * 只用于人读与本机复核，**不参与任何相等判定**。
+   */
+  reportPathRepo?: string;
+  /**
    * r78 / S59-C2：简报**字节级** sha256。
    * 为什么要有它：r77 出现"门禁 PASS 的是 A 文件，交付的是改名又改稿的 B 文件"——
    * 只校验"内容自洽"证明不了"校验对象=交付对象"。有了 sha，任何门禁后的改稿/改名都会被抓住。

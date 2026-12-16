@@ -636,3 +636,32 @@ bun run scripts/audit/db-inventory.ts --url='postgres://postgres@127.0.0.1:5433/
    而不带时钟戳的 date-only 命名不判戳 —— 这解决了 r77 那种"跑完再改名"的自欺（那一轮就是门禁校验 `0535`、交付 `0551`）；
 4. 推送/三端核对这类**门禁之后才产生**的读数，另存证据文件（`reports/gate-runs/<轮次>-three-end.json`），
    **不许回填进简报**。
+
+### 9.1 判据是「仓库相对路径」，不是绝对路径（r79 / S60-C3①）
+
+r78 摘要把 `reportSync.reportPath` 记成了 Windows 绝对路径（`D:\jianlan-repos\...`），判据又拿它逐字比字符串：
+换个机器、换个 CI 工作区，这条判据立刻失效 —— 本质是**拿机器路径当交付物身份**。现在：
+
+| 字段 | 角色 | 用途 |
+| --- | --- | --- |
+| `reportSync.reportPathRepo` | **唯一判据** | 仓库相对路径（POSIX 分隔符），"校验对象 = 交付对象"只按它判 |
+| `reportSync.reportPath` | 补充字段 | 本机绝对路径，只供人读与本地复核，**不参与任何相等判定** |
+| `reportSync.reportSha256` / `reportBytes` | 字节判据 | 内容是否被改过（改名也会被抓） |
+
+* 历史摘要（r78 及更早）没有 `reportPathRepo`：校验器按「绝对路径 → 相对路径」推导后比对，
+  等价于旧行为，**不误伤历史**（不因此把 r75–r78 的旧摘要判红）。
+* 反证（`tests/unit/gateReportLatestSelection.test.ts`）：
+  ① 摘要里的绝对路径指向**别的机器**、相对路径正确 → 仍然 PASS（证明可移植，判据不再依赖机器路径）；
+  ② 绝对路径"看起来正确"、`reportPathRepo` 被改成别的文件 → `REPORT_MUTATED_AFTER_GATE`。
+
+### 9.2 三端证据文件不许"看起来像最终值"（r79 / S60-C3②）
+
+`r78-three-end.json` 原来把 `firstPush` 记成 `1a925e76`，而文件自身所在的提交是 `aa30ca2f`，
+`commitsAfterGate` 又漏了这一条 —— 读者会把 `1a925e76` 当最终三端值。修正后的口径（也是今后格式）：
+
+1. **任何文件都不能自证"自己所在的提交"**（内容在提交对象生成之前就固定了）。所以证据文件必须显式写
+   `selfProof.canThisFileCertifyItsOwnCommit=false`，并把**外部核对**（`git rev-parse HEAD` 与
+   `git ls-remote origin|mirror`）的**核对时间 + 原始输出**一起记下；
+2. 门禁后的提交必须**列全**（`headDeltaVsGate.commitChainAfterGate`）+ 单独给 `finalHead`，
+   中间任一提交不得被省略成"最终值"；
+3. 三端读数必须带 `asOf` 与 `scope`：只对这一轮收口时刻成立，之后 HEAD 前进以各轮自己的证据文件为准。

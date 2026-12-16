@@ -552,8 +552,13 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
   // 之后任何改稿/改名都会在这里被抓住（r77 就出过"门禁 PASS 的是 0535，交付的是改名又改稿的 0551"）。
   const reportSync = summary.reportSync;
   if (reportSync && typeof reportSync.reportPath === 'string' && reportSync.reportPath.trim().length > 0) {
-    const recordedAbs = resolve(repoRoot, reportSync.reportPath);
-    const recordedRel = toPosix(relative(repoRoot, recordedAbs));
+    // r79 / S60-C3①：判据 = 摘要里的**仓库相对路径**（`reportPathRepo`）；绝对路径只作补充。
+    // 没有该字段的历史摘要（r78 及更早）按"绝对路径 → 相对路径"推导，等价于旧行为，不误伤历史。
+    const recordedRel =
+      typeof reportSync.reportPathRepo === 'string' && reportSync.reportPathRepo.trim().length > 0
+        ? toPosix(reportSync.reportPathRepo)
+        : toPosix(relative(repoRoot, resolve(repoRoot, reportSync.reportPath)));
+    const recordedAbs = resolve(repoRoot, recordedRel);
     const checkedRel = toPosix(relative(repoRoot, reportPath));
     if (!existsSync(recordedAbs)) {
       problems.push({

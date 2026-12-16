@@ -32,6 +32,7 @@
 
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
+import { createServer as createNetServer } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
@@ -427,6 +428,38 @@ function entry(id: string, resourceType: string): { resource: Record<string, unk
   return { resource: { resourceType, id } };
 }
 
+/**
+ * 裸 socket stub（r79/S60-C1）：直接写原始 HTTP 报文，**不带任何 content-type 头**。
+ *
+ * 为什么需要它：`node:http` 在 Bun 运行时下会给缺省的响应自动补 `content-type: text/plain`，
+ * 于是"根本没提供类型"这种能力缺失无法用 `ServerResponse` 表达。裸 socket 绕开这层 shim，
+ * 才能验证 `CONTENT_TYPE` 判据的 `UNSUPPORTED` 分支（缺类型 ≠ 类型错）。
+ */
+async function startRawStub(body: string): Promise<{ origin: string; stop: () => Promise<void> }> {
+  const sockets = new Set<Socket>();
+  const netServer = createNetServer((socket: Socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+    socket.once('data', () => {
+      const bytes = Buffer.from(body, 'utf-8');
+      socket.write(`HTTP/1.1 200 OK\r\nContent-Length: ${bytes.byteLength}\r\nConnection: close\r\n\r\n`);
+      socket.write(bytes);
+      socket.end();
+    });
+  });
+  await new Promise<void>((resolve) => netServer.listen(0, '127.0.0.1', () => resolve()));
+  const address = netServer.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    stop: () =>
+      new Promise<void>((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        netServer.close(() => resolve());
+      }),
+  };
+}
+
 function writeBundle(
   res: ServerResponse,
   entries: readonly unknown[],
@@ -450,12 +483,53 @@ function writeOutcome(
   res.end(body);
 }
 
-/** 参考网关：契约全部合规，供自检主判定（应全部 PASS / 无 FAIL） */
-function goodStubHandler(origin: string): StubHandler {
+/**
+ * 可注入缺陷清单（r79/S60-C1）。
+ *
+ * 每一项都对应**一条**判据的违约形态：`PASS→FAIL` 的注入（gateway 把能力做错了）、
+ * `PASS→UNSUPPORTED` 的注入（gateway 根本没这个能力）、以及非法报文注入（坏 JSON / 坏 Bundle）。
+ * 参考网关 = 空缺陷集；带缺陷的同一套 handler 只改被点名的那条分支，其余行为与参考网关逐字相同，
+ * 所以「注入一条缺陷 → 只有该项改变」就是判据灵敏度的证据（而不是"劣质网关一锅端"）。
+ */
+export const GATEWAY_DEFECTS = [
+  'bundle-missing-type',
+  'count-ignored',
+  'rel-next-missing',
+  'abs-next-cross-origin',
+  'infinite-as-cycle',
+  'cycle-unbounded',
+  'outcome-missing-severity',
+  'status-401-as-200',
+  'etag-ignored',
+  'hang-responds-fast',
+  'big-small-body',
+  'content-type-html-json-body',
+  'no-etag',
+  'no-standard-outcome',
+  'no-content-type',
+  'malformed-json',
+  'broken-bundle-entry',
+] as const;
+
+export type GatewayDefect = (typeof GATEWAY_DEFECTS)[number];
+
+/**
+ * 参考网关（空缺陷集）/ 单项缺陷网关：契约合规是默认行为，缺陷按注入集逐条叠加。
+ *
+ * 添加新缺陷时**只允许**改被点名分支的内部行为，不允许顺带改其它分支 —— 否则
+ * 反证矩阵的"只有该项改变"断言会失败，套件会自己红，这是有意的护栏。
+ */
+function makeGatewayHandler(origin: string, defects: ReadonlySet<GatewayDefect>): StubHandler {
+  const has = (defect: GatewayDefect): boolean => defects.has(defect);
   return (_req, res, url) => {
     const page = url.searchParams.get('page');
     switch (url.pathname) {
       case '/rel': {
+        if (has('rel-next-missing')) {
+          // 缺陷：只回第一页且不给 next 链接 → 跨页条目被截断（相对 next 跟随判据须红）
+          writeBundle(res, [entry('o1', 'Observation')]);
+          return;
+        }
         if (page === '2') {
           writeBundle(res, [entry('c2', 'Condition')]);
           return;
@@ -464,6 +538,11 @@ function goodStubHandler(origin: string): StubHandler {
         return;
       }
       case '/abs': {
+        if (has('abs-next-cross-origin')) {
+          // 缺陷：next 指向另一个 origin（翻页会把请求带出网关域）→ 跟随器必须停在 cross-origin
+          writeBundle(res, [entry('o1', 'Observation')], [{ relation: 'next', url: 'http://127.0.0.1:9/abs?page=2' }]);
+          return;
+        }
         if (page === '2') {
           writeBundle(res, [entry('c2', 'Condition')]);
           return;
@@ -472,6 +551,11 @@ function goodStubHandler(origin: string): StubHandler {
         return;
       }
       case '/infinite': {
+        if (has('infinite-as-cycle')) {
+          // 缺陷：不提供"持续 next"的链，而是把 next 绕回自身 → 跳数上限判据拿不到 hops-limit 证据
+          writeBundle(res, [entry('o1', 'Observation')], [{ relation: 'next', url: `${origin}/infinite?page=1` }]);
+          return;
+        }
         const n = Number(page ?? '1');
         writeBundle(
           res,
@@ -481,6 +565,16 @@ function goodStubHandler(origin: string): StubHandler {
         return;
       }
       case '/cycle': {
+        if (has('cycle-unbounded')) {
+          // 缺陷：next 链永不重复（每页换新 URL）→ 循环检测判据拿不到 cycle 证据
+          const m = Number(page ?? '1');
+          writeBundle(
+            res,
+            [entry(`c${m}`, 'Condition')],
+            [{ relation: 'next', url: `${origin}/cycle?page=${m + 1}` }],
+          );
+          return;
+        }
         if (page === '2') {
           writeBundle(res, [entry('c2', 'Condition')], [{ relation: 'next', url: '/cycle' }]);
           return;
@@ -489,12 +583,29 @@ function goodStubHandler(origin: string): StubHandler {
         return;
       }
       case '/err/401':
+        if (has('status-401-as-200')) {
+          // 缺陷：过期令牌回 200（鉴权失败被吞）→ 状态语义判据必须判 FAIL（映射不到已知分类）
+          writeBundle(res, [entry('p1', 'Patient')]);
+          return;
+        }
         writeOutcome(res, 401, [{ severity: 'error', code: 'login-expired', diagnostics: 'token expired' }]);
         return;
       case '/err/403':
         writeOutcome(res, 403, [{ severity: 'error', code: 'forbidden', diagnostics: 'no role' }]);
         return;
       case '/err/404':
+        if (has('no-standard-outcome')) {
+          // 缺陷：没有标准错误体（纯文本 404）→ OperationOutcome 判据须 UNSUPPORTED
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+          res.end('404 not found (plain text, no OperationOutcome)');
+          return;
+        }
+        if (has('outcome-missing-severity')) {
+          // 缺陷：错误体是 OperationOutcome，但 issue 缺 severity → 形状残缺必须判 FAIL
+          res.writeHead(404, { 'content-type': `${FHIR_ACCEPT}; charset=utf-8` });
+          res.end(JSON.stringify({ resourceType: 'OperationOutcome', issue: [{ code: 'not-found' }] }));
+          return;
+        }
         writeOutcome(res, 404, [{ severity: 'information', code: 'not-found', diagnostics: 'patient not found' }]);
         return;
       case '/err/429':
@@ -509,9 +620,39 @@ function goodStubHandler(origin: string): StubHandler {
         writeOutcome(res, 500, [{ severity: 'fatal', code: 'server-error', diagnostics: 'internal error' }]);
         return;
       case '/Patient/p1': {
+        const bundle: Record<string, unknown> = {
+          resourceType: 'Bundle',
+          type: 'collection',
+          entry: [entry('p1', 'Patient')],
+        };
+        if (has('broken-bundle-entry')) {
+          // 缺陷：Bundle 形状错（entry 不是数组）→ 装配层解析会丢条目
+          bundle.entry = 'not-an-array';
+        }
+        if (has('bundle-missing-type')) {
+          // 缺陷：缺必需字段 type
+          delete bundle.type;
+        }
+        const jsonBody = has('malformed-json')
+          ? '{"resourceType":"Bundle","type":"collection","entry":['
+          : JSON.stringify(bundle);
+        const baseHeaders: Record<string, string> = has('no-content-type')
+          ? // 缺陷：类型头存在但为空值（运行时默认会补 text/plain，故显式清空以表达"未提供类型"）
+            { 'content-type': '' }
+          : has('content-type-html-json-body')
+            ? { 'content-type': 'text/html; charset=utf-8' }
+            : { 'content-type': `${FHIR_ACCEPT}; charset=utf-8` };
+        if (!has('no-etag')) baseHeaders['etag'] = 'W/"v1"';
+
         const ifNoneMatch = String(_req.headers['if-none-match'] ?? '');
         const ifMatch = String(_req.headers['if-match'] ?? '');
-        if (ifMatch !== '') {
+        if (has('etag-ignored')) {
+          // 缺陷：回了 ETag 但条件头一律被忽略（仍回 200）
+          res.writeHead(200, baseHeaders);
+          res.end(jsonBody);
+          return;
+        }
+        if (ifMatch !== '' && !has('no-etag')) {
           res.writeHead(412, { 'content-type': `${FHIR_ACCEPT}; charset=utf-8`, etag: 'W/"v1"' });
           res.end(
             JSON.stringify({
@@ -521,18 +662,29 @@ function goodStubHandler(origin: string): StubHandler {
           );
           return;
         }
-        if (ifNoneMatch === 'W/"v1"') {
+        if (ifNoneMatch === 'W/"v1"' && !has('no-etag')) {
           res.writeHead(304, { etag: 'W/"v1"' });
           res.end();
           return;
         }
-        writeBundle(res, [entry('p1', 'Patient')], undefined, { etag: 'W/"v1"' });
+        res.writeHead(200, baseHeaders);
+        res.end(jsonBody);
         return;
       }
       case '/hang':
+        if (has('hang-responds-fast')) {
+          // 缺陷：受控慢响应端点其实秒回 → 超时保护判据拿不到 timeout 证据，无法证明护栏生效
+          writeBundle(res, [entry('p1', 'Patient')]);
+          return;
+        }
         // 故意挂起不响应：由 AbortController 超时中止，验证超时保护
         return;
       case '/big': {
+        if (has('big-small-body')) {
+          // 缺陷：报文远低于体积上限 → 体积上限判据拿不到超限证据
+          writeBundle(res, [entry('p1', 'Patient')]);
+          return;
+        }
         res.writeHead(200, { 'content-type': `${FHIR_ACCEPT}; charset=utf-8` });
         const chunk = Buffer.alloc(64 * 1024, 120);
         // 129 × 64KiB = 8,454,912 字节 > 8,388,608（8MiB），由真实字节流累计触发上限
@@ -541,6 +693,11 @@ function goodStubHandler(origin: string): StubHandler {
         return;
       }
       case '/_everything': {
+        if (has('count-ignored')) {
+          // 缺陷：_count 被忽略（无论要几条都回 5 条）→ 单页体积不可控
+          writeBundle(res, Array.from({ length: 5 }, (_, i) => entry(`x${i + 1}`, 'Observation')));
+          return;
+        }
         const count = Number(url.searchParams.get('_count') ?? '0');
         const size = count > 0 ? count : 2;
         writeBundle(res, Array.from({ length: size }, (_, i) => entry(`e${i + 1}`, 'Observation')));
@@ -1062,7 +1219,7 @@ function renderTable(checks: readonly CheckReport[]): string {
 export async function runSelfTest(): Promise<ConformanceReport> {
   const good = await startStub(null);
   // 参考网关绝对 next 需要真实 origin，handler 注入 origin 后再跑主判定
-  good.setHandler(goodStubHandler(good.origin));
+  good.setHandler(makeGatewayHandler(good.origin, new Set()));
   const goodRecorder = new ProbeRecorder();
   const mainChecks = await runChecks(good.origin, goodRecorder);
 
@@ -1104,6 +1261,207 @@ export async function runBaseUrl(baseUrl: string): Promise<ConformanceReport> {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 反证矩阵：一条缺陷 → 只有该项改变（r79/S60-C1）                               */
+/* -------------------------------------------------------------------------- */
+
+/** 12 项判据的稳定顺序（与 `runChecks` 逐字一致；反证矩阵按此建期望表） */
+export const CONFORMANCE_CHECK_IDS = [
+  'BUNDLE_SHAPE',
+  'COUNT_HONORED',
+  'PAG_REL_NEXT',
+  'PAG_ABS_NEXT',
+  'PAG_HOPS_LIMIT',
+  'PAG_CYCLE_DETECT',
+  'OPERATION_OUTCOME',
+  'ERR_STATUS_SEMANTICS',
+  'CONDITIONAL_REQUEST',
+  'TIMEOUT_GUARD',
+  'BODY_SIZE_CAP',
+  'CONTENT_TYPE',
+] as const;
+
+export type ConformanceCheckId = (typeof CONFORMANCE_CHECK_IDS)[number];
+
+/** 一个反证用例：注入哪条缺陷、盯哪一项、该项必须落成什么判定 */
+export interface CounterProofCaseSpec {
+  readonly id: string;
+  readonly defect: GatewayDefect | null;
+  readonly target: ConformanceCheckId | null;
+  readonly expected: Verdict;
+  /** 为什么这个注入会且只会落到这个判定 */
+  readonly note: string;
+  /**
+   * 作用域：`full`（默认）= 跑完整 12 项并断言"只有目标项改变"；
+   * `single-check` = 只跑目标那一项（用于"缺 content-type 头"这种**运行时 shim 会补默认头**
+   * 因而无法在进程内 stub 里表达的能力缺失；改用裸 socket 写原始报文，见 `startRawStub`）。
+   */
+  readonly scope?: 'full' | 'single-check';
+}
+
+/**
+ * 反证用例表（事实来源）。
+ *
+ * 设计原则：**注入一条缺陷，只有被点名的那一项改变，其余 11 项必须仍是 PASS**。
+ * 这样才证明"判据是按契约逐项咬住的"，而不是"一整锅劣质网关把一片打成红"。
+ * 期望值不是猜的：每条 defect 只改 handler 里被点名的分支（见 `makeGatewayHandler`）。
+ */
+export const COUNTER_PROOF_CASES: readonly CounterProofCaseSpec[] = [
+  { id: 'baseline', defect: null, target: null, expected: 'PASS', note: '参考网关（零缺陷）：12 项必须全 PASS' },
+  { id: 'd-bundle-type', defect: 'bundle-missing-type', target: 'BUNDLE_SHAPE', expected: 'FAIL', note: '缺必需字段 type → Bundle 形状 FAIL' },
+  { id: 'd-count', defect: 'count-ignored', target: 'COUNT_HONORED', expected: 'FAIL', note: '_count 被忽略（回 5 条）→ 生效性 FAIL' },
+  { id: 'd-rel-next', defect: 'rel-next-missing', target: 'PAG_REL_NEXT', expected: 'FAIL', note: '只回首页且无 next → 跨页条目截断 FAIL' },
+  { id: 'd-abs-next', defect: 'abs-next-cross-origin', target: 'PAG_ABS_NEXT', expected: 'FAIL', note: 'next 指向另一 origin → 跟随器停在 cross-origin，拿不到两页 FAIL' },
+  { id: 'd-hops', defect: 'infinite-as-cycle', target: 'PAG_HOPS_LIMIT', expected: 'FAIL', note: 'next 绕回自身 → 拿不到 hops-limit 证据 FAIL' },
+  { id: 'd-cycle', defect: 'cycle-unbounded', target: 'PAG_CYCLE_DETECT', expected: 'FAIL', note: 'next 链永不重复 → 拿不到 cycle 证据 FAIL' },
+  { id: 'd-outcome-shape', defect: 'outcome-missing-severity', target: 'OPERATION_OUTCOME', expected: 'FAIL', note: '错误体是 OperationOutcome 但 issue 缺 severity → 形状残缺 FAIL（不是 UNSUPPORTED）' },
+  { id: 'd-status', defect: 'status-401-as-200', target: 'ERR_STATUS_SEMANTICS', expected: 'FAIL', note: '过期令牌回 200 → 映射到 UNKNOWN FAIL' },
+  { id: 'd-etag', defect: 'etag-ignored', target: 'CONDITIONAL_REQUEST', expected: 'FAIL', note: '有 ETag 但条件头被忽略（仍 200）→ FAIL（不是 UNSUPPORTED）' },
+  { id: 'd-hang', defect: 'hang-responds-fast', target: 'TIMEOUT_GUARD', expected: 'FAIL', note: '受控慢响应端点秒回 → 无法证明超时护栏 FAIL' },
+  { id: 'd-big', defect: 'big-small-body', target: 'BODY_SIZE_CAP', expected: 'FAIL', note: '报文远低于上限 → 无法证明体积护栏 FAIL' },
+  { id: 'd-content-type', defect: 'content-type-html-json-body', target: 'CONTENT_TYPE', expected: 'FAIL', note: '回 HTML 类型但 body 是合法 Bundle → 只有响应类型 FAIL' },
+  { id: 'u-etag', defect: 'no-etag', target: 'CONDITIONAL_REQUEST', expected: 'UNSUPPORTED', note: '根本没有 ETag 能力 → UNSUPPORTED，不许冒充 PASS' },
+  { id: 'u-outcome', defect: 'no-standard-outcome', target: 'OPERATION_OUTCOME', expected: 'UNSUPPORTED', note: '无标准错误体（纯文本 404）→ UNSUPPORTED，不许冒充 PASS' },
+  { id: 'u-content-type', defect: 'no-content-type', target: 'CONTENT_TYPE', expected: 'UNSUPPORTED', note: '响应完全不带 content-type 头（裸报文）→ UNSUPPORTED，不许冒充 PASS', scope: 'single-check' },
+  { id: 'm-json', defect: 'malformed-json', target: 'BUNDLE_SHAPE', expected: 'FAIL', note: '非法 JSON（截断报文）→ FAIL 且进程不得崩' },
+  { id: 'm-entry', defect: 'broken-bundle-entry', target: 'BUNDLE_SHAPE', expected: 'FAIL', note: 'Bundle.entry 不是数组 → FAIL 且进程不得崩' },
+];
+
+export interface CounterProofCaseResult {
+  readonly id: string;
+  readonly defect: GatewayDefect | null;
+  readonly target: ConformanceCheckId | null;
+  readonly expected: Verdict;
+  readonly note: string;
+  /** 12 项实测判定（id → verdict） */
+  readonly observed: Readonly<Record<string, Verdict>>;
+  /** 与参考网关相比发生变化的项（target 必须在其中，其余不得变化） */
+  readonly affected: readonly string[];
+  /** 期望：target 落成 expected，且其余 11 项 PASS */
+  readonly satisfied: boolean;
+  /** 本用例内探针抛出的异常（应当恒为 null —— 非法报文也不许让执行器崩） */
+  readonly crash: string | null;
+  readonly externalRequests: number;
+  readonly detail: string;
+}
+
+export interface CounterProofMatrixReport {
+  readonly generatedAt: string;
+  readonly mode: 'counter-proof-matrix';
+  readonly baseUrl: string;
+  readonly loopback: true;
+  readonly externalRequests: number;
+  readonly baselineAllPass: boolean;
+  readonly cases: readonly CounterProofCaseResult[];
+  readonly summary: {
+    readonly cases: number;
+    readonly satisfied: number;
+    readonly unsatisfied: number;
+    readonly failIsolated: boolean;
+    readonly unsupportedNotPass: boolean;
+    readonly malformedNoCrash: boolean;
+  };
+}
+
+/**
+ * 实跑反证矩阵：每个用例起一套独立 loopback stub（真 socket、随机端口），跑完整 12 项，
+ * 逐项对期望。任何一条不达标即整体不达标（CLI 退出码 1）。
+ */
+export async function runCounterProofMatrix(): Promise<CounterProofMatrixReport> {
+  const cases: CounterProofCaseResult[] = [];
+  let totalExternal = 0;
+  let baselineOrigin = '';
+
+  for (const spec of COUNTER_PROOF_CASES) {
+    const recorder = new ProbeRecorder();
+    let crash: string | null = null;
+    let checks: readonly CheckReport[] = [];
+
+    if (spec.scope === 'single-check') {
+      // 能力缺失（裸报文无 content-type）：只跑目标那一项；其余 11 项在 `baseline` 用例里已验证 PASS
+      const raw = await startRawStub(JSON.stringify({ resourceType: 'Bundle', type: 'collection', entry: [] }));
+      try {
+        checks = [await checkContentType(raw.origin, recorder)];
+      } catch (error) {
+        crash = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      }
+      await raw.stop();
+      totalExternal += recorder.externalRequests;
+    } else {
+      const stub = await startStub(null);
+      stub.setHandler(makeGatewayHandler(stub.origin, spec.defect === null ? new Set() : new Set([spec.defect])));
+      if (spec.defect === null) baselineOrigin = stub.origin;
+      try {
+        checks = await runChecks(stub.origin, recorder);
+      } catch (error) {
+        crash = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+      }
+      await stub.stop();
+      totalExternal += recorder.externalRequests;
+    }
+
+    const observed: Record<string, Verdict> = {};
+    for (const check of checks) observed[check.id] = check.status;
+    const affected = checks.filter((check) => check.status !== 'PASS').map((check) => check.id);
+    const isSingle = spec.scope === 'single-check';
+
+    let satisfied = crash === null && checks.length === CONFORMANCE_CHECK_IDS.length;
+    if (crash === null && isSingle) {
+      satisfied = spec.target !== null && observed[spec.target] === spec.expected;
+    }
+    if (satisfied && spec.target === null) {
+      satisfied = checks.every((check) => check.status === 'PASS');
+    } else if (satisfied && spec.target !== null && !isSingle) {
+      satisfied =
+        observed[spec.target] === spec.expected &&
+        checks.every((check) => check.id === spec.target || check.status === 'PASS');
+    }
+
+    const detail =
+      spec.target === null
+        ? `全项实测=${affected.length === 0 ? 'ALL PASS' : `非 PASS:${affected.join(',')}`}`
+        : `目标 ${spec.target} 期望 ${spec.expected} 实测 ${String(observed[spec.target])}；其余非 PASS 项=${affected.filter((id) => id !== spec.target).join(',') || '无'}`;
+
+    cases.push({
+      id: spec.id,
+      defect: spec.defect,
+      target: spec.target,
+      expected: spec.expected,
+      note: spec.note,
+      observed,
+      affected,
+      satisfied,
+      crash,
+      externalRequests: recorder.externalRequests,
+      detail,
+    });
+  }
+
+  const unsatisfied = cases.filter((case_) => !case_.satisfied);
+  const failCases = cases.filter((case_) => case_.expected === 'FAIL');
+  const unsupportedCases = cases.filter((case_) => case_.expected === 'UNSUPPORTED');
+  const malformedCases = cases.filter((case_) => case_.id === 'm-json' || case_.id === 'm-entry');
+  const baseline = cases.find((case_) => case_.id === 'baseline');
+
+  return {
+    generatedAt: new Date().toISOString(),
+    mode: 'counter-proof-matrix',
+    baseUrl: baselineOrigin,
+    loopback: true,
+    externalRequests: totalExternal,
+    baselineAllPass: baseline !== undefined && baseline.satisfied,
+    cases,
+    summary: {
+      cases: cases.length,
+      satisfied: cases.length - unsatisfied.length,
+      unsatisfied: unsatisfied.length,
+      failIsolated: failCases.every((case_) => case_.satisfied),
+      unsupportedNotPass: unsupportedCases.every((case_) => case_.satisfied),
+      malformedNoCrash: malformedCases.every((case_) => case_.satisfied && case_.crash === null),
+    },
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /* CLI 参数解析与入口                                                          */
 /* -------------------------------------------------------------------------- */
 
@@ -1112,13 +1470,14 @@ export class CliError extends Error {
 }
 
 interface CliOptions {
-  readonly mode: 'self-test' | 'base-url';
+  readonly mode: 'self-test' | 'base-url' | 'counter-proof-matrix';
   readonly baseUrl: string | null;
   readonly jsonPath: string | null;
 }
 
 export function parseArgs(argv: string[]): CliOptions {
   let selfTest = false;
+  let counterProof = false;
   let baseUrl: string | null = null;
   let jsonPath: string | null = null;
 
@@ -1126,6 +1485,8 @@ export function parseArgs(argv: string[]): CliOptions {
     const token = argv[i] ?? '';
     if (token === '--self-test') {
       selfTest = true;
+    } else if (token === '--counter-proof-matrix') {
+      counterProof = true;
     } else if (token.startsWith('--base-url=')) {
       baseUrl = token.slice('--base-url='.length);
     } else if (token === '--base-url') {
@@ -1143,6 +1504,9 @@ export function parseArgs(argv: string[]): CliOptions {
   if (selfTest && baseUrl !== null) {
     throw new CliError('--self-test 与 --base-url 互斥');
   }
+  if (counterProof && (selfTest || baseUrl !== null)) {
+    throw new CliError('--counter-proof-matrix 与 --self-test/--base-url 互斥（反证矩阵自带参考网关与缺陷网关）');
+  }
   if (jsonPath !== null && jsonPath.trim() === '') {
     throw new CliError('--json= 路径不能为空');
   }
@@ -1159,12 +1523,11 @@ export function parseArgs(argv: string[]): CliOptions {
     }
     if (parsed.hostname === '') throw new CliError('--base-url 缺少主机名');
     baseUrl = parsed.toString();
-  } else if (!selfTest) {
-    // 默认即自检
-    selfTest = true;
   }
 
-  return { mode: baseUrl !== null ? 'base-url' : 'self-test', baseUrl, jsonPath };
+  const mode: CliOptions['mode'] =
+    baseUrl !== null ? 'base-url' : counterProof ? 'counter-proof-matrix' : 'self-test';
+  return { mode, baseUrl, jsonPath };
 }
 
 function usage(): string {
@@ -1174,7 +1537,9 @@ function usage(): string {
     '      进程内 loopback stub 自检，零真实出网；externalRequests 必须为 0。',
     '  bun run scripts/ci/fhir-gateway-conformance.ts --base-url=<http-url> [--json=<path>]',
     '      对候选 FHIR 网关压测；仅显式非 loopback 地址才允许出网。',
-    '退出码：0 无 FAIL（UNSUPPORTED 不计失败）；1 存在 FAIL；2 参数错误。',
+    '  bun run scripts/ci/fhir-gateway-conformance.ts --counter-proof-matrix [--json=<path>]',
+    '      反证矩阵：逐条注入缺陷，断言"只有被点名项改变"（PASS→FAIL / PASS→UNSUPPORTED / 非法报文不崩）。',
+    '退出码：0 无 FAIL（UNSUPPORTED 不计失败）；1 存在 FAIL 或反证不达标；2 参数错误。',
   ].join('\n');
 }
 
@@ -1189,6 +1554,36 @@ async function main(): Promise<void> {
       return;
     }
     throw error;
+  }
+
+  if (options.mode === 'counter-proof-matrix') {
+    const matrix = await runCounterProofMatrix();
+    console.log('| 用例 | 注入缺陷 | 目标项 | 期望 | 实测 | 其余非 PASS | 达标 | 说明 |');
+    console.log('| --- | --- | --- | --- | --- | --- | --- | --- |');
+    for (const entry of matrix.cases) {
+      const actual = entry.target === null ? (entry.affected.length === 0 ? 'ALL PASS' : entry.affected.join(',')) : String(entry.observed[entry.target]);
+      const others = entry.target === null ? '-' : entry.affected.filter((id) => id !== entry.target).join(',') || '无';
+      console.log(
+        `| ${entry.id} | ${entry.defect ?? '(无)'} | ${entry.target ?? '(全项)'} | ${entry.expected} | ${actual} | ${others} | ${entry.satisfied ? 'OK' : 'MISS'} | ${entry.note} |`,
+      );
+    }
+    const { cases, satisfied, unsatisfied, failIsolated, unsupportedNotPass, malformedNoCrash } = matrix.summary;
+    console.log(
+      `\ncases=${cases} satisfied=${satisfied} unsatisfied=${unsatisfied} baselineAllPass=${matrix.baselineAllPass}`,
+    );
+    console.log(
+      `failIsolated=${failIsolated} unsupportedNotPass=${unsupportedNotPass} malformedNoCrash=${malformedNoCrash} externalRequests=${matrix.externalRequests}`,
+    );
+
+    if (options.jsonPath !== null) {
+      const target = isAbsolute(options.jsonPath) ? options.jsonPath : resolve(process.cwd(), options.jsonPath);
+      writeFileSync(target, `${JSON.stringify(matrix, null, 2)}\n`, 'utf8');
+      console.log(`JSON 报告已写入：${target}`);
+    }
+    if (unsatisfied > 0) {
+      process.exitCode = 1;
+    }
+    return;
   }
 
   const report = options.mode === 'self-test' ? await runSelfTest() : await runBaseUrl(options.baseUrl ?? '');

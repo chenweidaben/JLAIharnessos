@@ -24,17 +24,42 @@
     "postGateEdits": 0
   },
   "threeEnd": {
-    "firstPush": {
+    "asOf": "2026-12-16T15:23:12+08:00",
+    "scope": "本组读数只对 r78 收口时刻成立；之后任何提交都会让 HEAD 前进，届时以各轮自己的证据文件为准",
+    "final": {
+      "local": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2",
+      "origin": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2",
+      "mirror": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2",
+      "equal": true,
+      "workspaceDirtyLines": 0
+    },
+    "firstPushWasNotFinal": {
       "local": "1a925e762457799e1bf156aad8611b40b7a74e0d",
       "origin": "1a925e762457799e1bf156aad8611b40b7a74e0d",
       "mirror": "1a925e762457799e1bf156aad8611b40b7a74e0d",
       "equal": true,
-      "workspaceDirtyLines": 0
+      "whyNotFinal": "这是三端第一次对齐的快照，之后又追加了本文件所在提交 aa30ca2f；把它当最终值是错的（r79/S60-C3② 修正点）"
+    }
+  },
+  "selfProof": {
+    "canThisFileCertifyItsOwnCommit": false,
+    "why": "本文件的内容在它所在提交对象生成之前就已固定，任何文件都无法自证自己所在的提交；能自证的只有外部核对",
+    "externalVerification": {
+      "checkedAt": "2026-12-16T15:23:12.2684789+08:00",
+      "command": "git rev-parse HEAD + git ls-remote origin|mirror refs/heads/consult-agent-m86",
+      "localRaw": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2",
+      "originRaw": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2 refs/heads/consult-agent-m86",
+      "mirrorRaw": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2 refs/heads/consult-agent-m86",
+      "equal": true
     }
   },
   "headDeltaVsGate": {
     "gateHead": "9284415ca2c50c2dc00f73177b605318fae93c76",
-    "commitsAfterGate": ["1a925e76（门禁摘要/看门狗快照/简报机器区块）"],
+    "commitChainAfterGate": [
+      "1a925e76（门禁摘要/看门狗快照/简报机器区块）",
+      "aa30ca2f（本文件：三端证据）"
+    ],
+    "finalHead": "aa30ca2f6272a5f26bfb8b515536c20476dd9ce2",
     "natureOfDelta": "仅报告与证据文件；代码/配置/测试/脚本零改动（门禁跑的就是最终代码树）"
   },
   "auditReadings": {

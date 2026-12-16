@@ -1,0 +1,509 @@
+{
+  "generatedAt": "2026-12-16T07:21:17.601Z",
+  "mode": "counter-proof-matrix",
+  "baseUrl": "http://127.0.0.1:52281",
+  "loopback": true,
+  "externalRequests": 0,
+  "baselineAllPass": true,
+  "cases": [
+    {
+      "id": "baseline",
+      "defect": null,
+      "target": null,
+      "expected": "PASS",
+      "note": "参考网关（零缺陷）：12 项必须全 PASS",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "全项实测=ALL PASS"
+    },
+    {
+      "id": "d-bundle-type",
+      "defect": "bundle-missing-type",
+      "target": "BUNDLE_SHAPE",
+      "expected": "FAIL",
+      "note": "缺必需字段 type → Bundle 形状 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "FAIL",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "BUNDLE_SHAPE"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 BUNDLE_SHAPE 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-count",
+      "defect": "count-ignored",
+      "target": "COUNT_HONORED",
+      "expected": "FAIL",
+      "note": "_count 被忽略（回 5 条）→ 生效性 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "FAIL",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "COUNT_HONORED"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 COUNT_HONORED 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-rel-next",
+      "defect": "rel-next-missing",
+      "target": "PAG_REL_NEXT",
+      "expected": "FAIL",
+      "note": "只回首页且无 next → 跨页条目截断 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "FAIL",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "PAG_REL_NEXT"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 PAG_REL_NEXT 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-abs-next",
+      "defect": "abs-next-cross-origin",
+      "target": "PAG_ABS_NEXT",
+      "expected": "FAIL",
+      "note": "next 指向另一 origin → 跟随器停在 cross-origin，拿不到两页 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "FAIL",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "PAG_ABS_NEXT"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 PAG_ABS_NEXT 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-hops",
+      "defect": "infinite-as-cycle",
+      "target": "PAG_HOPS_LIMIT",
+      "expected": "FAIL",
+      "note": "next 绕回自身 → 拿不到 hops-limit 证据 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "FAIL",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "PAG_HOPS_LIMIT"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 PAG_HOPS_LIMIT 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-cycle",
+      "defect": "cycle-unbounded",
+      "target": "PAG_CYCLE_DETECT",
+      "expected": "FAIL",
+      "note": "next 链永不重复 → 拿不到 cycle 证据 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "FAIL",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "PAG_CYCLE_DETECT"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 PAG_CYCLE_DETECT 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-outcome-shape",
+      "defect": "outcome-missing-severity",
+      "target": "OPERATION_OUTCOME",
+      "expected": "FAIL",
+      "note": "错误体是 OperationOutcome 但 issue 缺 severity → 形状残缺 FAIL（不是 UNSUPPORTED）",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "FAIL",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "OPERATION_OUTCOME"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 OPERATION_OUTCOME 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-status",
+      "defect": "status-401-as-200",
+      "target": "ERR_STATUS_SEMANTICS",
+      "expected": "FAIL",
+      "note": "过期令牌回 200 → 映射到 UNKNOWN FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "FAIL",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "ERR_STATUS_SEMANTICS"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 ERR_STATUS_SEMANTICS 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-etag",
+      "defect": "etag-ignored",
+      "target": "CONDITIONAL_REQUEST",
+      "expected": "FAIL",
+      "note": "有 ETag 但条件头被忽略（仍 200）→ FAIL（不是 UNSUPPORTED）",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "FAIL",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "CONDITIONAL_REQUEST"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 CONDITIONAL_REQUEST 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-hang",
+      "defect": "hang-responds-fast",
+      "target": "TIMEOUT_GUARD",
+      "expected": "FAIL",
+      "note": "受控慢响应端点秒回 → 无法证明超时护栏 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "FAIL",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "TIMEOUT_GUARD"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 TIMEOUT_GUARD 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-big",
+      "defect": "big-small-body",
+      "target": "BODY_SIZE_CAP",
+      "expected": "FAIL",
+      "note": "报文远低于上限 → 无法证明体积护栏 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "FAIL",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "BODY_SIZE_CAP"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 BODY_SIZE_CAP 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "d-content-type",
+      "defect": "content-type-html-json-body",
+      "target": "CONTENT_TYPE",
+      "expected": "FAIL",
+      "note": "回 HTML 类型但 body 是合法 Bundle → 只有响应类型 FAIL",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "FAIL"
+      },
+      "affected": [
+        "CONTENT_TYPE"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 CONTENT_TYPE 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "u-etag",
+      "defect": "no-etag",
+      "target": "CONDITIONAL_REQUEST",
+      "expected": "UNSUPPORTED",
+      "note": "根本没有 ETag 能力 → UNSUPPORTED，不许冒充 PASS",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "UNSUPPORTED",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "CONDITIONAL_REQUEST"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 CONDITIONAL_REQUEST 期望 UNSUPPORTED 实测 UNSUPPORTED；其余非 PASS 项=无"
+    },
+    {
+      "id": "u-outcome",
+      "defect": "no-standard-outcome",
+      "target": "OPERATION_OUTCOME",
+      "expected": "UNSUPPORTED",
+      "note": "无标准错误体（纯文本 404）→ UNSUPPORTED，不许冒充 PASS",
+      "observed": {
+        "BUNDLE_SHAPE": "PASS",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "UNSUPPORTED",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "OPERATION_OUTCOME"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 OPERATION_OUTCOME 期望 UNSUPPORTED 实测 UNSUPPORTED；其余非 PASS 项=无"
+    },
+    {
+      "id": "u-content-type",
+      "defect": "no-content-type",
+      "target": "CONTENT_TYPE",
+      "expected": "UNSUPPORTED",
+      "note": "响应完全不带 content-type 头（裸报文）→ UNSUPPORTED，不许冒充 PASS",
+      "observed": {
+        "CONTENT_TYPE": "UNSUPPORTED"
+      },
+      "affected": [
+        "CONTENT_TYPE"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 CONTENT_TYPE 期望 UNSUPPORTED 实测 UNSUPPORTED；其余非 PASS 项=无"
+    },
+    {
+      "id": "m-json",
+      "defect": "malformed-json",
+      "target": "BUNDLE_SHAPE",
+      "expected": "FAIL",
+      "note": "非法 JSON（截断报文）→ FAIL 且进程不得崩",
+      "observed": {
+        "BUNDLE_SHAPE": "FAIL",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "BUNDLE_SHAPE"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 BUNDLE_SHAPE 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    },
+    {
+      "id": "m-entry",
+      "defect": "broken-bundle-entry",
+      "target": "BUNDLE_SHAPE",
+      "expected": "FAIL",
+      "note": "Bundle.entry 不是数组 → FAIL 且进程不得崩",
+      "observed": {
+        "BUNDLE_SHAPE": "FAIL",
+        "COUNT_HONORED": "PASS",
+        "PAG_REL_NEXT": "PASS",
+        "PAG_ABS_NEXT": "PASS",
+        "PAG_HOPS_LIMIT": "PASS",
+        "PAG_CYCLE_DETECT": "PASS",
+        "OPERATION_OUTCOME": "PASS",
+        "ERR_STATUS_SEMANTICS": "PASS",
+        "CONDITIONAL_REQUEST": "PASS",
+        "TIMEOUT_GUARD": "PASS",
+        "BODY_SIZE_CAP": "PASS",
+        "CONTENT_TYPE": "PASS"
+      },
+      "affected": [
+        "BUNDLE_SHAPE"
+      ],
+      "satisfied": true,
+      "crash": null,
+      "externalRequests": 0,
+      "detail": "目标 BUNDLE_SHAPE 期望 FAIL 实测 FAIL；其余非 PASS 项=无"
+    }
+  ],
+  "summary": {
+    "cases": 18,
+    "satisfied": 18,
+    "unsatisfied": 0,
+    "failIsolated": true,
+    "unsupportedNotPass": true,
+    "malformedNoCrash": true
+  }
+}
