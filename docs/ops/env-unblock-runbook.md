@@ -594,3 +594,45 @@ sandbox 运行时目录是**会被回收的**：`bases/<hash>/` 一旦被清理�
 > ① `judgeFullRecount` 曾拿 `auditLogs.headHash`（`audit.audit_logs` 的链头）去比登记，当场误红 —— 改为单独只读取 `audit.events` 的链头；
 > ② 编排器把 blocked 步的「观测退出码」原样写进 `exitCode`，被摘要自校验 `SUMMARY_EXIT_INVALID` 判成「假装跑过」，
 > 把一次**正确的** blocked:env 打成红 —— 改为 `exitCode=null`，观测码只进 `blockedReason`。
+
+## 8. 库清单台账 vs 白名单语义（r78 / S59-C3）
+
+### 8.1 两个概念，不许混用
+
+| 概念 | 出处 | 含义 | 能推出"库存在"吗 |
+| --- | --- | --- | --- |
+| **允许命名集** | `scripts/ci/envIsolation.ts` 的 `ALLOWED_TEST_DATABASES` | 判定"连的不是院内主库"用的**名字策略**（`jl_s10_it` / `jl_s10_it_shadow` / `jl_test`） | **不能**。名字合规则不代表库已建 |
+| **预留名 + 创建入口** | `scripts/audit/db-inventory.ts` 的 `RESERVED_DATABASES` | 当前本机不存在的库名，以及"谁在什么条件下建它" | 不能，但**必须写明入口** |
+
+### 8.2 台账（按机检实测，不按记忆）
+
+- 本机 `pg_database` 实测只应出现：`jlmedaios`（院内主库，零写入）、`jl_s10_it`（白名单测试库）+ 内部库 `postgres` / `template0/1`；
+- `jl_s10_it_shadow`、`jl_test`：**当前不存在**，属预留名 —— 创建入口：`psql -d postgres://postgres@127.0.0.1:5433/postgres -c 'CREATE DATABASE <name>'`（不入 `deploy/postgres/init/`，用完 `DROP DATABASE`）；
+- `jl_ci_it`：**只存在于 CI**（`.github/workflows/ci.yml` 的 `integration-test` 用 `services: postgres:16`，`POSTGRES_DB=jl_ci_it`），本机永不创建。
+
+### 8.3 机检（只读、只连 loopback）
+
+```powershell
+bun run scripts/audit/db-inventory.ts --url='postgres://postgres@127.0.0.1:5433/postgres' --json=reports/audit/db-inventory-<轮次>.json
+```
+
+判定码：`DB_INVENTORY_OK` / `DB_INVENTORY_UNDECLARED`（库里有个谁都没登记的库）/ `DB_INVENTORY_GHOST_WHITELIST`（白名单写着、库里没有、又没登记创建入口 —— 即"幽灵条目"）/ `DB_INVENTORY_UNREADABLE`（读不到就报 3，不降级为 OK）。
+
+**规则（文档纪律）**：任何 runbook/白名单里出现的库名，要么在实测清单里，要么在预留表里带**创建入口**。两样都没有就是幽灵条目，机检判红。
+
+### 8.4 零写证据只认这三项（r78 / S59-C4）
+
+`rowCount` + `max(seq)` + `max(occurred_at)`，并与 `reports/audit/chain-baseline.json` 逐项比对；必要时加"当日 `occurred_at` 计数 = 0"。
+
+**`pg_stat_user_tables.n_tup_ins` 不得再当零写证据**：它是自统计代开始以来的累计增量，统计重置后归零（r78 实测已从 810 变 0，而 `audit.events` 仍 3703 行）。它只有在"同一段统计代内屏前屏后对比"时才有一点旁证价值，跨轮引用必然是假证据。
+## 9. 简报"冻结"规则（r78 / S59-C2）
+
+门禁 `--report=<简报路径>` 跑完后，摘要里同时记下**简报路径**与**简报字节的 `sha256`**。从此：
+
+1. **简报只许通过"再跑一次门禁"来改** —— 包括改一个字、补一行、**改名**（rename 也算改）；
+2. 任何事后改稿/改名都会被 `gateSummaryReportCheck` 判 `REPORT_MUTATED_AFTER_GATE`（路径改了或字节改了），
+   路径不存在判 `REPORT_PATH_MISSING`，摘要里没记 sha 判 `REPORT_SHA_MISSING_IN_SUMMARY`（等同红，因为无法证明交付物）；
+3. 所以 `--report=` **一次就要给最终路径**：文件名若带时钟戳，它必须等于摘要戳（`REPORT_PATH_STAMP_MISMATCH`），
+   而不带时钟戳的 date-only 命名不判戳 —— 这解决了 r77 那种"跑完再改名"的自欺（那一轮就是门禁校验 `0535`、交付 `0551`）；
+4. 推送/三端核对这类**门禁之后才产生**的读数，另存证据文件（`reports/gate-runs/<轮次>-three-end.json`），
+   **不许回填进简报**。

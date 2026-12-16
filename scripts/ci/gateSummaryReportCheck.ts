@@ -8,7 +8,15 @@
  *  2) 区块必须**逐字等于**所引用摘要的渲染结果（改一个字都算 stale）；
  *  3) 区块引用的摘要必须是 `reports/gate-runs/` 里**最新**的一份（不许拿旧绿的摘要充数）；
  *  4) 摘要自身必须过 `validateGateSummary`（伪造 exit 码/状态不一致的红灯在源头就拦住）；
- *  5) 区块外不许出现手抄的门禁数字（`第 N 条…exit=0` 之类），也不许在摘要为红时写「全 PASS / 全绿」。
+ *  5) 区块外不许出现手抄的门禁数字（`第 N 条…exit=0` 之类），也不许在摘要为红时写「全 PASS / 全绿」；
+ *  6) r78/S59-C1：**选"最新简报"不许按文件名字典序** —— 简报命名有过两套（墙上时钟 `1155`、
+ *     门禁起跑戳 `0551`），字典序会让旧轮永远赢（r75 的 `1155` 压住 r77 的 `0551`，照文档跑必假红）。
+ *     改为：解析每份简报区块引用的摘要，按**摘要 generatedAt** 取最大；并列再按 mtime；
+ *     仍并列即红并列出候选（不许静默挑一个）。判序依据打印到输出，可审计；
+ *  7) r78/S59-C2：**被校验的对象必须就是交付的对象** —— 摘要记下简报字节的 sha256 与路径，
+ *     校验时逐项比对：路径不存在 → `REPORT_PATH_MISSING`；路径被改（含改名）或字节被改
+ *     （门禁后再改稿/回填）→ `REPORT_MUTATED_AFTER_GATE`；摘要里没有 sha → `REPORT_SHA_MISSING_IN_SUMMARY`
+ *     （无法证明交付物未被改，等同红）。
  *
  * 用法：
  *   bun run scripts/ci/gateSummaryReportCheck.ts --check --latest [--report=<path>]
@@ -16,8 +24,9 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join, relative, resolve } from 'node:path';
 
 import {
   extractGateSummaryBlock,
@@ -44,6 +53,18 @@ export const GATE_REPORT_PROBLEM_CODES = [
   'REPORT_COUNT_UNTRACEABLE',
   'REPORT_TIME_UNTRACEABLE',
   'REPORT_CLAIM_CONTRADICTS_RED',
+  /** r78/S59-C1：最新简报判序歧义（同一摘要 generatedAt 并列且 mtime 并列） */
+  'REPORT_LATEST_AMBIGUOUS',
+  /** r78/S59-C1：一份能解析的候选都没有（全部缺区块/引用摘要缺失） */
+  'REPORT_LATEST_UNRESOLVED',
+  /** r78/S59-C2：摘要记的简报路径不存在 */
+  'REPORT_PATH_MISSING',
+  /** r78/S59-C2：被校验的简报不是摘要记的那份（改名也算改）或字节被改 */
+  'REPORT_MUTATED_AFTER_GATE',
+  /** r78/S59-C2：摘要里没有简报 sha256 —— 无法证明交付物未被改 */
+  'REPORT_SHA_MISSING_IN_SUMMARY',
+  /** r78/S59-C2：简报文件名里的时钟戳与摘要戳不一致 */
+  'REPORT_PATH_STAMP_MISMATCH',
   'NO_SUMMARY',
   'NO_PATROL_REPORT',
 ] as const;
@@ -64,6 +85,16 @@ export interface ReportCheckResult {
     factPaths?: readonly string[];
     /** r77：正文里被机检的"带单位数字主张"条数（0 条也算合规，只是没东西可核） */
     claimsChecked?: number;
+    /** r78/S59-C1：未显式给 --report 时的判序依据（打印到输出即审计凭据） */
+    selection?: {
+      readonly kind: 'selected' | 'ambiguous' | 'none';
+      readonly reportPath: string | null;
+      readonly generatedAt: string | null;
+      readonly by: 'generatedAt' | 'mtime' | null;
+      readonly explanation: string;
+      readonly candidates: readonly string[];
+      readonly skipped: readonly string[];
+    } | null;
   };
 }
 
@@ -76,16 +107,184 @@ export function latestSummaryPath(dir: string = GATE_RUNS_DIR): string | null {
   return names.length > 0 ? join(dir, names[names.length - 1]) : null;
 }
 
-/** 按文件名倒序取最新简报 */
-export function latestPatrolReport(dir: string = PATROL_DIR): string | null {
-  if (!existsSync(dir)) return null;
-  const names = readdirSync(dir)
-    .filter((name) => name.startsWith('patrol-') && name.endsWith('.md'))
-    .sort();
-  return names.length > 0 ? join(dir, names[names.length - 1]) : null;
+const SUMMARY_REF_RE = /摘要：`([^`]+)`/;
+
+/**
+ * r78 / S59-C1：简报判序的候选（一份巡逻简报 + 它引用的摘要 + 摘要实际起跑时刻）。
+ * 判序只看摘要 `generatedAt`，**文件名不参与**——历史上有两套命名（墙上时钟 / 门禁起跑戳）。
+ */
+export interface PatrolReportCandidate {
+  /** 简报相对 repoRoot 的路径（统一用 `/`） */
+  readonly reportPath: string;
+  /** 区块引用的摘要相对路径；解析不出为 null */
+  readonly summaryRef: string | null;
+  /** 引用摘要的 generatedAt（ISO）；读不到为 null */
+  readonly generatedAt: string | null;
+  /** 简报文件 mtime（毫秒，仅在 generatedAt 并列时作第二判据） */
+  readonly mtimeMs: number;
+  /** 未入选原因（候选可解析、但没赢） */
+  readonly reason?: string;
 }
 
-const SUMMARY_REF_RE = /摘要：`([^`]+)`/;
+export interface LatestPatrolSelection {
+  readonly kind: 'selected' | 'ambiguous' | 'none';
+  readonly reportPath: string | null;
+  readonly summaryRef: string | null;
+  readonly generatedAt: string | null;
+  /** 选中的依据：generatedAt 最大 / 并列后 mtime 最大 / 未选出 */
+  readonly by: 'generatedAt' | 'mtime' | null;
+  /** 能解析的候选（按判序倒序） */
+  readonly candidates: readonly PatrolReportCandidate[];
+  /** 读不出摘要的简报（缺区块/缺引用/摘要不存在）—— 必须打印出来，不许静默忽略 */
+  readonly skipped: readonly PatrolReportCandidate[];
+  /** 人类可读判序说明（打印后即审计凭据） */
+  readonly explanation: string;
+}
+
+function toPosix(path: string): string {
+  return path.split('\\').join('/');
+}
+
+function fileMtimeMs(path: string): number {
+  try {
+    return statSync(path).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * 选出「最新一份简报」：按区块引用摘要的 `generatedAt` 取最大；并列再按 mtime；仍并列即 ambiguous。
+ * 任何一步都不许静默：解析失败的简报进 `skipped`，并列的候选全部列出。
+ */
+export function selectLatestPatrolReport(opts: {
+  repoRoot?: string;
+  reportsDir?: string;
+  gateRunsDir?: string;
+} = {}): LatestPatrolSelection {
+  const repoRoot = opts.repoRoot ? resolve(opts.repoRoot) : REPO_ROOT;
+  const reportsDir = opts.reportsDir ?? join(repoRoot, 'reports', 'patrol');
+  const candidates: PatrolReportCandidate[] = [];
+  const skipped: PatrolReportCandidate[] = [];
+  if (existsSync(reportsDir)) {
+    const names = readdirSync(reportsDir)
+      .filter((name) => name.startsWith('patrol-') && name.endsWith('.md'))
+      .sort();
+    for (const name of names) {
+      const abs = join(reportsDir, name);
+      const rel = toPosix(relative(repoRoot, abs));
+      const mtimeMs = fileMtimeMs(abs);
+      let text = '';
+      try {
+        text = readFileSync(abs, 'utf8');
+      } catch {
+        skipped.push({ reportPath: rel, summaryRef: null, generatedAt: null, mtimeMs, reason: '简报不可读' });
+        continue;
+      }
+      const region = extractGateSummaryBlock(text);
+      if (!region) {
+        skipped.push({ reportPath: rel, summaryRef: null, generatedAt: null, mtimeMs, reason: '无 gate-summary 区块' });
+        continue;
+      }
+      const refMatch = SUMMARY_REF_RE.exec(region.block);
+      if (!refMatch) {
+        skipped.push({ reportPath: rel, summaryRef: null, generatedAt: null, mtimeMs, reason: '区块里没有摘要引用行' });
+        continue;
+      }
+      const summaryRef = toPosix(refMatch[1]!);
+      const summaryAbs = resolve(repoRoot, summaryRef);
+      if (!existsSync(summaryAbs)) {
+        skipped.push({ reportPath: rel, summaryRef, generatedAt: null, mtimeMs, reason: `引用的摘要不存在：${summaryRef}` });
+        continue;
+      }
+      let generatedAt: string | null = null;
+      try {
+        const parsed = JSON.parse(readFileSync(summaryAbs, 'utf8')) as { generatedAt?: unknown };
+        if (typeof parsed.generatedAt === 'string' && !Number.isNaN(Date.parse(parsed.generatedAt))) {
+          generatedAt = parsed.generatedAt;
+        }
+      } catch {
+        generatedAt = null;
+      }
+      if (!generatedAt) {
+        skipped.push({ reportPath: rel, summaryRef, generatedAt: null, mtimeMs, reason: `摘要 generatedAt 不可解析：${summaryRef}` });
+        continue;
+      }
+      candidates.push({ reportPath: rel, summaryRef, generatedAt, mtimeMs });
+    }
+  }
+
+  if (candidates.length === 0) {
+    return {
+      kind: 'none',
+      reportPath: null,
+      summaryRef: null,
+      generatedAt: null,
+      by: null,
+      candidates,
+      skipped,
+      explanation:
+        `没有可解析的简报（reports/patrol 下 patrol-*.md 需带 gate-summary 区块且引用存在的摘要）` +
+        (skipped.length > 0 ? `；跳过 ${skipped.length} 份：${skipped.map((s) => `${s.reportPath}（${s.reason}）`).join('、')}` : ''),
+    };
+  }
+
+  const maxTs = Math.max(...candidates.map((c) => Date.parse(c.generatedAt!)));
+  const winners = candidates.filter((c) => Date.parse(c.generatedAt!) === maxTs);
+  if (winners.length > 1) {
+    const maxMtime = Math.max(...winners.map((c) => c.mtimeMs));
+    const mtimeWinners = winners.filter((c) => c.mtimeMs === maxMtime);
+    if (mtimeWinners.length === 1) {
+      const chosen = mtimeWinners[0]!;
+      return {
+        kind: 'selected',
+        reportPath: chosen.reportPath,
+        summaryRef: chosen.summaryRef,
+        generatedAt: chosen.generatedAt,
+        by: 'mtime',
+        candidates,
+        skipped,
+        explanation:
+          `按摘要 generatedAt 并列（${chosen.generatedAt}，${winners.length} 份），再按 mtime 取最大 → ${chosen.reportPath}`,
+      };
+    }
+    return {
+      kind: 'ambiguous',
+      reportPath: null,
+      summaryRef: null,
+      generatedAt: winners[0]!.generatedAt,
+      by: null,
+      candidates,
+      skipped,
+      explanation:
+        `判序歧义：${winners.length} 份简报引用同一摘要时刻 ${winners[0]!.generatedAt} 且 mtime 相同（` +
+        `${winners.map((c) => c.reportPath).join('、')}）—— 拒绝静默挑一个，请人工指定 --report=<path>`,
+    };
+  }
+
+  const chosen = winners[0]!;
+  return {
+    kind: 'selected',
+    reportPath: chosen.reportPath,
+    summaryRef: chosen.summaryRef,
+    generatedAt: chosen.generatedAt,
+    by: 'generatedAt',
+    candidates,
+    skipped,
+    explanation:
+      `按区块引用摘要的 generatedAt 取最大 → ${chosen.reportPath}（摘要 ${chosen.summaryRef}｜generatedAt ${chosen.generatedAt}）` +
+      `；候选 ${candidates.length} 份，文件名不参与判序`,
+  };
+}
+
+/** 兼容旧调用：只取路径（判序同 selectLatestPatrolReport） */
+export function latestPatrolReport(dir: string = PATROL_DIR): string | null {
+  const resolvedDir = resolve(dir);
+  const repoRoot = resolvedDir === resolve(PATROL_DIR) ? REPO_ROOT : resolve(resolvedDir, '..', '..');
+  const selection = selectLatestPatrolReport({ reportsDir: resolvedDir, repoRoot });
+  return selection.kind === 'selected' && selection.reportPath ? resolve(repoRoot, selection.reportPath) : null;
+}
+
 const HAND_COPIED_RE = /\|\s*(?:第\s*\d+\s*条|gate-\d+)\s*\|[^|\n]*\|[^\n]*exit\s*=\s*0/i;
 /**
  * r76 / S57-C1：正文里手写的"步数/条数"一律红。
@@ -286,7 +485,15 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
 
   const latestPath = latestSummaryPath(join(repoRoot, 'reports', 'gate-runs'));
   const summaryPath = options.summaryPath ? resolve(repoRoot, options.summaryPath) : latestPath;
-  const reportPath = options.reportPath ? resolve(repoRoot, options.reportPath) : latestPatrolReport(join(repoRoot, 'reports', 'patrol'));
+  // r78/S59-C1：没显式给简报时，按「区块引用摘要的 generatedAt」选，而不是文件名字典序。
+  const selection: LatestPatrolSelection | null = options.reportPath
+    ? null
+    : selectLatestPatrolReport({ repoRoot, reportsDir: join(repoRoot, 'reports', 'patrol') });
+  const reportPath = options.reportPath
+    ? resolve(repoRoot, options.reportPath)
+    : selection && selection.kind === 'selected' && selection.reportPath
+      ? resolve(repoRoot, selection.reportPath)
+      : null;
 
   const facts = {
     reportPath: reportPath ? relative(repoRoot, reportPath) : null,
@@ -294,6 +501,17 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
     linesCompared: 0,
     factPaths: [] as readonly string[],
     claimsChecked: 0,
+    selection: selection
+      ? {
+          kind: selection.kind,
+          reportPath: selection.reportPath,
+          generatedAt: selection.generatedAt,
+          by: selection.by,
+          explanation: selection.explanation,
+          candidates: selection.candidates.map((c) => `${c.reportPath}←${c.summaryRef}@${c.generatedAt}`),
+          skipped: selection.skipped.map((c) => `${c.reportPath}（${c.reason ?? 'n/a'}）`),
+        }
+      : null,
   };
 
   if (!summaryPath) {
@@ -302,6 +520,14 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
   }
   if (!existsSync(summaryPath)) {
     problems.push({ code: 'REPORT_SUMMARY_NOT_FOUND', message: `摘要不存在：${facts.summaryPath}` });
+    return { ok: false, problems, facts };
+  }
+  if (!options.reportPath && selection && selection.kind === 'ambiguous') {
+    problems.push({ code: 'REPORT_LATEST_AMBIGUOUS', message: selection.explanation });
+    return { ok: false, problems, facts };
+  }
+  if (!options.reportPath && selection && selection.kind === 'none') {
+    problems.push({ code: 'REPORT_LATEST_UNRESOLVED', message: selection.explanation });
     return { ok: false, problems, facts };
   }
   if (!reportPath || !existsSync(reportPath)) {
@@ -321,6 +547,53 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
   }
 
   const reportText = readFileSync(reportPath, 'utf8');
+
+  // r78/S59-C2：**校验对象必须就是交付对象** —— 门禁把简报字节的 sha256 记进摘要，
+  // 之后任何改稿/改名都会在这里被抓住（r77 就出过"门禁 PASS 的是 0535，交付的是改名又改稿的 0551"）。
+  const reportSync = summary.reportSync;
+  if (reportSync && typeof reportSync.reportPath === 'string' && reportSync.reportPath.trim().length > 0) {
+    const recordedAbs = resolve(repoRoot, reportSync.reportPath);
+    const recordedRel = toPosix(relative(repoRoot, recordedAbs));
+    const checkedRel = toPosix(relative(repoRoot, reportPath));
+    if (!existsSync(recordedAbs)) {
+      problems.push({
+        code: 'REPORT_PATH_MISSING',
+        message: `摘要记的简报路径不存在：${recordedRel}（被删/被改名/未落盘都算——门禁后动简报只能重跑门禁）`,
+      });
+    }
+    if (recordedRel !== checkedRel) {
+      problems.push({
+        code: 'REPORT_MUTATED_AFTER_GATE',
+        message: `门禁校验的是 ${recordedRel}，本次交付/校验的是 ${checkedRel}（改名也算改：门禁后动简报只能重跑门禁）`,
+      });
+    } else if (reportSync.reportSha256) {
+      const actualSha = createHash('sha256').update(readFileSync(reportPath)).digest('hex');
+      if (actualSha !== reportSync.reportSha256) {
+        problems.push({
+          code: 'REPORT_MUTATED_AFTER_GATE',
+          message: `简报字节与门禁时不一致：摘要记 ${reportSync.reportSha256.slice(0, 12)}…，实测 ${actualSha.slice(0, 12)}…（门禁后改稿须重跑门禁）`,
+        });
+      }
+    } else if (reportSync.status === 'ok') {
+      problems.push({
+        code: 'REPORT_SHA_MISSING_IN_SUMMARY',
+        message: '摘要记为 ok 却没记简报 sha256 —— 无法证明交付物就是门禁校验的那份（等同红）',
+      });
+    }
+    // 文件名里的时钟戳（若存在）必须与摘要戳一致；不带戳（如 date-only 命名）不判
+    const stampMatch = /-(\d{8})-(\d{4})(?:-|\.)/.exec(basename(recordedRel));
+    if (stampMatch) {
+      const pathStamp = `${stampMatch[1]}-${stampMatch[2]}`;
+      const summaryStamp = summary.generatedAt.slice(0, 16).replace(/[-:]/g, '').replace('T', '-');
+      if (pathStamp !== summaryStamp) {
+        problems.push({
+          code: 'REPORT_PATH_STAMP_MISMATCH',
+          message: `简报文件名时钟戳 ${pathStamp} ≠ 摘要戳 ${summaryStamp}（改名/沿用旧名都算改，须重跑门禁）`,
+        });
+      }
+    }
+  }
+
   const region = extractGateSummaryBlock(reportText);
   if (!region) {
     problems.push({
@@ -454,6 +727,24 @@ function main(): void {
   console.log(
     `[gate-report] 简报=${result.facts.reportPath ?? 'n/a'}｜摘要=${result.facts.summaryPath ?? 'n/a'}｜比对 ${result.facts.linesCompared} 行`,
   );
+  // r78/S59-C1：判序依据必须留在输出里（谁被解析、依据是什么、谁被跳过）
+  if (result.facts.selection) {
+    const sel = result.facts.selection;
+    console.log(`[gate-report] 简报判序：${sel.kind}｜依据=${sel.by ?? 'n/a'}｜${sel.explanation}`);
+    if (sel.candidates.length > 0) {
+      const shown = sel.candidates.slice(-8);
+      console.log(
+        `[gate-report]   候选 ${sel.candidates.length} 份（按下限列最近 ${shown.length} 份）：${shown.join('；')}`,
+      );
+    }
+    if (sel.skipped.length > 0) {
+      const shown = sel.skipped.slice(0, 6);
+      console.log(
+        `[gate-report]   跳过 ${sel.skipped.length} 份（无可解析区块/引用摘要缺失）：${shown.join('；')}` +
+          (sel.skipped.length > shown.length ? '；…（其余省略）' : ''),
+      );
+    }
+  }
   if (!result.ok) {
     for (const problem of result.problems) console.error(`[gate-report] FAIL ${problem.code}：${problem.message}`);
     process.exit(1);

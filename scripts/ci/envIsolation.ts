@@ -7,7 +7,8 @@
  *    于是 13 条门禁脚本与单测进程都拿到了主库地址；
  *  - `getAuditStore()` 只要看到 `DATABASE_URL` 就选 `PgAuditStore`，单测的
  *    `recordEvent/auditEventHook` 直接 `INSERT INTO "audit"."events"` —— 当日实测写入 809 行
- *    （seq 2895–3703，`pg_stat_user_tables` 旁证 `n_tup_ins=810 / n_tup_upd=0 / n_tup_del=0`）。
+ *    （seq 2895–3703；旁证是 `count(*)`/`max(seq)` 与 `reports/audit/chain-baseline.json` 逐项比对，
+ *    不是 `pg_stat_user_tables.n_tup_ins` —— 那个计数会随统计重置归零，r78 已实测，别拿它当零写证据）。
  *
  * 因此隔离必须从「代码里的约定」升级成「结构性的两道闸」：
  *  1) **子进程环境清洗**（本文件的 `sanitizeChildEnv`）：每个被编排器拉起的孩子都拿不到

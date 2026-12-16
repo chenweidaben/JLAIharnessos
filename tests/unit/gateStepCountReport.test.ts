@@ -6,7 +6,8 @@
  * 数字只许出现在机器渲染的口径行里。
  */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -44,10 +45,18 @@ function harness(outsideBody: string): { code: string[] } {
   try {
     const summaryPath = join(dir, 'gate-all-20261216-0400.json');
     const reportPath = join(dir, 'patrol-20261216-0400.md');
+    // r78/S59-C2：摘要必须记简报的真实路径与 sha256（否则 REPORT_PATH_MISSING / REPORT_SHA_MISSING_IN_SUMMARY）
     const summary = buildSummary();
-    writeFileSync(summaryPath, JSON.stringify(summary, null, 2), 'utf8');
+    summary.reportSync = { reportPath, status: 'ok' };
     const block = renderGateSummaryBlock(summary, 'gate-all-20261216-0400.json');
-    writeFileSync(reportPath, `${outsideBody}\n\n${block}\n`, 'utf8');
+    writeFileSync(reportPath, outsideBody === '' ? `${block}\n` : `${outsideBody}\n\n${block}\n`, 'utf8');
+    const bytes = readFileSync(reportPath);
+    summary.reportSync = {
+      ...summary.reportSync,
+      reportSha256: createHash('sha256').update(bytes).digest('hex'),
+      reportBytes: bytes.byteLength,
+    };
+    writeFileSync(summaryPath, JSON.stringify(summary, null, 2), 'utf8');
     const result = checkReportAgainstSummary({ reportPath, summaryPath, repoRoot: dir });
     return { code: result.problems.map((p) => p.code) };
   } finally {

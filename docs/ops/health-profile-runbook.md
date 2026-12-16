@@ -293,7 +293,7 @@
 
 **r67 只读实测更正：这条泄漏不止「连上并读」，它真的写了 809 行。** 2026-12-15 取证（`psql -d postgres://postgres@127.0.0.1:5433/jlmedaios`，会话级 `PGOPTIONS='-c default_transaction_read_only=on'`，仅 `select`）：
 
-- `audit."events"` 今日插入区间为 `seq 2895–3703`，**809 行**；`pg_stat_user_tables` 旁证 `n_tup_ins=810 / n_tup_upd=0 / n_tup_del=0`（只追加，无改删）；
+- `audit."events"` 今日插入区间为 `seq 2895–3703`，**809 行**；旁证口径：`count(*)` 与 `max(seq)` 自洽、且与 `reports/audit/chain-baseline.json` 逐项比对一致（**不再用 `pg_stat_user_tables.n_tup_ins` 作零写证据** —— 统计视图会被重置/清零，r78 实测已归 0，见下条更正）；
 - 构成为：3 次 `gate:all` 的 `unit-full` 各 234 行（149 行今日时间 + 85 行回填 11-01…11-09 的 cpoe 夹具 `D10/D11/D20/D21`）、1 次本地复刻实验 97 行、前序滞留 7 行；
 - 四张业务表（`clinical.patients=80`、`clinical.appointments=0`、`clinical.orders=20`、`iam.users=22`）与 `audit.audit_logs`（10 行，`max=2026-10-17`）三个时点**零变化** → 风险面是「污染审计流水」而非「改坏业务账」；
 - 写入在 `tests/support/testEnv.ts` 的 preload 隔离落盘（21:41:44）之后**归零**：其后 21:49–22:13 的 `gate:all`（含全量 `unit-full`）与全量复刻实验新增 0 行（`max_seq` 停在 3703）。
@@ -305,4 +305,7 @@
 
 两条都**不放宽 testTimeout、不删用例、不改断言、不动生产缺省**。反证常驻：`tests/unit/wormStoreDirSingleSource.test.ts` 3 例（env 生效 / 自动调度配置落盘跟随 env / 未设 env 回落仓库缺省）。
 
-**复现口径（下轮照此验证）**：用 `bun` 启动（而非 `node`）跑 `scripts/ci/run-unit-tests.mjs` 才是 gate:all 的真实条件；只用 `node` 直跑会掩盖 `.env` 泄漏。跑前跑后各取一次只读计数（`psql -d postgres://postgres@127.0.0.1:5433/jlmedaios -A -t -c "select count(*) from audit.events"`，务必带只读开关），**两次相同才算“没写”**；只看断言全绿不能证明没写库。
+**复现口径（下轮照此验证）**：用 `bun` 启动（而非 `node`）跑 `scripts/ci/run-unit-tests.mjs` 才是 gate:all 的真实条件；只用 `node` 直跑会掩盖 `.env` 泄漏。跑前跑后各取一次只读读数（`psql -d postgres://postgres@127.0.0.1:5433/jlmedaios -A -t -c "select count(*), max(seq), max(occurred_at) from audit.events"`，务必带只读开关），**三个值逐项相同才算“没写”**；只看断言全绿不能证明没写库。
+
+**零写证据的正确判据（r78 / S59-C4 更正）**：只认 **`rowCount` + `max(seq)` + `max(occurred_at)`（必要时再加当日 `occurred_at` 计数的 0 行）+ 与 `reports/audit/chain-baseline.json` 逐项比对**。
+`pg_stat_user_tables.n_tup_ins` **不能当长期零写证据**：它是自上次统计重置以来（或自统计代开始以来）的累计增量，库重启/统计重置后会归 0，于是“0 = 从未写过”是假命题（r78 实测 `n_tup_ins` 已从 810 变成 0，而 `audit.events` 仍是 3703 行）。看门狗的 `max_seq` 判据与本范式同源。

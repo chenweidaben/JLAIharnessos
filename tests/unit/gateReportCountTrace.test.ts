@@ -5,7 +5,8 @@
  * 正向对照（值确实取自摘要/基线/看门狗/自声明定稿时间）必须 PASS —— 不许把"引用"罚成"手抄"。
  */
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -47,12 +48,20 @@ function harness(outsideBody: string, opts: { durationMs?: number; extraFacts?: 
   const dir = mkdtempSync(join(tmpdir(), 'counttrace-'));
   try {
     const summaryPath = join(dir, 'gate-all-20261216-0449.json');
-    const reportPath = join(dir, 'patrol-20261216-0500.md');
+    const reportPath = join(dir, 'patrol-20261216-0449.md');
     const summary = buildSummary(opts.durationMs);
-    writeFileSync(summaryPath, JSON.stringify(summary, null, 2), 'utf8');
+    // r78/S59-C2：记真实路径 + 简报字节 sha256（否则会先红在 REPORT_PATH_MISSING / REPORT_SHA_MISSING_IN_SUMMARY）
+    summary.reportSync = { reportPath, status: 'ok' };
     writeFileSync(join(dir, 'facts.json'), JSON.stringify(opts.extraFacts ?? {}, null, 2), 'utf8');
     const block = renderGateSummaryBlock(summary, 'gate-all-20261216-0449.json');
     writeFileSync(reportPath, `${outsideBody}\n\n${block}\n`, 'utf8');
+    const bytes = readFileSync(reportPath);
+    summary.reportSync = {
+      ...summary.reportSync,
+      reportSha256: createHash('sha256').update(bytes).digest('hex'),
+      reportBytes: bytes.byteLength,
+    };
+    writeFileSync(summaryPath, JSON.stringify(summary, null, 2), 'utf8');
     const result = checkReportAgainstSummary({
       reportPath,
       summaryPath,

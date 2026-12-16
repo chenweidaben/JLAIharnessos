@@ -38,6 +38,14 @@ export interface GateSummaryReportSync {
   reportPath: string;
   status: 'ok' | 'fail' | 'skipped';
   message?: string;
+  /**
+   * r78 / S59-C2：简报**字节级** sha256。
+   * 为什么要有它：r77 出现"门禁 PASS 的是 A 文件，交付的是改名又改稿的 B 文件"——
+   * 只校验"内容自洽"证明不了"校验对象=交付对象"。有了 sha，任何门禁后的改稿/改名都会被抓住。
+   */
+  reportSha256?: string;
+  /** 简报字节数（人读用，不参与判定） */
+  reportBytes?: number;
 }
 
 export interface GateSummaryTotals {

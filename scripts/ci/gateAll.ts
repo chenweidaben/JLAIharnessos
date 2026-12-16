@@ -17,6 +17,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -524,6 +525,18 @@ function main(): void {
       console.log(
         `[gate-all] 简报摘要区块已${sync.appended ? '追加' : '刷新'}：${options.reportPath}`,
       );
+      // r78 / S59-C2：写完区块立刻记简报字节的 sha256 —— 校验通过后交付的就是这份字节，
+      // 之后任何改稿/改名都会在 report-sync（或事后复核）里判 REPORT_MUTATED_AFTER_GATE。
+      const reportBytes = readFileSync(options.reportPath);
+      const reportSha256 = createHash('sha256').update(reportBytes).digest('hex');
+      summary = buildSummary({
+        reportPath: options.reportPath,
+        status: 'skipped',
+        message: `校验中（sha256=${reportSha256.slice(0, 12)}… 已记，待 report-sync 结论）`,
+        reportSha256,
+        reportBytes: reportBytes.byteLength,
+      });
+      persist();
       const startedAt = process.hrtime.bigint();
       const outcome = executeStep(
         { ...reportSyncStep, run: `${reportSyncStep.run} --report=${options.reportPath}` },
@@ -536,8 +549,10 @@ function main(): void {
         status: outcome.exitCode === 0 ? 'ok' : 'fail',
         message:
           outcome.exitCode === 0
-            ? `exit=0｜${(durationMs / 1000).toFixed(1)}s`
-            : `exit=${outcome.exitCode}｜${(durationMs / 1000).toFixed(1)}s`,
+            ? `exit=0｜${(durationMs / 1000).toFixed(1)}s｜sha256=${reportSha256.slice(0, 12)}…`
+            : `exit=${outcome.exitCode}｜${(durationMs / 1000).toFixed(1)}s｜sha256=${reportSha256.slice(0, 12)}…`,
+        reportSha256,
+        reportBytes: reportBytes.byteLength,
       };
       summary = buildSummary(nextReportSync);
       persist();
