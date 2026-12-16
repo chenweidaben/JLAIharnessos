@@ -1,0 +1,318 @@
+{
+  "schema": "audit-restart-continuity/v1",
+  "generatedAt": "2026-12-16T03:11:45.049Z",
+  "target": "postgres://***@127.0.0.1:5433/jl_s10_it",
+  "database": "jl_s10_it",
+  "schemaName": "audit",
+  "baseline": "reports/audit/chain-baseline-jl_s10_it.json",
+  "healthy": {
+    "a": {
+      "pid": 48156,
+      "rows": [
+        {
+          "seq": 1,
+          "occurredAt": "2026-12-16T03:11:41.633Z",
+          "prevHash": "GENESIS",
+          "hash": "c5cb5127418ce29cf235a44eb285583970fbab4d108369ad2e08b643365d013b",
+          "eventId": "a10cb0ee-cd24-4051-a022-cc3deec55ebb",
+          "persisted": true
+        },
+        {
+          "seq": 2,
+          "occurredAt": "2026-12-16T03:11:42.633Z",
+          "prevHash": "c5cb5127418ce29cf235a44eb285583970fbab4d108369ad2e08b643365d013b",
+          "hash": "4eaf8307a13d6eddcff68e02259af3f8dd4606a46bc87999a87f59c2f259bc76",
+          "eventId": "035abb73-f480-4015-99ed-c0f2066251ab",
+          "persisted": true
+        },
+        {
+          "seq": 3,
+          "occurredAt": "2026-12-16T03:11:43.633Z",
+          "prevHash": "4eaf8307a13d6eddcff68e02259af3f8dd4606a46bc87999a87f59c2f259bc76",
+          "hash": "6b208c29e2513d50f3489b15e853627e6fb10afa1031d4cffd33fa234f8485d4",
+          "eventId": "ae6b5589-8f28-4dcd-8ad6-65c7d0daa8ff",
+          "persisted": true
+        }
+      ]
+    },
+    "b": {
+      "pid": 48040,
+      "rows": [
+        {
+          "seq": 4,
+          "occurredAt": "2026-12-16T03:11:44.633Z",
+          "prevHash": "6b208c29e2513d50f3489b15e853627e6fb10afa1031d4cffd33fa234f8485d4",
+          "hash": "58611dd631b3d81276203e8e23a6069eb410ae12add5bda8d28754d1231d81cb",
+          "eventId": "3ead2a34-a827-4cfe-a304-8183151be29c",
+          "persisted": true
+        },
+        {
+          "seq": 5,
+          "occurredAt": "2026-12-16T03:11:45.633Z",
+          "prevHash": "58611dd631b3d81276203e8e23a6069eb410ae12add5bda8d28754d1231d81cb",
+          "hash": "f8d1b66b0d14829e80e58c015ec76de28afcb9755c4965f738ec82f5535708e9",
+          "eventId": "4bb9d320-d23a-430a-bb3e-10d4056ac56e",
+          "persisted": true
+        }
+      ]
+    },
+    "c": {
+      "exit": 0,
+      "report": {
+        "schema": "audit-chain-increment/v1",
+        "generatedAt": "2026-12-16T03:11:43.300Z",
+        "target": "postgres://***@127.0.0.1:5433/jl_s10_it（库 jl_s10_it）",
+        "baselinePath": "reports/audit/chain-baseline-jl_s10_it.json",
+        "baseline": {
+          "schema": "audit-chain-baseline/v1",
+          "capturedAt": "2026-12-16T03:11:41.597Z",
+          "table": "audit.events",
+          "maxSeq": 0,
+          "rowCount": 0,
+          "headHash": null,
+          "headOccurredAt": null,
+          "breakpointsTotal": 0,
+          "selfConsistentTotal": 0,
+          "genesisRestarts": 0,
+          "accidentWindow": {
+            "from": 2895,
+            "to": 3703
+          },
+          "accidentBreaks": 0,
+          "preAccidentBreaks": 0,
+          "breakSeqs": [],
+          "legacyVerdict": "registered-legacy-debt"
+        },
+        "increment": {
+          "mode": "incremental",
+          "baselineMaxSeq": 0,
+          "newRows": 5,
+          "newBreaks": 0,
+          "newDebt": [],
+          "continuity": {
+            "ok": true,
+            "firstSeq": 1,
+            "gapSeqs": [],
+            "detail": "首行 seq=1，期望 1；末行 seq=5"
+          },
+          "history": {
+            "countOk": true,
+            "maxSeqOk": true,
+            "headOk": true,
+            "drift": false
+          },
+          "legacy": {
+            "breakpointsTotal": 0,
+            "selfConsistentTotal": 0,
+            "genesisRestarts": 0,
+            "note": "历史断点是已登记存量：本轮不阻塞，但必须逐轮带出，直到 A/B/C 处置被批准并落地"
+          },
+          "verdict": "GREEN",
+          "reasons": []
+        }
+      }
+    }
+  },
+  "legacy": {
+    "a": {
+      "pid": 40728,
+      "rows": [
+        {
+          "seq": 1,
+          "occurredAt": "2026-12-16T03:11:51.633Z",
+          "prevHash": "GENESIS",
+          "hash": "fa46a56778b09f17c6d242b7a78c02a305eee127376519cbbff6cf1145f9f7d8",
+          "eventId": "r75-legacy-LA-1-40728",
+          "persisted": true
+        },
+        {
+          "seq": 2,
+          "occurredAt": "2026-12-16T03:11:52.633Z",
+          "prevHash": "fa46a56778b09f17c6d242b7a78c02a305eee127376519cbbff6cf1145f9f7d8",
+          "hash": "aba86368c89345bee11b67086b409d756e7a9c00c047a9da5c5e86ddddded6c7",
+          "eventId": "r75-legacy-LA-2-40728",
+          "persisted": true
+        },
+        {
+          "seq": 3,
+          "occurredAt": "2026-12-16T03:11:53.633Z",
+          "prevHash": "aba86368c89345bee11b67086b409d756e7a9c00c047a9da5c5e86ddddded6c7",
+          "hash": "8b36b0d9b99aadb475eba82dbabad1f805f53603fa455b7edc76fe7b42d124ba",
+          "eventId": "r75-legacy-LA-3-40728",
+          "persisted": true
+        }
+      ]
+    },
+    "b": {
+      "pid": 47504,
+      "rows": [
+        {
+          "seq": 4,
+          "occurredAt": "2026-12-16T03:11:55.633Z",
+          "prevHash": "GENESIS",
+          "hash": "1bb34d16f95615127c08198ee999782586839a47f6ac16e298555fa3ce68fb34",
+          "eventId": "r75-legacy-LB-1-47504",
+          "persisted": true
+        },
+        {
+          "seq": 5,
+          "occurredAt": "2026-12-16T03:11:56.633Z",
+          "prevHash": "1bb34d16f95615127c08198ee999782586839a47f6ac16e298555fa3ce68fb34",
+          "hash": "2f066140362283ded95047b5fb34e1da95c427b885b77d725542da1c96adf349",
+          "eventId": "r75-legacy-LB-2-47504",
+          "persisted": true
+        }
+      ]
+    },
+    "c": {
+      "exit": 1,
+      "report": {
+        "schema": "audit-chain-increment/v1",
+        "generatedAt": "2026-12-16T03:11:45.004Z",
+        "target": "postgres://***@127.0.0.1:5433/jl_s10_it（库 jl_s10_it）",
+        "baselinePath": "reports/audit/chain-baseline-jl_s10_it.json",
+        "baseline": {
+          "schema": "audit-chain-baseline/v1",
+          "capturedAt": "2026-12-16T03:11:41.597Z",
+          "table": "audit.events",
+          "maxSeq": 0,
+          "rowCount": 0,
+          "headHash": null,
+          "headOccurredAt": null,
+          "breakpointsTotal": 0,
+          "selfConsistentTotal": 0,
+          "genesisRestarts": 0,
+          "accidentWindow": {
+            "from": 2895,
+            "to": 3703
+          },
+          "accidentBreaks": 0,
+          "preAccidentBreaks": 0,
+          "breakSeqs": [],
+          "legacyVerdict": "registered-legacy-debt"
+        },
+        "increment": {
+          "mode": "incremental",
+          "baselineMaxSeq": 0,
+          "newRows": 5,
+          "newBreaks": 1,
+          "newDebt": [
+            4
+          ],
+          "continuity": {
+            "ok": true,
+            "firstSeq": 1,
+            "gapSeqs": [],
+            "detail": "首行 seq=1，期望 1；末行 seq=5"
+          },
+          "history": {
+            "countOk": true,
+            "maxSeqOk": true,
+            "headOk": true,
+            "drift": false
+          },
+          "legacy": {
+            "breakpointsTotal": 0,
+            "selfConsistentTotal": 0,
+            "genesisRestarts": 0,
+            "note": "历史断点是已登记存量：本轮不阻塞，但必须逐轮带出，直到 A/B/C 处置被批准并落地"
+          },
+          "verdict": "RED",
+          "reasons": [
+            "seq 4：prev_mismatch（prev_hash≠上一行 hash（期望 8b36b0d9b99a…，实际 GENESIS））"
+          ]
+        }
+      }
+    }
+  },
+  "watch": [
+    {
+      "phase": "start",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    },
+    {
+      "phase": "after-baseline",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    },
+    {
+      "phase": "after-a-b",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    },
+    {
+      "phase": "after-c",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    },
+    {
+      "phase": "after-legacy-reset",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    },
+    {
+      "phase": "after-legacy-c",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    },
+    {
+      "phase": "end",
+      "hospitalRows": 3703,
+      "hospitalMaxSeq": 3703
+    }
+  ],
+  "checks": [
+    {
+      "id": "a-b-are-distinct-processes",
+      "ok": true,
+      "detail": "A pid=48156  B pid=48040"
+    },
+    {
+      "id": "a-writes-persisted",
+      "ok": true,
+      "detail": "A 写入 3 条，persisted=true"
+    },
+    {
+      "id": "b-seq-continues-after-restart",
+      "ok": true,
+      "detail": "A 末条 seq=3 → B 首条 seq=4（须为 +1）"
+    },
+    {
+      "id": "b-prev-hash-links-a-head",
+      "ok": true,
+      "detail": "B 首条 prev_hash=6b208c29e251… vs A 链头=6b208c29e251…"
+    },
+    {
+      "id": "no-genesis-reset-on-restart",
+      "ok": true,
+      "detail": "B 首条 prev_hash 是否为 GENESIS=false；全表 GENESIS 计数=1（须为 1）"
+    },
+    {
+      "id": "c-incremental-green",
+      "ok": true,
+      "detail": "C(verify-chain 增量) exit=0 verdict=GREEN newRows=5 newBreaks=0"
+    },
+    {
+      "id": "legacy-prev-source-resets-chain",
+      "ok": true,
+      "detail": "反证-B 首条 prev_hash=GENESIS（内存队尾冷启应为 GENESIS），pid 与 A 不同=true"
+    },
+    {
+      "id": "legacy-incremental-red",
+      "ok": true,
+      "detail": "反证-C exit=1 verdict=RED newDebt=[4] kinds=seq 4：prev_mismatch（prev_hash≠上一行 hash（期望 8b36b0d9b99a…，实际 GENESIS））（RED 只由 prev_mismatch 引起、不含 time_regression；债须落在 B 首条 seq=4）"
+    },
+    {
+      "id": "test-table-left-empty",
+      "ok": true,
+      "detail": "收尾后 \"audit\".\"events\" 行数=0"
+    },
+    {
+      "id": "hospital-db-zero-write",
+      "ok": true,
+      "detail": "基线 3703/3703 → 终值 3703/3703，7 次读数一致=true"
+    }
+  ],
+  "verdict": "PASS"
+}

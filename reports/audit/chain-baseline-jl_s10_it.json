@@ -1,6 +1,6 @@
 {
   "schema": "audit-chain-baseline/v1",
-  "capturedAt": "2026-12-16T01:24:33.548Z",
+  "capturedAt": "2026-12-16T03:11:41.597Z",
   "table": "audit.events",
   "maxSeq": 0,
   "rowCount": 0,

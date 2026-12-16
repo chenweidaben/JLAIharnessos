@@ -104,3 +104,24 @@ bun run scripts/audit/runtime-seal-proof.ts --url 'postgres://<账号>@127.0.0.1
 基线若建在空表上（`maxSeq=0 / rowCount=0`），历史区永远读不到行，调用方按约定给 `null`。
 `judgeIncrement` 现在把 `null` 归一成 `0` 再比较，避免"空基线每轮误判 HistoryDrift"。
 这不是放宽：行数对不上仍由 `countOk` 咬住；非空基线一旦被掏空仍是 `0 ≠ maxSeq` → 照样 RED（已加用例钉住）。
+## 7. 跨进程重启连续性（r75）：冷启的新进程必须接上一进程的链头
+
+第 5 节证明的是"同一进程写完立刻可重算"，这只能说明"这一次对"。45 天事故的真实机制是**每次起进程另起一链**（`jlmedaios.audit.events` 里有 622 处 `prev_hash='GENESIS'`）：seq 取自库内 `MAX(seq)+1` 仍是连续的，但 prev_hash 取自**进程内内存队尾**，冷启为空 → `GENESIS`，于是每重启一次就断一次。
+
+所以 r75 的判据必须是"跨进程"的：三段接力，三个**不同 pid** 的真写入/只读进程，跑在 `jl_s10_it`（白名单测试库）。
+
+| 段 | 角色 | 做什么 | 判据 |
+| --- | --- | --- | --- |
+| A | `--role=write` | 经 `recordEvent` → `PgAuditStore.append`（事务内 advisory lock + 库内 `MAX(seq)+1` + 库内链头 hash → `sealHash` → INSERT）写 3 条 | `persisted=true`，行数与 `seq` 落库 |
+| B | `--role=write`（**新进程冷启**） | 同样走真路径再写 2 条 | 首条 `seq = A 末条 + 1`；首条 `prev_hash = A 链头 hash`；**不得为 `GENESIS`**；全表 `GENESIS` 计数恰为 1 |
+| C | `verify-chain` 增量（**第三个进程**） | 只读重算增量 | `exit=0 / verdict=GREEN / newBreaks=0` |
+
+反证（必须红）：把 prev_hash 来源改回"进程内内存队尾"（冷启为 `null` → `GENESIS`），seq 仍取库内 `MAX+1`——这正是事故形态。
+结果：B 首条 `prev_hash=GENESIS`，C 增量 `exit=1 / verdict=RED / newDebt=[4]`，原因**只有** `prev_mismatch`（`time_regression` 已被父进程统一时间基准排除，不参与判定）。
+反证的 RED 只由 prev 重置引起，才说明"事故形态"被准确复现，而不是被别的原因顺带判红。
+
+取证：`scripts/audit/restart-continuity-proof.ts`（父进程编排 + 子进程真写入，10 项 checks，fail-closed：非 loopback / 缺账号 / `decideAuditWriteTarget` 非 allow 一律 `exit 2`；`to_regclass` 判表存在、**不建表**、零 DDL；收尾清空测试表；院内库只发只读 `SELECT` 做旁路读数）。
+判定纯函数 `judgeContinuity(a, b, tableGenesisCount)` 由 `tests/unit/auditRestartContinuity.test.ts`（5 例）钉住：正常形态三条判据全 true；事故形态 `prevLinksHead/prevNotGenesis` 必须 false；seq 断档必须 false；空输入不得误判为连续；`GENESIS` 计数为 0 也不算通过。
+
+**结论口径**：至此"根因已消除"有资格写进文档——不是"某一次跑对了"，而是**进程退出、另一进程冷启之后，seq 与 prev_hash 仍然接在同一链上，且第三个进程只读重算仍 GREEN**。
+边界同样要写清：这证明的是"同一个库 + 同一份 `audit.events` 表口径下跨进程连续"，**不覆盖**多实例并发抢锁以外的场景，也不覆盖"历史已断的 2150 处断点"——存量债仍按 A/B/C 待批处置，不因本轮取证而消失。
