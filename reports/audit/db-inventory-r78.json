@@ -1,0 +1,58 @@
+{
+  "schema": "db-inventory/v1",
+  "generatedAt": "2026-12-16T06:33:24.299Z",
+  "target": "postgres://postgres@127.0.0.1:5433/postgres",
+  "readOnly": true,
+  "actual": [
+    "jl_s10_it",
+    "jlmedaios",
+    "postgres"
+  ],
+  "code": "DB_INVENTORY_OK",
+  "present": [
+    "jl_s10_it",
+    "jlmedaios"
+  ],
+  "declaredPresent": [
+    "jl_s10_it",
+    "jlmedaios"
+  ],
+  "declaredAbsent": [
+    {
+      "name": "jl_s10_it_shadow",
+      "creationEntry": "按需创建：psql -d postgres://postgres@127.0.0.1:5433/postgres -c 'CREATE DATABASE jl_s10_it_shadow'（不入 deploy/postgres/init/，用完 DROP DATABASE）"
+    },
+    {
+      "name": "jl_test",
+      "creationEntry": "按需创建：psql -d postgres://postgres@127.0.0.1:5433/postgres -c 'CREATE DATABASE jl_test'（不入 deploy/postgres/init/，用完 DROP DATABASE）"
+    },
+    {
+      "name": "jl_ci_it",
+      "creationEntry": "仅 CI：.github/workflows/ci.yml 的 integration-test 作业用 services: postgres:16 容器（POSTGRES_DB=jl_ci_it）创建，本机永不创建"
+    }
+  ],
+  "undeclared": [],
+  "ghosts": [],
+  "hospital": [
+    "jlmedaios"
+  ],
+  "allowed": [
+    "jl_s10_it",
+    "jl_s10_it_shadow",
+    "jl_test"
+  ],
+  "reserved": [
+    {
+      "name": "jl_s10_it_shadow",
+      "creationEntry": "按需创建：psql -d postgres://postgres@127.0.0.1:5433/postgres -c 'CREATE DATABASE jl_s10_it_shadow'（不入 deploy/postgres/init/，用完 DROP DATABASE）"
+    },
+    {
+      "name": "jl_test",
+      "creationEntry": "按需创建：psql -d postgres://postgres@127.0.0.1:5433/postgres -c 'CREATE DATABASE jl_test'（不入 deploy/postgres/init/，用完 DROP DATABASE）"
+    },
+    {
+      "name": "jl_ci_it",
+      "creationEntry": "仅 CI：.github/workflows/ci.yml 的 integration-test 作业用 services: postgres:16 容器（POSTGRES_DB=jl_ci_it）创建，本机永不创建"
+    }
+  ]
+}
