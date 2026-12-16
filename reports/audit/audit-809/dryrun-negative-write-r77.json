@@ -1,0 +1,94 @@
+{
+  "schema": "audit-809-segment-view-dryrun/v1",
+  "generatedAt": "2026-12-16T05:17:01.332Z",
+  "targetDatabase": "jl_s10_it",
+  "baseline": {
+    "from": 2895,
+    "to": 3703,
+    "maxSeq": 3703,
+    "rowCount": 3703,
+    "breakpointsTotal": 2150,
+    "accidentBreaks": 809,
+    "preAccidentBreaks": 1341,
+    "genesisRestarts": 622,
+    "selfConsistentTotal": 1553
+  },
+  "staticChecks": [
+    {
+      "id": "ddl-no-data-writes",
+      "ok": false,
+      "detail": "DDL_HAS_DELETE:同上（B 方案永不批）"
+    },
+    {
+      "id": "ddl-idempotent",
+      "ok": true,
+      "detail": "CREATE SCHEMA IF NOT EXISTS + CREATE OR REPLACE VIEW（重跑不炸）"
+    },
+    {
+      "id": "ddl-window-equals-baseline",
+      "ok": true,
+      "detail": "窗口 2895..3703 与基线逐值一致（单一来源）"
+    },
+    {
+      "id": "does-not-declare-schema-in-view-name",
+      "ok": true,
+      "detail": "视图名必须是 audit_annot.events_segment（与文档/汇总视图一致）"
+    },
+    {
+      "id": "rollback-only-drops-own-views",
+      "ok": true,
+      "detail": "只撤 audit_annot（幂等）"
+    }
+  ],
+  "runtime": {
+    "ran": false,
+    "viewPresentInsideTx": false,
+    "rowsBySegment": null,
+    "statsRows": [],
+    "rollbackRanInsideTx": false,
+    "residueAfterCommit": [],
+    "eventsRowCount": null,
+    "eventsMaxSeq": null,
+    "semanticsProbe": []
+  },
+  "runtimeChecks": [
+    {
+      "id": "runtime-refused-by-static-gate",
+      "ok": false,
+      "detail": "静态判据未全绿 → 按 fail-closed 拒绝执行任何 DDL（本轮未发任何语句到库上）"
+    }
+  ],
+  "checks": [
+    {
+      "id": "ddl-no-data-writes",
+      "ok": false,
+      "detail": "DDL_HAS_DELETE:同上（B 方案永不批）"
+    },
+    {
+      "id": "ddl-idempotent",
+      "ok": true,
+      "detail": "CREATE SCHEMA IF NOT EXISTS + CREATE OR REPLACE VIEW（重跑不炸）"
+    },
+    {
+      "id": "ddl-window-equals-baseline",
+      "ok": true,
+      "detail": "窗口 2895..3703 与基线逐值一致（单一来源）"
+    },
+    {
+      "id": "does-not-declare-schema-in-view-name",
+      "ok": true,
+      "detail": "视图名必须是 audit_annot.events_segment（与文档/汇总视图一致）"
+    },
+    {
+      "id": "rollback-only-drops-own-views",
+      "ok": true,
+      "detail": "只撤 audit_annot（幂等）"
+    },
+    {
+      "id": "runtime-refused-by-static-gate",
+      "ok": false,
+      "detail": "静态判据未全绿 → 按 fail-closed 拒绝执行任何 DDL（本轮未发任何语句到库上）"
+    }
+  ],
+  "verdict": "FAIL"
+}

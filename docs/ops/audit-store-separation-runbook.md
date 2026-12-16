@@ -55,3 +55,31 @@
 - 809 行处置 **B 方案**（清理）：永不批。
 - 对 `jlmedaios` 的任何 DDL/DML（建视图、`COPY`、`DELETE`、`ALTER`、动 `chain_state`）：零操作。
 - 本目录脚本在测试库以外实例执行。审计库是否分离的**拍板权在用户**，本仓只备料。
+
+## 端到端演练（r77 / S58-C1b，**已在测试实例实跑，非推演**）
+
+脚本：`scripts/audit/separation-drill.ts`。它把"换库后写入确实落在新库、守卫不再判 `HOSPITAL_DATABASE`"从设计推演变成读数。
+
+一次演练十步（`--url 'postgres://<账号>@127.0.0.1:5433/postgres'`，维护库必须是 `postgres`，否则 `exit 3`）：
+
+| 步骤 | 判据 | r77 实测读数 |
+| --- | --- | --- |
+| step0 | 跑前主库只读取样 | 主库 `audit.events` 行数=3703、max(seq)=3703（read-only 连接） |
+| step1 | 建临时库（名 `jl_s10_it_drill_audit_<ts>`，先查重不覆盖） | 已建 `jl_s10_it_drill_audit_20261216051949` |
+| step2 | 只在新库铺 `deploy/postgres/init/120-audit-events.sql` | 新库内 `audit.events` 就位 |
+| step3 | 切 DSN 后新连接自报库名 | `current_database()` = 演练库名 |
+| step4 | 守卫判定（纯函数，零连接主库） | 新库=`AUDIT_TARGET_OK`；`jlmedaios`=`AUDIT_TARGET_HOSPITAL_DATABASE`；`jl_s10_it`=`AUDIT_TARGET_OK`（四码闭集内） |
+| step5 | 走**真实写路径** `PgAuditStore.append` ×2 | 均 `persisted=true`；seq=1/2；链 `GENESIS→…`；重算 `sealHash` 与库内 hash 逐字相等 |
+| step6 | 读回（`query`） | `total=2`、seq=1/2、hash 重算与库内逐字相等 |
+| step7 | 回滚清理 | 终止该库后端=0；`DROP DATABASE IF EXISTS` 完成；`pg_database` 残留=0 |
+| step8 | 主库跑后再取样 | 3703→3703、max(seq) 3703→3703（零写入自证） |
+| step9 | 反证：同一条写路径指向主库名 | 守卫抛 `AUDIT_TARGET_HOSPITAL_DATABASE`（连接层再挂 read-only 作第二道保险） |
+
+结论：**10/10 成立、`exit=0`**，演练库已清理、`pg_database` 无残留（复查 `jl_s10_it_drill%` 为空）。
+证据：`reports/audit/audit-separation/drill-r77.json`。
+
+口径要点（别误读）：
+
+- 演练证明的是"**换库后守卫放行、写入落在新库、读回可重算**"；它**不**证明生产切换方案已获批（审计库是否分离仍待用户拍板）。
+- step9 反证用的是 read-only 连接：即便守卫将来回归，写也物理上不可能成功——这是刻意的双保险，不是多余。
+- 演练库只铺一份迁移（`120-audit-events.sql`），不是全量迁移清单；生产建库仍按上文"建表迁移（按编号）"执行。

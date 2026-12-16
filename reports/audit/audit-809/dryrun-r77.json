@@ -1,0 +1,176 @@
+{
+  "schema": "audit-809-segment-view-dryrun/v1",
+  "generatedAt": "2026-12-16T05:17:00.234Z",
+  "targetDatabase": "jl_s10_it",
+  "baseline": {
+    "from": 2895,
+    "to": 3703,
+    "maxSeq": 3703,
+    "rowCount": 3703,
+    "breakpointsTotal": 2150,
+    "accidentBreaks": 809,
+    "preAccidentBreaks": 1341,
+    "genesisRestarts": 622,
+    "selfConsistentTotal": 1553
+  },
+  "staticChecks": [
+    {
+      "id": "ddl-no-data-writes",
+      "ok": true,
+      "detail": "无 INSERT/UPDATE/DELETE/TRUNCATE/CREATE TABLE/ALTER TABLE/COPY"
+    },
+    {
+      "id": "ddl-idempotent",
+      "ok": true,
+      "detail": "CREATE SCHEMA IF NOT EXISTS + CREATE OR REPLACE VIEW（重跑不炸）"
+    },
+    {
+      "id": "ddl-window-equals-baseline",
+      "ok": true,
+      "detail": "窗口 2895..3703 与基线逐值一致（单一来源）"
+    },
+    {
+      "id": "does-not-declare-schema-in-view-name",
+      "ok": true,
+      "detail": "视图名必须是 audit_annot.events_segment（与文档/汇总视图一致）"
+    },
+    {
+      "id": "rollback-only-drops-own-views",
+      "ok": true,
+      "detail": "只撤 audit_annot（幂等）"
+    }
+  ],
+  "runtime": {
+    "ran": true,
+    "viewPresentInsideTx": true,
+    "rowsBySegment": {},
+    "statsRows": [],
+    "rollbackRanInsideTx": true,
+    "residueAfterCommit": [],
+    "eventsRowCount": {
+      "before": 0,
+      "after": 0
+    },
+    "eventsMaxSeq": {
+      "before": 0,
+      "after": 0
+    },
+    "semanticsProbe": [
+      {
+        "seq": 1,
+        "dbLabel": "pre-incident",
+        "expected": "pre-incident"
+      },
+      {
+        "seq": 2894,
+        "dbLabel": "pre-incident",
+        "expected": "pre-incident"
+      },
+      {
+        "seq": 2895,
+        "dbLabel": "incident-window",
+        "expected": "incident-window"
+      },
+      {
+        "seq": 3703,
+        "dbLabel": "incident-window",
+        "expected": "incident-window"
+      },
+      {
+        "seq": 3704,
+        "dbLabel": "pre-incident",
+        "expected": "pre-incident"
+      }
+    ]
+  },
+  "runtimeChecks": [
+    {
+      "id": "runtime-ddl-executable",
+      "ok": true,
+      "detail": "事务内建视图成功（audit_annot.events_segment 可见）"
+    },
+    {
+      "id": "runtime-view-readable",
+      "ok": true,
+      "detail": "按段读数：（空表无行，按段为 0 也成立）"
+    },
+    {
+      "id": "runtime-ddl-semantics-on-synthetic-seqs",
+      "ok": true,
+      "detail": "seq=1:pre-incident / seq=2894:pre-incident / seq=2895:incident-window / seq=3703:incident-window / seq=3704:pre-incident"
+    },
+    {
+      "id": "runtime-rollback-executed",
+      "ok": true,
+      "detail": "回滚脚本在事务内执行并撤除 schema"
+    },
+    {
+      "id": "runtime-zero-residue",
+      "ok": true,
+      "detail": "COMMIT 后无残留 schema/视图"
+    },
+    {
+      "id": "runtime-zero-writes",
+      "ok": true,
+      "detail": "audit.events 行数 0→0，max(seq) 0→0"
+    }
+  ],
+  "checks": [
+    {
+      "id": "ddl-no-data-writes",
+      "ok": true,
+      "detail": "无 INSERT/UPDATE/DELETE/TRUNCATE/CREATE TABLE/ALTER TABLE/COPY"
+    },
+    {
+      "id": "ddl-idempotent",
+      "ok": true,
+      "detail": "CREATE SCHEMA IF NOT EXISTS + CREATE OR REPLACE VIEW（重跑不炸）"
+    },
+    {
+      "id": "ddl-window-equals-baseline",
+      "ok": true,
+      "detail": "窗口 2895..3703 与基线逐值一致（单一来源）"
+    },
+    {
+      "id": "does-not-declare-schema-in-view-name",
+      "ok": true,
+      "detail": "视图名必须是 audit_annot.events_segment（与文档/汇总视图一致）"
+    },
+    {
+      "id": "rollback-only-drops-own-views",
+      "ok": true,
+      "detail": "只撤 audit_annot（幂等）"
+    },
+    {
+      "id": "runtime-ddl-executable",
+      "ok": true,
+      "detail": "事务内建视图成功（audit_annot.events_segment 可见）"
+    },
+    {
+      "id": "runtime-view-readable",
+      "ok": true,
+      "detail": "按段读数：（空表无行，按段为 0 也成立）"
+    },
+    {
+      "id": "runtime-ddl-semantics-on-synthetic-seqs",
+      "ok": true,
+      "detail": "seq=1:pre-incident / seq=2894:pre-incident / seq=2895:incident-window / seq=3703:incident-window / seq=3704:pre-incident"
+    },
+    {
+      "id": "runtime-rollback-executed",
+      "ok": true,
+      "detail": "回滚脚本在事务内执行并撤除 schema"
+    },
+    {
+      "id": "runtime-zero-residue",
+      "ok": true,
+      "detail": "COMMIT 后无残留 schema/视图"
+    },
+    {
+      "id": "runtime-zero-writes",
+      "ok": true,
+      "detail": "audit.events 行数 0→0，max(seq) 0→0"
+    }
+  ],
+  "verdict": "PASS"
+}

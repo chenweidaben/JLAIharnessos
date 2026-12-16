@@ -1,0 +1,112 @@
+{
+  "schema": "audit-separation-drill/v1",
+  "generatedAt": "2026-12-16T05:19:49.439Z",
+  "maintenanceDatabase": "postgres",
+  "drillDatabase": "jl_s10_it_drill_audit_20261216051949",
+  "steps": [
+    {
+      "id": "step0-hospital-readonly-sample",
+      "ok": true,
+      "detail": "主库 audit.events 行数=3703、max(seq)=3703（read-only 连接）"
+    },
+    {
+      "id": "step1-create-temp-db",
+      "ok": true,
+      "detail": "已建临时库 jl_s10_it_drill_audit_20261216051949（maintenance 库=postgres）"
+    },
+    {
+      "id": "step2-migrate-into-new-db",
+      "ok": true,
+      "detail": "新库内 audit.events 已就位（仅铺 deploy/postgres/init/120-audit-events.sql）"
+    },
+    {
+      "id": "step3-dsn-switched",
+      "ok": true,
+      "detail": "新连接 current_database()=jl_s10_it_drill_audit_20261216051949（期望 jl_s10_it_drill_audit_20261216051949）"
+    },
+    {
+      "id": "step4-guard-judges-ok-not-hospital",
+      "ok": true,
+      "detail": "守卫：新库=AUDIT_TARGET_OK｜主库名=AUDIT_TARGET_HOSPITAL_DATABASE｜jl_s10_it=AUDIT_TARGET_OK（四码闭集内）"
+    },
+    {
+      "id": "step5-write-through-real-path",
+      "ok": true,
+      "detail": "两次 append 均 persisted=true；seq=1/2；链 GENESIS→…→8cf0533e5341…；重算 hash 逐字相等=true"
+    },
+    {
+      "id": "step6-read-back-from-new-db",
+      "ok": true,
+      "detail": "读回 total=2、seq=1/2、hash 重算与库内逐字相等=true"
+    },
+    {
+      "id": "step7-rollback-and-cleanup",
+      "ok": true,
+      "detail": "终止后端=0、DROP DATABASE 完成=true、pg_database 残留=0"
+    },
+    {
+      "id": "step8-hospital-db-untouched",
+      "ok": true,
+      "detail": "主库行数 3703→3703、max(seq) 3703→3703（零写入自证）"
+    },
+    {
+      "id": "step9-guard-blocks-hospital-write",
+      "ok": true,
+      "detail": "对主库名调用真实写路径 → 守卫抛 AUDIT_TARGET_HOSPITAL_DATABASE（read-only 连接作第二道保险）"
+    }
+  ],
+  "guardMatrix": [
+    {
+      "database": "jl_s10_it_drill_audit_20261216051949",
+      "allow": true,
+      "code": "AUDIT_TARGET_OK"
+    },
+    {
+      "database": "jlmedaios",
+      "allow": false,
+      "code": "AUDIT_TARGET_HOSPITAL_DATABASE"
+    },
+    {
+      "database": "jl_s10_it",
+      "allow": true,
+      "code": "AUDIT_TARGET_OK"
+    }
+  ],
+  "writes": [
+    {
+      "eventId": "drill-20261216051949-1",
+      "seq": 1,
+      "prevHash": "GENESIS",
+      "hash": "372e43d3e21d8b27f2e47c7ce876d05143e9655da90824299d40798ab38b127e",
+      "recomputedMatches": true
+    },
+    {
+      "eventId": "drill-20261216051949-2",
+      "seq": 2,
+      "prevHash": "372e43d3e21d8b27f2e47c7ce876d05143e9655da90824299d40798ab38b127e",
+      "hash": "8cf0533e5341e01b7eda4211b79307863ca598ed652329b12de63be0ab4f314c",
+      "recomputedMatches": true
+    }
+  ],
+  "readBack": {
+    "total": 2,
+    "seqs": [
+      1,
+      2
+    ],
+    "hashesMatch": true
+  },
+  "hospitalDatabaseUntouched": {
+    "rowsBefore": 3703,
+    "rowsAfter": 3703,
+    "maxSeqBefore": 3703,
+    "maxSeqAfter": 3703
+  },
+  "cleanup": {
+    "terminatedBackends": 0,
+    "dropped": true,
+    "residue": []
+  },
+  "checks": [],
+  "verdict": "PASS"
+}

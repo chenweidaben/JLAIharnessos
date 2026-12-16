@@ -425,6 +425,13 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
   - `monolith-mvn-test`：同上，无 JDK21；
   - `pg-integration`：SAC 拦 `C:/postgres/pgsql/lib/plpgsql.dll`，本机不可解；最多一次取证复跑，不盲跑。
 - 编排纪律：任一红即 fail-fast（`--keep-going` 仅调试用，该次运行不得当验收证据）；阻塞步骤在摘要里 `status=blocked`、`exitCode=null`；简报里的门禁数字只许来自摘要区块，禁止手抄。
+- **全类计数反手抄（r77 / S58-C3 起）**：简报正文里**任何带单位的数字**都要能回溯到事实集，找不到即红。
+  - 机检码：`REPORT_COUNT_UNTRACEABLE`（耗时/文件数/用例数/条数·次数）、`REPORT_TIME_UNTRACEABLE`（`HH:MMZ` / `HH:MM CST`）；步数仍由 `REPORT_STEP_COUNT_HARDCODED` 单独管。
+  - 事实集 = 摘要 JSON + 默认外部来源（`reports/audit/chain-baseline.json`、`reports/audit/chain-baseline-guard.json`、最新 `reports/gate-runs/audit-watch-*.json`）+ 显式 `--facts=<a,b>`／环境变量 `GATE_REPORT_FACTS`。
+  - 派生规则：`durationMs` 自动派生「秒(1/2 位小数、取整)」「分钟(1 位小数)」，所以 `529.3s` 这类合法；`generatedAt` 自动进「UTC `HH:MM`」与「CST `HH:MM`（+8h）」两个池，所以 `04:49Z` 可回溯。
+  - 时刻的第二种合法来源：简报**自声明**一行 ``定稿时间：`<ISO>` ``（只声明一次）；正文里的 `HH:MM CST` 必须等于它或等于摘要 `generatedAt` 换算值。
+  - 反向保护：超过 50 项的数组（如基线 `breakSeqs`）**不进**事实集，避免"判定池被泡软"导致什么都通过；
+  - 正向对照：正确引用（值取自上述来源）一律 PASS，不罚；要引用外部读数（如 pytest 用例数），把它写进一份证据 JSON 用 `--facts` 传进来，**不许凭空写数**。
 
 ## 5. 命令来源与人工核对边界
 
