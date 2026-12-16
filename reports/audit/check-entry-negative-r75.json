@@ -1,0 +1,53 @@
+{
+  "schema": "check-entry-negative/v1",
+  "capturedAt": "2026-12-16T03:33:05.373Z",
+  "targetRepo": "D:\\jianlan-repos\\jlmedaios-work",
+  "verdict": "PASS",
+  "restored": true,
+  "hashes": {
+    "beforePkg": "0EED5A375A3339EB89591D7CA611CFD07EAC30A8C2CF1F3B4E3308078B40FB5F",
+    "afterPkg": "0EED5A375A3339EB89591D7CA611CFD07EAC30A8C2CF1F3B4E3308078B40FB5F",
+    "beforeScript": "7227D52F80A98F7050CEF74435B99FBC240BE5CE9302607B81C40F0F6147D647",
+    "afterScript": "7227D52F80A98F7050CEF74435B99FBC240BE5CE9302607B81C40F0F6147D647"
+  },
+  "rows": [
+    {
+      "name": "control-as-is",
+      "expect": "exit=0（否则是\"永远红\"，闸不可信）",
+      "actualExit": 0,
+      "actualCodes": [],
+      "pass": true
+    },
+    {
+      "name": "script-target-to-echo",
+      "expect": "exit=1 + ENTRY_TARGET_MISMATCH",
+      "actualExit": 1,
+      "actualCodes": [
+        "ENTRY_TARGET_MISMATCH"
+      ],
+      "pass": true
+    },
+    {
+      "name": "script-file-deleted",
+      "expect": "exit=1 + SCRIPT_FILE_MISSING",
+      "actualExit": 1,
+      "actualCodes": [
+        "SCRIPT_FILE_MISSING"
+      ],
+      "pass": true
+    },
+    {
+      "name": "script-degraded-to-print",
+      "expect": "exit=1 + NO_COMMAND / NO_VERDICT / NO_TYPECHECK / NO_TESTS",
+      "actualExit": 1,
+      "actualCodes": [
+        "SCRIPT_DEGRADED_NO_VERDICT",
+        "SCRIPT_DEGRADED_NO_COMMAND",
+        "SCRIPT_NO_TYPECHECK",
+        "SCRIPT_NO_TESTS",
+        "SCRIPT_SUBSET_NOT_AUDIT"
+      ],
+      "pass": true
+    }
+  ]
+}

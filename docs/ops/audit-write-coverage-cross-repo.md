@@ -44,3 +44,54 @@ fail-closed 守卫（`src/db/auditWriteGuard.ts`）。但"接了闸"跟"有门�
 
 远端提示（事实）：`jlmedaios-work` 的 `origin/master` 比本地 master 领先 3214 个提交，本地是派生旧副本；
 向其推送会撞车，推送目标与方式需与归属一并决定。
+
+## 6. r75 / S56-C3 收口：写点逐一判定 + 入口不可静默跳过
+
+### 6.1 该仓**全部** `audit.*` 写点（逐一判定，不留"看起来接了其实还有旁路"）
+
+扫描口径：`git grep` 全仓（`src` / `scripts` / `tests`），关键词 `audit.`、`audit_log(` / `audit_logs`、`writeAuditLog`、
+`INSERT|UPDATE|DELETE|TRUNCATE|COPY ... audit`、`AuditLogger`、`logAudit`。结果如下（**穷举**，共 8 处命中）：
+
+| # | 位置 | 实际行为 | 判定 |
+| --- | --- | --- | --- |
+| 1 | `src/db/repositories/auditRepo.ts:32-39`（`writeAuditLog`） | `INSERT INTO audit.audit_log (...)` | **已接闸**：`guardAuditWrite(db)` 在 L31，位于任何 SQL 之前、且不在任何"重试/降级"catch 内（拒绝即抛 `AuditWriteGuardError`） |
+| 2 | `src/security/audit/AuditLogger.ts:143-172`（`log`） | 交给 `this.storage.write(entry)` | **豁免**：写入目标是 `FileLogStorage` / `FileWormStorage` / `MemoryLogStorage`（`LogStorage.ts:89`、`LogIntegrity.ts:228`、`LogStorage.ts:345`），**不落 `audit.*` 表** |
+| 3 | `src/core/tools/MedicalToolContext.ts:189`（`logAudit`） | 组装条目后委托 `this.audit`（`AuditLogger`） | **豁免（委托链）**：终点是 #2，本身不碰 DB |
+| 4 | `src/core/tools/ToolExecutor.ts:188 / 455`（`context.logAudit`） | 同 #3 | **豁免（委托链）** |
+| 5 | `src/db/repositories/prescriptionRepo.ts:74` | `INSERT INTO clinical.prescriptions (... audit_result)` | **豁免**：`audit_result` 是业务列名，写的是 `clinical.prescriptions`，不是 `audit.*` |
+| 6 | `src/db/repositories/auditRepo.ts:56`（`queryAuditLogs`） | `dynamicSelect(..., 'audit.audit_log', ...)` | **豁免**：只读查询 |
+| 7 | `scripts/db/check-sql.ts:64 / 101-104` | 对迁移 **SQL 文本**做正则断言（`audit.audit_logs`、`BEFORE INSERT` 触发器存在性） | **豁免**：纯静态文本断言，不连库、不写库 |
+| 8 | `scripts/db/restore.sh:57` | `psql -c "SELECT * FROM audit.verify_chain();"` | **豁免**：只读校验函数 |
+
+结论：**入库写点只有 1 处**（#1），已接闸；其余 7 处为文件/内存型审计日志、委托链、业务列、只读查询与静态断言，逐条有理由。
+不存在"绕过 auditRepo 直接 INSERT `audit.*`"的旁路（grep 未命中第二条 INSERT）。
+
+### 6.2 定向入口「不可静默跳过」
+
+只登记 `package.json` 里一个 script 名**不是闸**：删脚本、改 script 目标、把脚本退化成 `echo`，都会让入口变成一句空话。
+本轮加机械守卫 `scripts/ci/auditCheckEntryGuard.ts`（主仓侧，只读该仓文件，不改该仓）：
+
+- 退出码：`0` 通过｜`1` 红（退化/缺失/减配）｜`2` 不在仓库根｜`3` 目标仓不可达 → **blocked:env（不算 pass）**
+- 判据（任一命中即红）：`ENTRY_MISSING`（删 script 名）、`ENTRY_TARGET_MISMATCH`（目标不是 `bun run scripts/ci/audit-subset-check.ts`）、
+  `SCRIPT_FILE_MISSING`（删脚本）、`SCRIPT_DEGRADED_NO_COMMAND`（不起子进程）、`SCRIPT_DEGRADED_NO_VERDICT`（只打印、无 `process.exitCode`）、
+  `SCRIPT_DEGRADED_ECHO`（`echo` / `|| true`）、`SCRIPT_DEGRADED_EXIT0`（恒 `exit 0`）、`SCRIPT_NO_TYPECHECK`（减配 tsc）、
+  `SCRIPT_NO_TESTS`（减配 test）、`SCRIPT_SUBSET_NOT_AUDIT`（子集不含 `tests/unit/db`）、`PACKAGE_UNREADABLE` / `PACKAGE_MALFORMED`
+
+反向取证（真改该仓再逐字节还原，`reports/audit/check-entry-negative-r75.json`，`verdict=PASS`）：
+
+| 样本 | 期望 | 实测 |
+| --- | --- | --- |
+| 原样对照 | `exit=0`（否则是"永远红"，闸同样不可信） | `exit=0`，无 FAIL 码 |
+| `check:audit` → `echo ok` | `exit=1` + `ENTRY_TARGET_MISMATCH` | 一致 |
+| 删 `scripts/ci/audit-subset-check.ts` | `exit=1` + `SCRIPT_FILE_MISSING` | 一致 |
+| 脚本换成 `console.log('ok')` | `exit=1` + `NO_VERDICT`/`NO_COMMAND`/`NO_TYPECHECK`/`NO_TESTS` | 一致（另命中 `SCRIPT_SUBSET_NOT_AUDIT`） |
+| 还原 | 两文件 sha256 与前一致 | `package.json 0EED5A37…`、`audit-subset-check.ts 7227D52F…`，逐字节一致；`git status` 干净 |
+
+该守卫本身由 `tests/unit/auditCheckEntryGuard.test.ts`（12 例）钉住：**退化样本必须红、在位样本必须绿**，
+单测里同时喂"坏 JSON""空 script"等边界，避免这道闸自己变成"永远红"或"永远绿"。
+
+### 6.3 边界与归属（不代答）
+
+- 本守卫证明的是"入口不可被静默改成空话"，**不证明** `check:audit` 跑得过——那由 `bun run check:audit` 自己白/红；
+- `jlmedaios-work` **仍不推送**，归属（含是否纳入主仓 `gate:all`、推往何处）**仍待用户拍板**；
+- 目标仓不可达时本守卫 `blocked:env`，巡检简报必须如实写"未取到结论"，不许当绿。
