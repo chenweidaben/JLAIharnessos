@@ -309,3 +309,49 @@
 
 **零写证据的正确判据（r78 / S59-C4 更正）**：只认 **`rowCount` + `max(seq)` + `max(occurred_at)`（必要时再加当日 `occurred_at` 计数的 0 行）+ 与 `reports/audit/chain-baseline.json` 逐项比对**。
 `pg_stat_user_tables.n_tup_ins` **不能当长期零写证据**：它是自上次统计重置以来（或自统计代开始以来）的累计增量，库重启/统计重置后会归 0，于是“0 = 从未写过”是假命题（r78 实测 `n_tup_ins` 已从 810 变成 0，而 `audit.events` 仍是 3703 行）。看门狗的 `max_seq` 判据与本范式同源。
+
+## 传输层失败分类：双轴口径（r80 / S61-C2）
+
+> 起因：r79 实测 `c-breaker-state` 的三次真实失败在 `/transport.evidenceBuckets.codes` 里只呈现 `{processing:3}`，
+> 而三次其实是**连接失败** —— 值班看监控读不出病因。根因是 `processing` 是**上游错误体自己声称的码**，
+> 分桶原先只记上游这一条轴。
+
+1. **分桶里现在有两条并列的轴，形状不变**（仍是 `{codes,keyCount,otherCount}`，键数上限 32、溢出并入 `OTHER`）：
+   - **上游声称轴**（`recordFhirTransportOperationOutcome`）：上游 `OperationOutcome.issue[].code` 原样记；未登记码并入 `OTHER`，原文绝不入库。
+   - **本地分类轴**（`FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE`，显式映射表）：
+
+| 本地失败类 | 触发点 | 映射成（FHIR issue-type 白名单内） |
+| --- | --- | --- |
+| `timeout` | 读超时（`PROFILE_READ_TIMEOUT_MS`） | `timeout` |
+| `connection` | 连接失败/中断（含 500/502/503/504 判成 `PROFILE_READ_CONNECTION`） | `transient` |
+| `redirect-rejected` | 3xx（不跟随，主动抛错） | `exception` |
+| `body-too-large` | 响应体越过 `FHIR_HTTP_MAX_BODY_BYTES` | `too-long` |
+| `rate-limited` | HTTP 429 | `throttled` |
+| `server-error` | HTTP 5xx | `transient` |
+
+2. **两条轴互不覆盖**：上游回 `processing` 时，本地分类码另记一条，于是同一批失败会同时出现
+   `{processing:3, transient:3}` —— 前者是「上游怎么说的」，后者是「本地实测是哪一类」。**禁止**把任一条轴合并进另一条（合并即回到 r79 的盲区）。
+3. **病因四处可辨，值班按这个顺序看**：
+   1. `/transport.window.lastErrorCode`（权威错误码，`FHIR_HTTP_STATUS_TO_CODE` 唯一决定，如 `PROFILE_READ_CONNECTION`）；
+   2. `/transport.window` 的计数器（`status429` / `status5xx` / `timeouts` / `redirectRejected` / `bodyTooLarge` / `hops`）；
+   3. `/transport.evidenceBuckets.codes` 的**本地分类轴**键（上表右列）；
+   4. `/metrics.window.byReason` 的六类原因码（读路径统计，与服务端错误响应里的 `reasonTag` 同源）。
+4. **`lastOperationOutcomeCode` 语义不变**：它恒为**最近一次失败响应里上游声称的码**，不是本地判定；把它当病因读是误读，病因见上条 3。
+5. **口径缺口（如实声明，不粉饰）**：`/transport` 响应形状被契约冻结（`docs/api/health-profile-contract.generated.md` 366 行 + 前 177 行 SHA256）硬约束，
+   本轮**不新增第 10 键**、不改契约 §14 措辞，只在既有分桶内加语义码。若要在响应里单列一个 `reasonTag` 字段，
+   须把契约冻结常量与生成文档同批升级（属契约版本变更，需单独拍板）。
+
+## 画像时间字段的时区策略（r80 / S61-C3）
+
+> 起因：r79 的随访断言是 `2024-03-12T09:00:00Z`，而 mock 给的是不带时区的本地串 `2024-03-12T09:00:00`。
+> 若静默按 UTC 或按 +08 解释，临床上就是**随访时间差 8 小时**。策略必须显式写死，不靠默认。
+
+1. **三条规则**（代码里 `PROFILE_DATETIME_POLICY`，单测逐条锁定）：
+   - `YYYY-MM-DD`（FHIR `date`）→ **保留原样**（日期无时刻语义，不受时区影响）；
+   - 带偏移（`+08:00` / `-05:00`）或 `Z` 的 datetime → **保留原样**（偏移本身是数据的一部分，**不折算成 UTC**，否则调用方拿到的偏移信息就丢了）；
+   - **不带时区的 datetime** → **拒绝**：字段置 `null` + `missing` 追一条 `INVALID_FIELD`（`detail = datetime-without-timezone:<字段>`），并把该维降为 `partial`。
+2. **为什么是拒绝而不是补一个默认时区**：补 UTC 或补 +08 都是**编数据**，且两种补法互相矛盾（差 8 小时）。拒绝是唯一能保证「不静默错」的做法；缺值要显式可见，由上游把时区补上再读。
+3. **覆盖面**：`diagnoses.onsetDate`（`onsetDateTime`/`recordedDate`）、`medications.authoredOn`（`effectiveDateTime`/`authoredOn`）、`labs.effectiveAt`（`effectiveDateTime`/`issued`）、`followups.plannedAt`（Encounter `period.start`/`period.end`、Appointment `start`/`requestedPeriod[0].start`）四处全部走同一入口 `readDateField()`，不存在“某处漏网按默认解释”。
+4. **两种坏值分开记**：缺时区 → `datetime-without-timezone:<字段>`；根本不合法（如 `not-a-time`）→ `datetime-unparsable:<字段>`。值班一眼可分「源端没带时区」与「源端给了垃圾」。
+5. **与 `mapping=enforce` 的一致性**：被拒的时间串在 enforce 下仍报 `effective-at-invalid`（**不是** `effective-at-missing` —— 那是「源端没给」），因为拒绝值已在 `buildHealthProfile()` 落过 `datetime-*` 明细，enforce 据此还原 `invalid` 语义。
+6. **值域红线**：策略只做「接不接受 + 怎么记缺失」，**不改写展示值**（不接受就置 null），不写库、不猜时区、不动 `asOf` 口径。

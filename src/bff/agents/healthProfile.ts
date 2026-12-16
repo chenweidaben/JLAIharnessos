@@ -127,6 +127,31 @@ export interface BuildHealthProfileOptions {
 /** 允许出现在 Patient 上但**不得输出**的直接标识符字段 */
 const DIRECT_IDENTIFIER_FIELDS = ['name', 'identifier', 'telecom', 'address', 'photo', 'text'] as const;
 
+/**
+ * r80 / S61-C3：画像域名下的**时区策略**（显式选择，不靠「默认解释」）
+ *
+ * 背景：r79 的随访断言是 `2024-03-12T09:00:00Z`，而 mock 给的是不带时区的本地串
+ * `2024-03-12T09:00:00` —— 若静默按 UTC 或按 +08 解释，临床上就是**随访时间差 8 小时**。
+ *
+ * 三条规则（写死，逐条有单测）：
+ *  1) `YYYY-MM-DD`（FHIR `date`）：**保留原样**。日期没有时刻语义，不受时区影响；
+ *  2) 带偏移（`+08:00` / `-05:00`）或 `Z` 的 datetime：**保留原样**（原始口径是数据的一部分，
+ *     绝不改写成 UTC 再输出，否则调用方拿到的偏移信息就丢了）；
+ *  3) **不带时区的 datetime**（如 `2024-03-12T09:00:00`）：**拒绝** —— 字段置 `null`，
+ *     `missing` 追加 `INVALID_FIELD` + `datetime-without-timezone:<字段名>`，并把该维度降为 `partial`。
+ *     理由：拒绝是唯一能保住「不静默错 8 小时」的做法；补齐一个假偏移等于编数据。
+ *  4) 明显不合法的时间串（`Date.parse` 为 NaN）→ `INVALID_FIELD` + `datetime-unparsable:<字段名>`，
+ *     与「缺时区」分开记，值班一眼能分。
+ */
+const FHIR_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/u;
+const FHIR_DATETIME_WITH_OFFSET_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/u;
+
+export const PROFILE_DATETIME_POLICY = {
+  dateOnly: 'keep-as-is',
+  withOffsetOrZ: 'keep-as-is',
+  withoutTimezone: 'reject',
+} as const;
+
 interface FhirEntry {
   resource?: Record<string, unknown>;
 }
@@ -198,6 +223,26 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
     labs: 'absent',
     followups: 'absent',
     risk: 'absent',
+  };
+
+  /**
+   * r80 / S61-C3：日期时间字段的唯一读入口（策略见 `PROFILE_DATETIME_POLICY`）。
+   * 不带时区的 datetime 一律**拒绝**（置 null + `INVALID_FIELD`），随后把该维度降 partial。
+   */
+  const dateRejectedDimensions = new Set<ProfileDimension>();
+  const readDateField = (value: unknown, dimension: ProfileDimension, field: string): string | null => {
+    const raw = str(value);
+    if (raw === null) return null;
+    const reject = (detail: string): null => {
+      dateRejectedDimensions.add(dimension);
+      missing.push({ dimension, code: 'INVALID_FIELD', detail });
+      return null;
+    };
+    if (FHIR_DATE_ONLY_RE.test(raw) || FHIR_DATETIME_WITH_OFFSET_RE.test(raw)) {
+      return Number.isFinite(Date.parse(raw)) ? raw : reject(`datetime-unparsable:${field}`);
+    }
+    if (/T\d{2}:\d{2}/u.test(raw)) return reject(`datetime-without-timezone:${field}`);
+    return reject(`datetime-unparsable:${field}`);
   };
 
   const bundleLike: Record<string, unknown> = isRecord(bundle) ? bundle : {};
@@ -272,7 +317,7 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
         code: coding.code,
         system: coding.system,
         display: coding.display,
-        onsetDate: str(resource.onsetDateTime) ?? str(resource.recordedDate),
+        onsetDate: readDateField(resource.onsetDateTime, 'diagnoses', 'onsetDate') ?? readDateField(resource.recordedDate, 'diagnoses', 'onsetDate'),
         clinicalStatus: (() => {
           const status = resource.clinicalStatus;
           if (!isRecord(status)) return null;
@@ -313,7 +358,7 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
         system: coding.system,
         display: coding.display,
         status: str(resource.status),
-        authoredOn: str(resource.effectiveDateTime) ?? str(resource.authoredOn),
+        authoredOn: readDateField(resource.effectiveDateTime, 'medications', 'authoredOn') ?? readDateField(resource.authoredOn, 'medications', 'authoredOn'),
       });
     }
     if (medications.length === 0) {
@@ -353,7 +398,7 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
       const valueQuantity = isRecord(resource.valueQuantity) ? resource.valueQuantity : null;
       const value = valueQuantity === null ? null : num(valueQuantity.value);
       const unit = valueQuantity === null ? null : str(valueQuantity.unit) ?? str(valueQuantity.code);
-      const effectiveAt = str(resource.effectiveDateTime) ?? str(resource.issued);
+      const effectiveAt = readDateField(resource.effectiveDateTime, 'labs', 'effectiveAt') ?? readDateField(resource.issued, 'labs', 'effectiveAt');
       const conflictKey = `${coding.code}|${effectiveAt ?? ''}`;
       let conflict = false;
       if (seen.has(conflictKey) && seen.get(conflictKey) !== value) {
@@ -397,7 +442,7 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
       if (type === 'Encounter') {
         const period = isRecord(resource.period) ? resource.period : null;
         followups.push({
-          plannedAt: period === null ? null : str(period.start) ?? str(period.end),
+          plannedAt: period === null ? null : readDateField(period.start, 'followups', 'plannedAt') ?? readDateField(period.end, 'followups', 'plannedAt'),
           status: str(resource.status),
           kind: 'encounter',
         });
@@ -408,7 +453,7 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
           ? resource.requestedPeriod[0]
           : null;
         followups.push({
-          plannedAt: str(resource.start) ?? (requested === null ? null : str(requested.start)),
+          plannedAt: readDateField(resource.start, 'followups', 'plannedAt') ?? (requested === null ? null : readDateField(requested.start, 'followups', 'plannedAt')),
           status: str(resource.status),
           kind: 'appointment',
         });
@@ -468,6 +513,11 @@ export function buildHealthProfile(bundle: unknown, options: BuildHealthProfileO
     } else {
       if (bundleValid) missing.push({ dimension: 'risk', code: 'NO_ENTRIES', detail: 'no-risk-assessment' });
     }
+  }
+
+  // r80 / S61-C3：有时区拒绝的维度一律降为 partial（present 只是"有值"，partial 表示"有值但有被拒的字段"）
+  for (const dimension of dateRejectedDimensions) {
+    if (completeness[dimension] === 'present') completeness[dimension] = 'partial';
   }
 
   const patientRef = (() => {

@@ -70,6 +70,10 @@ export interface FhirTransportReport {
    * S40-C2：证据码有界分桶（`OperationOutcome` 证据码 + 分页拒绝码，键数上限 32，超出并入 `OTHER`）。
    * **无任何样本时为 null**（不返回 `{}`、不补零）；进程内存态，重启清零。
    * 落点决策：追加 `/transport` 末尾单键，不开独立端点（理由见 `healthProfileEvidenceBuckets.ts` 头注释）。
+   * r80 / S61-C2：桶里现在有**两条并存的口径**（形状不变，仍是 `{codes,keyCount,otherCount}`）——
+   *  ① 上游声称码（`recordFhirTransportOperationOutcome`，如 503 常见的 `processing`）；
+   *  ② 本地分类映射码（`FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE`，`transient`/`timeout`/`exception`/`too-long`/`throttled`）。
+   * 前者是"上游怎么说的"，后者是"本地实测是什么类"，**互不覆盖**：否则上游一句 `processing` 就把病因盖住。
    */
   readonly evidenceBuckets: ProfileEvidenceBucketReport | null;
 }
@@ -222,19 +226,51 @@ export function recordFhirTransportResponse(status: number, bytes: number): void
   if (status === 429) {
     window.status429 += 1;
     window.lastErrorCode = mapFhirHttpStatus(status);
+    // r80/S61-C2：限流是**本地可判的类**（不是上游自称），映射成 FHIR 语义码 `throttled`
+    recordProfileEvidenceBucket(FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE['rate-limited']);
   } else if (status >= 500 && status < 600) {
     window.status5xx += 1;
     window.lastErrorCode = mapFhirHttpStatus(status);
+    // 5xx → `transient`（可重试的上游服务端错误），与上游自己写的 `processing` 并存、互不覆盖
+    recordProfileEvidenceBucket(FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE['server-error']);
   }
 }
 
 export type FhirTransportFailureKind = 'timeout' | 'redirect-rejected' | 'body-too-large' | 'connection';
+
+/**
+ * r80 / S61-C2：**本地失败分类 → FHIR 语义码**（显式映射表，不是"靠默认"）
+ *
+ * 为什么必须显式：r79 实测 `c-breaker-state` 的三次失败在 `/transport.evidenceBuckets.codes` 里
+ * 全塌成 `processing` —— 那个码是**上游错误体自己声称的**（很多 FHIR 服务端 503 一律回
+ * `OperationOutcome.issue[].code='processing'`），于是「上游说 processing」把「本地实测是连接失败」
+ * 盖住了，值班看监控看不出病因。这里把本地分类显式映射成 FHIR issue-type 白名单里的语义码，
+ * 与上游声称码**并存**于同一分桶（形状不变：仍是 `{codes,keyCount,otherCount}`）：
+ *  - 本地分类键（下表右列）：`timeout` / `transient` / `exception` / `too-long` / `throttled`；
+ *  - 上游声称键（`recordFhirTransportOperationOutcome`）：`processing` / `forbidden` / … 或 `UNPARSEABLE`。
+ *
+ * 两条并列口径（写死不猜）：
+ *  - `window.lastErrorCode` 仍是**权威错误码**（六类 `HealthProfileSourceErrorCode`），由
+ *    `FHIR_HTTP_STATUS_TO_CODE` 唯一决定，不因本表改变；
+ *  - `lastOperationOutcomeCode` 仍是**上游证据**（最近一次失败响应的 `OperationOutcome` 码），
+ *    本表不改它的语义；病因请同时看分桶里的分类键 + `window` 计数器 + `/metrics.window.byReason`。
+ */
+export const FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE: Readonly<Record<FhirTransportFailureKind | 'rate-limited' | 'server-error', string>> = {
+  timeout: 'timeout',
+  'redirect-rejected': 'exception',
+  'body-too-large': 'too-long',
+  connection: 'transient',
+  'rate-limited': 'throttled',
+  'server-error': 'transient',
+};
 
 export function recordFhirTransportFailure(kind: FhirTransportFailureKind, errorCode: HealthProfileSourceErrorCode): void {
   if (kind === 'timeout') window.timeouts += 1;
   else if (kind === 'redirect-rejected') window.redirectRejected += 1;
   else if (kind === 'body-too-large') window.bodyTooLarge += 1;
   window.lastErrorCode = errorCode;
+  // r80/S61-C2：本地分类映射进分桶（与上游声称码并存），让「病因」在监控面可见
+  recordProfileEvidenceBucket(FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE[kind]);
 }
 
 /** 记录一次 OperationOutcome 证据码（唯一入口；调用方只能是传输/端口层，不接受外部自报） */

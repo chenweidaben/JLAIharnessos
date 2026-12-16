@@ -7,7 +7,9 @@
  *
  * 硬约束（每条都有单测守着，不是注释承诺）：
  *  1) **只允许 GET**：传输层入口只暴露 `get()`，且内部再断言 `method === 'GET'`；
- *  2) **禁止重定向**：`redirect: 'error'`，并且对 3xx 响应直接判错（双保险，防止 mock/代理层放行）；
+ *  2) **禁止重定向**：`redirect: 'manual'`（底层**不跟随**），并且对 3xx 响应在传输层直接判错
+ *     （r80/S61-C1 修正：原 `redirect: 'error'` 在 Bun 下对 3xx 直接 reject，请求到不了 3xx 判错分支，
+ *     导致 `redirectRejected` 计数器从未真正增长、且被误记成 connection 类）；
  *  3) **只接受 `application/fhir+json`**：content-type 不匹配即判错（不解析「看起来像 JSON」的 HTML 错误页）；
  *  4) **`Authorization` 永不进日志/错误 detail**：错误消息只带 method + URL（已去噪）+ 状态码，不带任何请求头；
  *  5) **响应体大小上限**：流式累计字节，超限立即 cancel 并判错（不把整包读进内存再判断）；
@@ -190,7 +192,12 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
         const response = await fetchImpl(request.url, {
           method: 'GET',
           headers: { ...request.headers },
-          redirect: 'error',
+          // r80/S61-C1：`redirect:'manual'` —— **不跟随**且让 3xx 以**响应**形式（status/type）回到这里，
+          // 由下面的 3xx 分支确定性判错并计 `redirectRejected`。
+          // 为什么不用 `redirect:'error'`：Bun 原生 fetch 在 `redirect:'error'` 下对 3xx 直接
+          // **reject**（`UnexpectedRedirect`），请求根本到不了下面的分支，于是 `redirectRejected`
+          // 计数器在全窗口里从未涨过（r80 实测红），并被上层误记成 connection 类。
+          redirect: 'manual',
           signal: controller.signal,
         });
 
@@ -198,7 +205,7 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
         const retryAfterRaw = response.headers.get('retry-after');
         const linkHeaderRaw = response.headers.get('link');
 
-        // 3xx：即便 redirect:'error' 被底层放行，也一律判错
+        // 3xx：无论底层放行与否（manual 模式必然放行）一律判错，绝不跟随
         if (response.status >= 300 && response.status < 400) {
           throw new HealthProfileSourceError(
             'PROFILE_READ_QUERY',
@@ -222,6 +229,10 @@ export function createFetchFhirTransport(options: FetchTransportOptions = {}): F
           if (error.code === 'PROFILE_READ_LIMIT_EXCEEDED') recordFhirTransportFailure('body-too-large', error.code);
           else if (error.code === 'PROFILE_READ_QUERY' && error.message.includes('重定向')) {
             recordFhirTransportFailure('redirect-rejected', error.code);
+          } else if (error.code === 'PROFILE_READ_CONNECTION') {
+            // r80/S61-C1：响应体被截断（声明长度 > 实收字节）在 `readBodyWithCap()` 里判为连接类，
+            // 这里必须记账，否则该场景只抛错不计数，`/transport` 上看不出发生过失败。
+            recordFhirTransportFailure('connection', error.code);
           }
           throw error;
         }
@@ -288,6 +299,25 @@ async function readBodyWithCap(response: Response, maxBytes: number, url: string
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
+
+  // r80/S61-C1：**截断守卫** —— 声明了 content-length 却没收够字节，说明源端在中途把连接关了。
+  // 不装这个守卫，Bun 会把「已收到的部分」当完整响应交出来（实测 chunked 情况下还会把半个包读成"读完"），
+  // 那是最危险的一类静默错：响应体被切成半个 Bundle 仍当成功解析。
+  // 只对未压缩响应做（有 content-encoding 时长度本就不等），非法声明值一律跳过。
+  const declaredCount = declared === null ? null : Number(declared);
+  if (
+    declaredCount !== null
+    && Number.isFinite(declaredCount)
+    && declaredCount > 0
+    && total < declaredCount
+    && response.headers.get('content-encoding') === null
+  ) {
+    throw new HealthProfileSourceError(
+      'PROFILE_READ_CONNECTION',
+      `FHIR 网关响应体被截断（声明 ${declaredCount} 字节、实收 ${total} 字节，连接中途关闭）：${sanitizeUrlForMessage(url)}`,
+    );
+  }
+
   return { text: new TextDecoder('utf-8').decode(merged), bytes: total };
 }
 

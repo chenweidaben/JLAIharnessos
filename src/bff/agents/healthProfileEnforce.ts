@@ -123,8 +123,18 @@ export function applyFhirMappingEnforcement(
       drafts.push({ dimension: 'labs', code: 'INVALID_FIELD', detail: 'value-not-finite-number' });
     }
 
+    // r80/S61-C3：时区策略在 `buildHealthProfile()` 就拒绝了无时区/不可解析的时间串，
+    // 快照里这些字段已是 null。这里据「该维已有的拒绝明细」还原成 `invalid` 语义，
+    // 不能因为 null 就降级成 `effective-at-missing`（那是"源端没给"，与"给了但不合规"不同）。
+    const temporalRejected =
+      lab.effectiveAt === null &&
+      snapshot.missing.some(
+        (m) =>
+          m.dimension === 'labs' &&
+          (m.detail === 'datetime-unparsable:effectiveAt' || m.detail === 'datetime-without-timezone:effectiveAt'),
+      );
     const temporal = normalizeTemporal(lab.effectiveAt, snapshot.asOf);
-    if (temporal.state === 'invalid') {
+    if (temporalRejected || temporal.state === 'invalid') {
       drafts.push({ dimension: 'labs', code: 'INVALID_FIELD', detail: 'effective-at-invalid' });
     } else if (temporal.state === 'missing') {
       drafts.push({ dimension: 'labs', code: 'INVALID_FIELD', detail: 'effective-at-missing' });
