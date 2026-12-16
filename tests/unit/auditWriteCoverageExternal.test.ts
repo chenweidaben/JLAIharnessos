@@ -65,17 +65,20 @@ describe('外部仓：bailing-cli / jlmedaios-work 与部署迁移目录', () =>
     expect(verdict.problems).toEqual([]);
   });
 
-  it('jlmedaios-work：迁移命中落豁免、未接闸写路径以"可见台账"登记，漏网仍为 0', () => {
+  it('jlmedaios-work：迁移命中落豁免、写路径已接闸（带自证标记），漏网仍为 0', () => {
     const verdict = scanRoot(JLMEDAIOS_WORK_SPEC);
     expect(verdict.scanned).toBeGreaterThanOrEqual(JLMEDAIOS_WORK_SPEC.minFiles);
     expect(verdict.offenders).toEqual([]);
     expect(verdict.staleFindings).toEqual([]);
     // 迁移里的建表落豁免前缀（带理由）
     expect(verdict.exemptedHits.some((h) => h.file.startsWith('deploy/postgres/init'))).toBe(true);
-    // 未接闸的仓储写路径必须**看得见**（不许被豁免吃掉，也不许算过）
-    const visible = verdict.visibleHits.find((h) => h.file === 'src/db/repositories/auditRepo.ts');
-    expect(visible).toBeDefined();
-    expect(visible?.line).toBe(29);
+    // r73 该仓已补闸：审计写路径从"可见台账（未接闸）"转为"接闸命中"，且必须命中该仓的 INSERT 行
+    const guarded = verdict.guardedHits.find((h) => h.file === 'src/db/repositories/auditRepo.ts');
+    expect(guarded).toBeDefined();
+    expect(guarded?.text).toContain('INSERT INTO audit.audit_log');
+    // 台账里不再留"未接闸"的旧登记（留了就是过期台账，会被 staleFindings 咬）
+    expect(verdict.visibleHits.some((h) => h.file === 'src/db/repositories/auditRepo.ts')).toBe(false);
+    expect(verdict.problems).toEqual([]);
   });
 
   it('三个根合起来的汇总判定为 PASS，且摘要逐根都有读数', () => {
@@ -171,6 +174,38 @@ describe('反证：四种"伪绿"形态必须被判红', () => {
       expect(verdict.offenders).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('r73：接闸登记带自证标记，守卫被删 → problem（登记不能替代码背书）', () => {
+    const withGuard = makeRepo({
+      'src/db/repositories/auditRepo.ts':
+        'export async function w(db: any) {\n  await guardAuditWrite(db);\n  await db`INSERT INTO audit.audit_log (id) VALUES (1)`;\n}\n',
+    });
+    const withoutGuard = makeRepo({
+      'src/db/repositories/auditRepo.ts': 'export async function w(db: any) {\n  await db`INSERT INTO audit.audit_log (id) VALUES (1)`;\n}\n',
+    });
+    const specFor = (abs: string): ScanRootSpec => ({
+      label: 'tmp-marker',
+      abs,
+      minFiles: 1,
+      guarded: [{ prefix: 'src/db/repositories/auditRepo.ts', reason: '反证用：登记为已接闸，并声明守卫标记', requiresMarker: /guardAuditWrite\(/u }],
+      exemptions: [],
+      findings: [],
+    });
+    try {
+      // 守卫在 → 登记成立，无问题
+      const ok = scanRoot(specFor(withGuard));
+      expect(ok.offenders).toEqual([]);
+      expect(ok.problems).toEqual([]);
+      expect(ok.guardedHits.length).toBe(1);
+      // 守卫被删（登记还在）→ 必须红，而不是"登记了就绿"
+      const bad = scanRoot(specFor(withoutGuard), undefined);
+      expect(bad.offenders).toEqual([]);
+      expect(bad.problems.some((p) => p.includes('守卫标记') && p.includes('找不到该调用'))).toBe(true);
+    } finally {
+      rmSync(withGuard, { recursive: true, force: true });
+      rmSync(withoutGuard, { recursive: true, force: true });
     }
   });
 });

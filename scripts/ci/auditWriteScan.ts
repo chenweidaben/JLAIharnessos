@@ -41,6 +41,14 @@ export const SKIP_DIR = /^(?:node_modules|\.venv|venv|dist|build|target|__pycach
 export interface PolicyEntry {
   prefix: string;
   reason: string;
+  /**
+   * r73：接闸登记的**自证标记**（正则）。登记"这文件已接闸"时，必须在该文件里
+   * 真的找到守卫调用；找不到 → problem（红）。
+   *
+   * 因为"已接闸"是前缀式登记，光有登记不能证明代码里还有守卫——守卫被顺手删掉
+   * 时扫描仍会绿，这就是登记与代码脱节。要求标记把这条缝堵上：删守卫必红。
+   */
+  requiresMarker?: RegExp;
 }
 
 /** 已知可见台账项：精确到行，说明必填 */
@@ -202,6 +210,27 @@ function scanRootUncached(spec: ScanRootSpec, absoluteFallback?: (abs: string) =
       verdict.problems.push(`${spec.label}: 接闸登记 ${g.prefix} 未命中任何 audit.* 写语句（登记过期或写路径已迁走）`);
     }
   }
+  // r73：带自证标记的接闸登记，必须在命中的文件里真的看到守卫调用；否则登记与代码脱节，红
+  for (const g of spec.guarded) {
+    if (!g.requiresMarker || !spec.abs) continue;
+    const marker = g.requiresMarker;
+    const hitFiles = [...new Set(verdict.guardedHits.filter((h) => h.file.startsWith(g.prefix)).map((h) => h.file))];
+    if (hitFiles.length === 0) continue; // 上面那条未命中规则已经红了
+    let allHaveMarker = true;
+    for (const rel of hitFiles) {
+      try {
+        const body = readFileSync(join(spec.abs, ...rel.split('/')), 'utf8');
+        if (!marker.test(body)) allHaveMarker = false;
+      } catch {
+        allHaveMarker = false;
+      }
+    }
+    if (!allHaveMarker) {
+      verdict.problems.push(
+        `${spec.label}: 接闸登记 ${g.prefix} 声明了守卫标记 ${String(marker)}，但命中的文件里找不到该调用（登记与代码不符：守卫可能已被删除）`,
+      );
+    }
+  }
   return verdict;
 }
 
@@ -246,26 +275,26 @@ export const BAILING_CLI_SPEC: ScanRootSpec = {
   absentReason: '若本机无该仓（换机器/未克隆）则如实登记缺失，不当作"零违规"',
 };
 
-/** 外部仓：jlmedaios-work（先期扫描 1012 文件、2 命中） */
+/** 外部仓：jlmedaios-work（先期扫描 1012 文件、2 命中；r73 该仓已补闸） */
 export const JLMEDAIOS_WORK_SPEC: ScanRootSpec = {
   label: 'jlmedaios-work',
   abs: 'D:\\jianlan-repos\\jlmedaios-work',
   minFiles: 600,
-  guarded: [],
+  guarded: [
+    {
+      prefix: 'src/db/repositories/auditRepo.ts',
+      reason: 'r73 该仓内已补 fail-closed 守卫（auditWriteGuard.ts）：writeAuditLog 在 INSERT 之前 await guardAuditWrite(db)',
+      requiresMarker: /guardAuditWrite\(/u,
+    },
+  ],
   exemptions: [
     {
       prefix: 'deploy/postgres/init',
       reason: '迁移脚本：建 audit.audit_logs 由迁移工具在目标库执行，不是运行期写路径',
     },
   ],
-  findings: [
-    {
-      file: 'src/db/repositories/auditRepo.ts',
-      line: 29,
-      note: '已知未接闸的审计写路径：该仓尚无主仓守卫模块，需由该仓自己的门禁补闸（跨仓不能豁免放过）',
-    },
-  ],
-  absentReason: '若本机无该仓则如实登记缺失，并保留"该仓存在未接闸写路径"的台账结论',
+  findings: [],
+  absentReason: '若本机无该仓则如实登记缺失；缺失时"该仓是否仍有未接闸写路径"为未判定，不当作零违规',
 };
 
 export const DEFAULT_SPECS: ScanRootSpec[] = [MAIN_REPO_SPEC, BAILING_CLI_SPEC, JLMEDAIOS_WORK_SPEC];
