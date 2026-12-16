@@ -1,0 +1,86 @@
+{
+  "schema": "r78-three-end/v1",
+  "round": "r78/S59",
+  "generatedAt": "2026-12-16T15:05:00+08:00",
+  "branch": "consult-agent-m86",
+  "note": "门禁之后才产生的读数按 C2 规则另存本文件，不回填简报（回填=REPORT_MUTATED_AFTER_GATE）",
+  "gate": {
+    "head": "9284415ca2c50c2dc00f73177b605318fae93c76",
+    "summary": "reports/gate-runs/gate-all-20261216-0635.json",
+    "watch": "reports/gate-runs/audit-watch-20261216-0635.json",
+    "ok": true,
+    "dirty": false,
+    "partial": false,
+    "totals": { "steps": 32, "pass": 29, "fail": 0, "blocked": 3, "skipped": 0 },
+    "stepCounts": { "planned": 33, "inReport": 32, "selfReferential": 1, "gates": 16, "blocked": 3 },
+    "durationSeconds": 514.4,
+    "blockedEnv": ["java-monolith-it", "monolith-mvn-test", "pg-integration"]
+  },
+  "briefing": {
+    "path": "reports/patrol/patrol-20261216-r78-s59.md",
+    "sha256": "b97a7c60f635e5633ef008200baef2384356f91a22215b1b38e1b78b6a94d6ef",
+    "bytes": 11738,
+    "shaMatchesSummary": true,
+    "postGateEdits": 0
+  },
+  "threeEnd": {
+    "firstPush": {
+      "local": "1a925e762457799e1bf156aad8611b40b7a74e0d",
+      "origin": "1a925e762457799e1bf156aad8611b40b7a74e0d",
+      "mirror": "1a925e762457799e1bf156aad8611b40b7a74e0d",
+      "equal": true,
+      "workspaceDirtyLines": 0
+    }
+  },
+  "headDeltaVsGate": {
+    "gateHead": "9284415ca2c50c2dc00f73177b605318fae93c76",
+    "commitsAfterGate": ["1a925e76（门禁摘要/看门狗快照/简报机器区块）"],
+    "natureOfDelta": "仅报告与证据文件；代码/配置/测试/脚本零改动（门禁跑的就是最终代码树）"
+  },
+  "auditReadings": {
+    "database": "jlmedaios",
+    "table": "audit.events",
+    "rowCount": 3703,
+    "maxSeq": 3703,
+    "maxOccurredAt": "2026-12-15 21:39:51.695+08",
+    "rowsToday": 0,
+    "chainState": "1|0|GENESIS",
+    "chainHeadHashPrefix": "de66373098e4",
+    "watchdog": { "baselineSeq": 3703, "finalSeq": 3703, "hits": [], "zeroWrite": true },
+    "testDatabase": { "name": "jl_s10_it", "auditEventsRows": 0 },
+    "nTupInsDeprecated": "pg_stat_user_tables.n_tup_ins 已归 0（统计重置），不再作零写证据（C4）"
+  },
+  "dbInventory": {
+    "evidence": "reports/audit/db-inventory-r78.json",
+    "code": "DB_INVENTORY_OK",
+    "actual": ["jl_s10_it", "jlmedaios", "postgres"],
+    "reservedWithCreationEntry": ["jl_s10_it_shadow", "jl_test", "jl_ci_it"]
+  },
+  "c1Proof": {
+    "command": "bun run scripts/ci/gateSummaryReportCheck.ts --check --latest",
+    "exit": 0,
+    "selection": "selected｜依据=generatedAt",
+    "selectedReport": "reports/patrol/patrol-20261216-r78-s59.md",
+    "selectedSummary": "reports/gate-runs/gate-all-20261216-0635.json",
+    "candidatesParsed": 14,
+    "skippedUnparseable": 839,
+    "note": "文件名不参与判序；1155 式旧简报不再压住 0551/date-only 式新简报"
+  },
+  "c2Proof": {
+    "positive": "report-sync 步 exit=0 PASS，摘要 path+sha256+bytes 与磁盘逐字相等",
+    "negativeRename": {
+      "command": "gateSummaryReportCheck.ts --check --report=<同内容临时副本> --summary=gate-all-20261216-0635.json",
+      "exit": 1,
+      "code": "REPORT_MUTATED_AFTER_GATE"
+    },
+    "unitTests": "tests/unit/gateReportLatestSelection.test.ts（含 sha 一致/追加一行/改名/无 sha/戳不符/date-only 放行）"
+  },
+  "pendingDecisions": [
+    "809 行处置 A/B/C（B 永不批）",
+    "审计库是否与院内主库分离（及口径）",
+    "真实数据源接入与 FHIR 网关选型",
+    "PHI 收窄三选 + JDK21/SAC 处置",
+    "jlmedaios-work 归属与是否推送"
+  ],
+  "actionsTriggered": false
+}
