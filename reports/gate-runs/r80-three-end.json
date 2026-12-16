@@ -1,0 +1,141 @@
+{
+  "schema": "three-end/v2",
+  "round": "r80/S61",
+  "generatedAt": "2026-12-16T18:25:28+08:00",
+  "branch": "consult-agent-m86",
+  "note": "门禁之后才产生的读数按简报冻结规则另存本文件，不回填简报（回填=REPORT_MUTATED_AFTER_GATE）。任何文件都不自证自身所在提交：最终 SHA 由外部 ls-remote 核对，核对时间与原始输出一并入档。",
+  "gate": {
+    "head": "415ff8f3186f8e6b292ccff64d609faebd410125",
+    "summary": "reports/gate-runs/gate-all-20261216-1012.json",
+    "watch": "reports/gate-runs/audit-watch-20261216-1012.json",
+    "reportPathRepo": "reports/patrol/patrol-20261216-r80-s61.md",
+    "reportSha256": "bb6892719cc8a0967a103ee6b1be53e4a1737b70e865d87009bc541b7f37c3a6",
+    "reportBytes": 15453,
+    "ok": true,
+    "dirty": false,
+    "partial": false,
+    "totals": { "steps": 32, "pass": 29, "fail": 0, "blocked": 3, "skipped": 0 },
+    "stepCounts": { "planned": 33, "inReport": 32, "selfReferential": 1, "gates": 16, "blocked": 3 },
+    "durationSeconds": 575.2,
+    "reportSyncStatus": "ok（简报区块与最新摘要逐字一致，比对 41 行）",
+    "blockedEnv": ["java-monolith-it", "monolith-mvn-test", "pg-integration"],
+    "blockedReason": "本机无 JDK21（两项 Java 批次）；C:/postgres/pgsql/lib/plpgsql.dll 被 Smart App Control 拦（PG 集成批次）。照实未跑，不写成通过。"
+  },
+  "briefing": {
+    "pathRepo": "reports/patrol/patrol-20261216-r80-s61.md",
+    "sha256": "bb6892719cc8a0967a103ee6b1be53e4a1737b70e865d87009bc541b7f37c3a6",
+    "bytes": 15453,
+    "shaMatchesSummary": true,
+    "bytesMatchSummary": true,
+    "verifiedBy": "Get-FileHash -Algorithm SHA256 + (Get-Item).Length，与摘要 reportSync.reportSha256 / reportSync.reportBytes 逐字相等",
+    "postGateEdits": 0
+  },
+  "threeEnd": {
+    "asOf": "2026-12-16T18:25:28+08:00",
+    "finalContentHead": {
+      "sha": "41cc46d5703189d478d4ad186337b1852d317b9b",
+      "label": "本轮内容收口提交（门禁读数 + 简报机器区块 + 摘要 + 看门狗）",
+      "local": "41cc46d5703189d478d4ad186337b1852d317b9b",
+      "origin": "41cc46d5703189d478d4ad186337b1852d317b9b",
+      "mirror": "41cc46d5703189d478d4ad186337b1852d317b9b",
+      "equal": true,
+      "workspaceDirtyLines": 0
+    },
+    "notFinal": [
+      { "sha": "1248bdd5bef8762affe6d8143b59e3539d7bfa0c", "label": "r79 收口（本轮起点，不是本轮值）" }
+    ]
+  },
+  "commitChain": {
+    "branchStart": "1248bdd5",
+    "gateHead": "415ff8f3",
+    "commits": [
+      { "sha": "c335d695", "what": "C2 失败码按类映射 + C3 无时区显式拒绝 + C1 两处传输层真修正（redirect manual / 截断守卫）与三份单测" },
+      { "sha": "9935006c", "what": "C1 六计数器执行器 + 两份运行态证据（计数器矩阵与断链可分辨性探针）+ 真 socket 单测 + runbook 新节" },
+      { "sha": "415ff8f3", "what": "r80 简报草案（date-only 命名，机器区块待追加）—— 门禁就是在这个 HEAD 上跑的" },
+      { "sha": "41cc46d5", "what": "门禁读数入库：简报机器区块 + 摘要 + 看门狗快照（本轮内容收口）" },
+      { "sha": "(本文件所在提交)", "what": "三端证据文件入库（记账提交，不计入内容口径）" }
+    ],
+    "natureOfDeltaAfterGate": "415ff8f3 → 41cc46d5 的差异只有 3 个文件：简报（追加机器区块）、gate-all-20261216-1012.json、audit-watch-20261216-1012.json；代码/配置/测试/脚本零改动 —— 门禁跑的就是最终代码树",
+    "filesChangedAfterGate": [
+      "reports/patrol/patrol-20261216-r80-s61.md",
+      "reports/gate-runs/gate-all-20261216-1012.json",
+      "reports/gate-runs/audit-watch-20261216-1012.json"
+    ]
+  },
+  "selfProof": {
+    "canThisFileCertifyItsOwnCommit": false,
+    "why": "本文件的内容在它所在的提交对象生成之前就已固定，任何文件都无法自证「自己所在的提交」。能自证的只有外部核对。",
+    "whatIsCertifiedHere": "上面 threeEnd.finalContentHead 的三端值与 18:25:28 的外部 ls-remote 原始输出；核对时 HEAD 就是 41cc46d5（本文件所在提交的父提交）",
+    "externalVerification": {
+      "checkedAt": "2026-12-16T18:25:28.3286357+08:00",
+      "command": "git rev-parse HEAD ; git ls-remote origin refs/heads/consult-agent-m86 ; git ls-remote mirror refs/heads/consult-agent-m86",
+      "localRaw": "41cc46d5703189d478d4ad186337b1852d317b9b",
+      "originRaw": "41cc46d5703189d478d4ad186337b1852d317b9b\trefs/heads/consult-agent-m86",
+      "mirrorRaw": "41cc46d5703189d478d4ad186337b1852d317b9b\trefs/heads/consult-agent-m86",
+      "equal": true,
+      "pushTranscript": "origin: 1248bdd5..41cc46d5 consult-agent-m86 -> consult-agent-m86（fast-forward，无 --force/--amend）；mirror: 同范围同结果"
+    },
+    "howToVerifyThisCommitItself": "把本文件所在提交推上去之后看它是否 fast-forward 追加在 41cc46d5 之后：`git ls-remote origin refs/heads/consult-agent-m86` 的输出应等于本提交 sha；该次核对结果写在交付回复里，不写进本文件（写进本文件又是同一个自证陷阱）。"
+  },
+  "c1Evidence": {
+    "counters": "reports/ci/profile-transport-counters-r80.json",
+    "countersSummary": "total=7 passed=6 failed=1 expectedRedCases=1 externalRequests=0 jlmedaiosConnections=0 startupFailures=[]；反向 negate 实测 exit=1 且判红",
+    "counterReadings": {
+      "c-429": "requests+1 / status429+1 / 客户端 503 CONNECTION / 桶 throttled",
+      "c-redirect": "requests+1 / redirectRejected+1 / 客户端 500 QUERY / 桶 exception（改 redirect:manual 后转绿）",
+      "c-body-large": "requests+1 / bodyTooLarge+1 / 客户端 500 TRUNCATED / 桶 too-long",
+      "c-pagination": "requests+4 / hops+3 / 客户端 500 TRUNCATED / 桶无（端口层拒绝不记账）",
+      "c-timeout": "requests+1 / timeouts+1 / 客户端 503 TIMEOUT / 桶 timeout",
+      "c-mid-close-partial": "requests+1 / timeouts=0 / 客户端 503 CONNECTION / 桶 transient（真 net socket 硬断链）",
+      "c-mid-close": "如实记红：requests+1 但 timeouts+1、落 TIMEOUT（响应头后零字节即断，Bun 运行时不分辨；期望未改、未放宽）"
+    },
+    "runtimeLimitProbe": "reports/ci/profile-transport-runtime-limit-r80.json（fetch/node:http 三形态探针读数，非推断）",
+    "regression": "reports/ci/profile-runtime-e2e-r80.json（r79 画像运行态 E2E 在改动后重跑：cases=16 passed=16 failed=0）"
+  },
+  "c2Evidence": {
+    "mapping": "src/bff/agents/healthProfileFhirTransportMetrics.ts：FHIR_TRANSPORT_FAILURE_TO_ISSUE_CODE（timeout/transient/exception/too-long/throttled）",
+    "dualAxis": "上游声称码（lastOperationOutcomeCode）与本地分类码在 evidenceBuckets.codes 并存、互不覆盖；响应形状与键数不变",
+    "contractFreeze": "scripts/ci/healthProfileContractFreezeCheck.ts 实跑 PASS（366 行 + 前 177 行指纹 + 基线未改）——本轮未新增 /transport 键、未改契约文档",
+    "unitTests": "tests/unit/healthProfileTransportFailureSemantics.test.ts（11 例，含反向：2xx 不记码 / 分页拒绝码不重分类 / 自由文本码仍进 OTHER）"
+  },
+  "c3Evidence": {
+    "policy": "src/bff/agents/healthProfile.ts：PROFILE_DATETIME_POLICY（date-only 与带偏移/Z 原样保留；无时区一律拒绝）",
+    "coverage": "onsetDate / authoredOn / effectiveAt / followups.plannedAt 四处同一入口 readDateField()",
+    "rejectPayload": "字段置 null + missing 追加 INVALID_FIELD（detail=datetime-without-timezone:<字段>）+ 该维降 partial；不可解析另记 datetime-unparsable",
+    "unitTests": "tests/unit/healthProfileDatetimeTimezonePolicy.test.ts（12 例，含反向：不得静默当 UTC / 纯日期不误伤 / 合规时区不降级）"
+  },
+  "auditReadings": {
+    "database": "jlmedaios",
+    "table": "audit.events",
+    "rowCount": 3703,
+    "maxSeq": 3703,
+    "maxOccurredAt": "2026-12-15 21:39:51.695+08",
+    "rowsToday": 0,
+    "watchdog": { "baselineSeq": 3703, "finalSeq": 3703, "hits": [], "zeroWrite": true },
+    "testDatabase": { "name": "jl_s10_it", "auditEventsRows": 0 },
+    "comparisonWithBaseline": "与 reports/audit/chain-baseline.json 的 maxSeq 3703 / rowCount 3703 一致；本轮零新增（rowCount + max(seq) + max(occurred_at) 三判据全等）",
+    "nTupInsDeprecated": "pg_stat_user_tables.n_tup_ins 不再作零写证据（r78/S59-C4 口径）"
+  },
+  "dbInventory": {
+    "actualNow": ["jl_s10_it", "jlmedaios", "postgres"],
+    "note": "只读复核 pg_database（not datistemplate），与台账一致，无新库、无幽灵条目"
+  },
+  "redLines": {
+    "zeroWriteToHospitalDb": true,
+    "loopbackOnly": true,
+    "externalNetworkRequests": 0,
+    "fastForwardOnly": true,
+    "amendOrForcePush": false,
+    "thresholdsOrBaselineChanged": false,
+    "actionsTriggered": false
+  },
+  "pendingDecisions": [
+    "809 行处置 A/B/C（B 永不批）",
+    "审计库是否与院内主库分离（及口径）",
+    "真实数据源接入与 FHIR 网关选型（C1 只交付执行器与证据，不代选型）",
+    "PHI 收窄三选 + JDK21/SAC 处置",
+    "jlmedaios-work 归属与是否推送",
+    "Appointment.start 是否计入 lookback",
+    "（本轮新增）是否为读路径新增「响应头到达后 body 空闲上限」看门狗（新阈值）以把零字节断链从 TIMEOUT 分辨为 CONNECTION"
+  ]
+}
