@@ -255,6 +255,17 @@ const NODE_HEAP_ENV = { NODE_OPTIONS: '--max-old-space-size=4096' } as const;
 const MVN = 'C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd';
 const JAVA_HOME_17 = 'C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot';
 
+/**
+ * 流水线步骤注册表（**步数的唯一来源**）。
+ *
+ * r76 / S57-C1（「33 / 32 / 33」三个数字各说各话的事故）之后，口径固定为：
+ *  - 本数组长度 = **计划步数**（含自指步 `report-sync`，它自己要读摘要、所以不进摘要的 steps）；
+ *  - 摘要 `totals.steps` = **入表步数** = 计划 − 自指（`report-sync` 的 `inReport:false`）；
+ *  - 门禁条数 = `GATE_STEPS.length`（本数组里 `kind==='gate'` 的那批由它 map 派生，不是第二份清单）。
+ * 恒等式「计划 = 入表 + 自指」由 `gateSummary.validateGateSummary` 在源头校验，
+ * 简报里的口径行由 `renderGateSummaryBlock` 渲染；**任何文档 / 简报正文 / 回报都不许手写这些数字**。
+ * 说明里的 `31 → 32`、`32 → 33` 是当轮「基线变动显式声明」的历史记录，不是当前口径。
+ */
 export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
   {
     id: 'typecheck-root',
@@ -314,9 +325,11 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
   {
     id: 'pytest',
     kind: 'toolchain',
-    name: 'Python 单测（services-python）',
-    run: '.venv\\Scripts\\python.exe -m pytest tests/ -q',
-    cwd: 'services-python',
+    name: 'Python 单测（services-python；解释器不可用记 blocked:env，不算测试失败）',
+    // r76 / S57-C2：先用预检把「环境坏了」与「测试红了」分开 —— 预检失败走 exit 3（blockedExitCodes 声明），
+    // 测试失败原样透传退出码（真红就是 red）。CI 侧仍是 setup-python + 直接 pytest，不走本包装。
+    run: 'bun run scripts/ci/pyPytestStep.ts',
+    blockedExitCodes: [3],
     dependsOn: ['unit-full'],
     inReport: true,
   },

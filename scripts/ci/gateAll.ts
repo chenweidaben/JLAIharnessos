@@ -247,21 +247,24 @@ export function executePlanSteps(
     // r75 / S56-C2：声明的「环境不可用」退出码 → blocked:env（**不计通过、不伪造 exit**）。
     // 只认步骤里显式登记过的码，其它非零一律按 fail 处理，不许拿它当绕过红判据的通道。
     if (step.blockedExitCodes?.includes(outcome.exitCode ?? -1)) {
+      // r76 / S57-C2：摘要里 blocked 步骤的 exitCode 必须是 null（「没跑起来」不是「跑出某个码」）。
+      // 观测到的那个码只写进 blockedReason 留痕，不进 exitCode —— 否则 SUMMARY_EXIT_INVALID 会把
+      // 一次**正确的** blocked:env 判成「假装跑过」，把好判定打成红。
       records.push({
         id: step.id,
         kind: step.kind,
         name: step.name,
         run: step.run,
-        exitCode: outcome.exitCode,
+        exitCode: null,
         durationMs: outcome.durationMs,
         status: 'blocked',
         blocked: 'env',
-        blockedReason: `环境不可用（exit=${outcome.exitCode}，按步骤登记口径记为 blocked:env，不计通过）`,
+        blockedReason: `环境不可用（观测到 exit=${outcome.exitCode}，按步骤登记口径记为 blocked:env，不计通过；摘要按 blocked 记 exit=null）`,
         inReport: step.inReport,
       });
       log(
-        `[gate-all] ${step.id.padEnd(24)} BLOCKED(env) exit=${outcome.exitCode} ${(outcome.durationMs / 1000).toFixed(1)}s` +
-          `（环境不可用：不计通过，整体不得 PASS）`,
+        `[gate-all] ${step.id.padEnd(24)} BLOCKED(env) 观测 exit=${outcome.exitCode} ${(outcome.durationMs / 1000).toFixed(1)}s` +
+          `（环境不可用：不计通过、摘要记 exit=null）`,
       );
       if (watch) {
         const verdict = watch(step.id);
@@ -439,6 +442,16 @@ function main(): void {
   const buildSummary = (reportSync?: GateSummary['reportSync']): GateSummary & { auditWatch: unknown } => {
     const totals = computeTotals(records);
     const overall = computeOverall(records);
+    // r76 / S57-C1：步数口径一处派生 —— 计划来自 plan.steps（plan 由 GATE_PIPELINE_STEPS 派生），
+    // 自指步只有 report-sync 一条，入表 = 明细条数，门禁条数取明细 kind='gate'。
+    // 对外文本（区块口径行 / 简报正文 / 聊天回报）只许引用这一处，不许手写。
+    const stepCounts = {
+      planned: plan.steps.length,
+      inReport: totals.steps,
+      selfReferential: plan.steps.filter((step) => step.id === REPORT_SYNC_STEP_ID).length,
+      gates: records.filter((step) => step.kind === 'gate').length,
+      blocked: plan.steps.filter((step) => step.blocked).length,
+    };
     return {
       schemaVersion: GATE_SUMMARY_SCHEMA,
       generatedAt,
@@ -453,6 +466,7 @@ function main(): void {
       failed: overall.failed,
       blocked: overall.blocked,
       totals,
+      stepCounts,
       reportSync,
       // 运行态零写证据：开跑前基线与最终读数，命中时列出步名与增量区间
       auditWatch: {

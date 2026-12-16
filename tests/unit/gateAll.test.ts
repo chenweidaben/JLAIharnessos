@@ -92,6 +92,9 @@ function record(partial: Partial<GateStepRecord> & { id: string }): GateStepReco
 function summaryOf(steps: GateStepRecord[], overrides: Partial<GateSummary> = {}): GateSummary {
   const totals = computeTotals(steps);
   const overall = computeOverall(steps);
+  const reportSync = overrides.reportSync;
+  // r76 / S57-C1：步数口径与生产同源派生（计划 − 自指 = 入表），测试辅助函数不得自造数字
+  const selfReferential = reportSync ? 1 : 0;
   return {
     schemaVersion: GATE_SUMMARY_SCHEMA,
     generatedAt: '2026-12-15T11:35:00.000Z',
@@ -105,6 +108,13 @@ function summaryOf(steps: GateStepRecord[], overrides: Partial<GateSummary> = {}
     ok: overall.ok,
     failed: overall.failed,
     blocked: overall.blocked,
+    stepCounts: {
+      planned: totals.steps + selfReferential,
+      inReport: totals.steps,
+      selfReferential,
+      gates: steps.filter((step) => step.kind === 'gate').length,
+      blocked: steps.filter((step) => step.status === 'blocked').length,
+    },
     totals,
     ...overrides,
   };
@@ -393,6 +403,27 @@ describe('Ⅲ 执行反证：红即整体非 0 且 fail-fast', () => {
     const blocked = records.filter((item) => item.status === 'blocked').map((item) => item.id);
     expect(blocked).toEqual(['java-monolith-it', 'monolith-mvn-test', 'pg-integration']);
     expect(computeOverall(records).blocked).toEqual(blocked);
+  });
+
+  it('声明的 blockedExitCodes 命中 → status=blocked、exitCode=null（实测观测到的码只进 blockedReason，不许冒充「跑出某个码」）', () => {
+    // r76 / S57-C2 实跑暴露的缺陷：首版把观测到的 exit 码原样写进 exitCode，
+    // 摘要自校验 SUMMARY_EXIT_INVALID 立刻把这次**正确的** blocked:env 判成「假装跑过」。
+    const calls: string[] = [];
+    const records = executePlanSteps(plan, { keepGoing: false, timeoutMs: 0 }, {
+      execute: fakeRun({ pytest: 3 }, calls),
+      log: () => {},
+      logError: () => {},
+    });
+    const pytestRec = records.find((item) => item.id === 'pytest');
+    expect(pytestRec?.status).toBe('blocked');
+    expect(pytestRec?.blocked).toBe('env');
+    expect(pytestRec?.exitCode).toBeNull();
+    expect(pytestRec?.blockedReason).toContain('exit=3');
+    // 非门禁的环境阻塞不把整体拉红（但不是通过）
+    expect(computeOverall(records).ok).toBe(true);
+    expect(computeTotals(records).blocked).toBeGreaterThanOrEqual(1);
+    // 摘要自校验必须过：blocked 步 exitCode=null 是它的硬要求
+    expect(summaryCodes(summaryOf(records))).toEqual([]);
   });
 
   it('门禁被 blocked（第 9 条取不到真实区间）→ 整体不得 PASS（没跑过的门禁不算通过）', () => {

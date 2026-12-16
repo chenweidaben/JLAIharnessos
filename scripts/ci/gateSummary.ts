@@ -49,6 +49,29 @@ export interface GateSummaryTotals {
   durationMs: number;
 }
 
+/**
+ * 步数口径（r76 / S57-C1）：**唯一派生处**。
+ *
+ * 三个数字以前在三个出口上各写一个（"33 步门禁" / 摘要 `steps=32` / `GATE_PIPELINE_STEPS=33`），
+ * 读者无法判断哪个是真。这里把它们钉成一条恒等式，所有对外文字只许引用 renderGateSummaryBlock 渲染出的口径行：
+ *
+ *   planned = totals.steps + selfReferential        （自指步 = report-sync，只记在 reportSync、不进 steps）
+ *   inReport = totals.steps                          （表中行数）
+ *   gates    = 摘要里 kind='gate' 的步数              （必须等于 GATE_STEPS.length，由产出方对齐）
+ */
+export interface GateStepCounts {
+  /** 计划总步数（= 计划步骤条数，含自指步） */
+  planned: number;
+  /** 入表步数（= totals.steps） */
+  inReport: number;
+  /** 自指步数（report-sync：既不进 steps，也不进表） */
+  selfReferential: number;
+  /** 其中门禁条数（= GATE_STEPS.length） */
+  gates: number;
+  /** 计划里标为环境阻塞的步数 */
+  blocked: number;
+}
+
 export interface GateSummary {
   schemaVersion: string;
   generatedAt: string;
@@ -64,6 +87,8 @@ export interface GateSummary {
   blocked: string[];
   totals: GateSummaryTotals;
   reportSync?: GateSummaryReportSync;
+  /** 步数口径（r76/S57-C1 起必填；缺失即视为口径不明，不出简报） */
+  stepCounts?: GateStepCounts;
 }
 
 export interface SummaryProblem {
@@ -87,6 +112,8 @@ export const GATE_SUMMARY_PROBLEM_CODES = [
   'SUMMARY_FAILED_LIST_MISMATCH',
   'SUMMARY_BLOCKED_LIST_MISMATCH',
   'SUMMARY_RED_AS_GREEN',
+  'SUMMARY_STEP_COUNTS_MISSING',
+  'SUMMARY_STEP_COUNTS_MISMATCH',
 ] as const;
 
 const HEAD_RE = /^[0-9a-f]{40}$/;
@@ -201,6 +228,30 @@ export function validateGateSummary(raw: unknown): { ok: boolean; problems: Summ
   }
 
   const overall = computeOverall(steps);
+  // r76 / S57-C1：步数口径的恒等式在源头就校验 —— 计划 = 入表 + 自指，且入表 == totals.steps、门禁条数与明细相符。
+  // 缺这一段就等于允许"叙述数字"和"证据数字"各说各话。
+  const counts = summary.stepCounts;
+  if (!counts) {
+    push('SUMMARY_STEP_COUNTS_MISSING', 'stepCounts 缺失：步数口径不明（简报里的"N 步"必须有单一派生处）');
+  } else {
+    const gateSteps = steps.filter((step) => step.kind === 'gate').length;
+    const selfRef = summary.reportSync ? 1 : 0;
+    if (counts.selfReferential !== selfRef) {
+      push('SUMMARY_STEP_COUNTS_MISMATCH', `selfReferential=${counts.selfReferential} 与 reportSync 存在性（${selfRef}）不符`);
+    }
+    if (counts.inReport !== totals.steps) {
+      push('SUMMARY_STEP_COUNTS_MISMATCH', `inReport=${counts.inReport} ≠ totals.steps=${totals.steps}`);
+    }
+    if (counts.planned !== counts.inReport + counts.selfReferential) {
+      push(
+        'SUMMARY_STEP_COUNTS_MISMATCH',
+        `恒等式不成立：planned=${counts.planned} ≠ inReport=${counts.inReport} + selfReferential=${counts.selfReferential}`,
+      );
+    }
+    if (counts.gates !== gateSteps) {
+      push('SUMMARY_STEP_COUNTS_MISMATCH', `gates=${counts.gates} 与摘要里 kind='gate' 的步数 ${gateSteps} 不符`);
+    }
+  }
   // report-sync 不进 steps（避免自指环），但它的失败必须把整体拉红
   const expectedOk = overall.ok && summary.reportSync?.status !== 'fail';
   if (summary.ok !== expectedOk) {
@@ -251,6 +302,14 @@ export function renderGateSummaryBlock(
       `blocked=${summary.totals.blocked}｜skipped=${summary.totals.skipped}｜总耗时=${(summary.totals.durationMs / 1000).toFixed(1)}s｜` +
       `区间=${summary.range ?? 'n/a'}｜开始于 ${summary.generatedAt}`,
   );
+  if (summary.stepCounts) {
+    // 口径行：全项目**唯一**允许出现"步数/条数"的对外文本，简报正文与聊天回报只许引用它，不许手写
+    lines.push(
+      `步数口径：计划=${summary.stepCounts.planned}（含自指 ${summary.stepCounts.selfReferential}）` +
+        `｜入表=${summary.stepCounts.inReport}｜门禁=${summary.stepCounts.gates}条｜计划内阻塞=${summary.stepCounts.blocked}` +
+        `｜恒等式：计划−自指=入表（${summary.stepCounts.planned}−${summary.stepCounts.selfReferential}=${summary.stepCounts.inReport}）`,
+    );
+  }
   lines.push('');
   lines.push('| id | 步骤 | 结果 | exit | 耗时(ms) |');
   lines.push('| --- | --- | --- | --- | --- |');

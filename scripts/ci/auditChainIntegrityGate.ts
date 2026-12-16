@@ -255,6 +255,114 @@ function readDatabaseName(dsn: string, psqlBin: string): PsqlRead {
   return { code: typeof r.status === 'number' ? r.status : 1, out: String(r.stdout ?? '').trim() };
 }
 
+/**
+ * 只读取 audit.events 的**库里链头 hash**（seq 最大的那一行的 hash）。
+ * 为什么不从 verify-chain 报告里拿：`--full` 报告里根本没有这张表的链头
+ * （只有 `chainState`/`auditLogs` 两个都是 audit.audit_logs 的东西），r76 首次实跑被它误红过一次。
+ */
+function readEventsHeadHash(dsn: string, psqlBin: string): PsqlRead {
+  const r = spawnSync(psqlBin, ['-U', 'postgres', '-d', dsn, '-A', '-t', '-c', 'SELECT hash FROM audit.events ORDER BY seq DESC LIMIT 1'], {
+    env: { ...process.env, PGSSLMODE: 'disable', PGOPTIONS: '-c default_transaction_read_only=on' },
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return { code: typeof r.status === 'number' ? r.status : 1, out: String(r.stdout ?? '').trim() };
+}
+
+/**
+ * r76 / S57-C3：增量段的**纯判定**（可被单测喂样本）。
+ *
+ * 这里要解决的是"pass ≠ 链完好"：基线之后没有新增行时，增量段其实什么都没判，
+ * 但门禁输出上显示的是 pass。现在把它拆成两条互不掩盖的结论：
+ *  - 有新增行：判 GREEN/RED（真判）；
+ *  - 无新增行：显式 `NO_NEW_CONTENT` 标记（ok=true 但 detail 写明"不构成链完好背书"），
+ *    真实背书交给**全表复算**（见 judgeFullRecount）与 r75 的跨进程写入证据。
+ */
+export interface IncrementJudgement {
+  checks: Check[];
+  ok: boolean;
+  noNewContent: boolean;
+}
+
+export function judgeIncrementLeg(increment: Record<string, unknown> | undefined): IncrementJudgement {
+  const verdict = String(increment?.verdict ?? '');
+  const newBreaks = Number(increment?.newBreaks ?? -1);
+  const newRows = Number(increment?.newRows ?? -1);
+  const drift = Boolean((increment?.history as Record<string, unknown> | undefined)?.drift);
+  const reasons = Array.isArray(increment?.reasons) ? (increment.reasons as string[]) : [];
+  const green = verdict === 'GREEN' && newBreaks === 0 && !drift;
+  const checks: Check[] = [];
+
+  if (newRows === 0) {
+    checks.push({
+      id: 'live-no-new-content',
+      ok: true,
+      code: 'NO_NEW_CONTENT',
+      detail:
+        '增量段 newRows=0：基线之后没有新增行，**无可判定内容**—— 这段不构成"链完好"背书（真实背书见 live-full-recompute）',
+    });
+  }
+  checks.push({
+    id: 'live-increment-green',
+    ok: green,
+    code: green ? 'OK' : 'LIVE_CHAIN_RED',
+    detail: `增量 verdict=${verdict} newRows=${newRows} newBreaks=${newBreaks} drift=${drift}${reasons.length > 0 ? `｜${reasons.slice(0, 3).join(' ; ')}` : ''}`,
+  });
+  return { checks, ok: green, noNewContent: newRows === 0 };
+}
+
+/**
+ * 全表复算判定：把"这次没验到东西"换成"整链重算与登记数字逐项一致"。
+ * 只认四个登记量（行数/断点/GENESIS/自洽）+ 链头，任何一项漂移都是红（LIVE_FULL_DRIFT），
+ * 不是"复算跑通了"就算数。
+ *
+ * 链头为什么从参数传入：`verify-chain --full` 的报告里**没有** audit.events 的链头 hash
+ * （只有 `chainState`（跟踪 audit.audit_logs 的那张表）与 `auditLogs`（audit_logs 的实况）——
+ * 都不是这张表）。r76 第一次实跑就踩了这个坑：拿 `auditLogs.headHash` 去比对登记，
+ * 比出来一个 3f8f0518…，是 audit_logs 的链头，与本表无关 —— 判据当场误红。
+ * 所以链头改由本步**单独只读**从 audit.events 取（stored head），与登记逐字节比。
+ */
+export function judgeFullRecount(
+  report: Record<string, unknown> | null,
+  guard: ChainBaselineGuard,
+  storedHeadHash: string | null,
+): IncrementJudgement {
+  if (!report) {
+    return {
+      checks: [{ id: 'live-full-recompute', ok: false, code: 'LIVE_FULL_UNREADABLE', detail: '全表复算未产出可解析报告（不许当成"没问题"）' }],
+      ok: false,
+      noNewContent: false,
+    };
+  }
+  const rowCount = Number(report.rowCount ?? -1);
+  const total = report.total as Record<string, unknown> | undefined;
+  const breaks = Number(total?.breaks ?? -1);
+  const selfConsistent = Number((report.selfConsistent as Record<string, unknown> | undefined)?.total ?? -1);
+  const genesis = Number((report.genesisRestarts as Record<string, unknown> | undefined)?.total ?? -1);
+  const head = storedHeadHash ?? '';
+  const mismatches: string[] = [];
+  if (rowCount < guard.minRowCount) mismatches.push(`rowCount=${rowCount}<下限${guard.minRowCount}`);
+  if (breaks !== guard.breakpointsTotal) mismatches.push(`breaks=${breaks}≠登记${guard.breakpointsTotal}`);
+  if (genesis !== guard.genesisRestarts) mismatches.push(`genesis=${genesis}≠登记${guard.genesisRestarts}`);
+  if (selfConsistent !== guard.selfConsistentTotal) mismatches.push(`selfConsistent=${selfConsistent}≠登记${guard.selfConsistentTotal}`);
+  if (storedHeadHash === null) mismatches.push('链头读数失败（audit.events 只读取不到 head）');
+  else if (guard.headHash !== '' && head !== guard.headHash) mismatches.push(`head=${head.slice(0, 12)}…≠登记`);
+  const ok = mismatches.length === 0;
+  return {
+    checks: [
+      {
+        id: 'live-full-recompute',
+        ok,
+        code: ok ? 'OK' : 'LIVE_FULL_DRIFT',
+        detail: `全表复算 rowCount=${rowCount} breaks=${breaks} genesis=${genesis} selfConsistent=${selfConsistent} head(库里) =${head.slice(0, 12) || '（读数失败）'}…` +
+          (ok ? '｜与登记逐项一致（这才是"链与登记相符"的背书）' : `｜漂移：${mismatches.join(' ; ')}`),
+      },
+    ],
+    ok,
+    noNewContent: false,
+  };
+}
+
 /** 第 4 层：运行态段（可选；不可达即 blocked:env，绝不折算成 pass） */
 function liveChecks(guard: ChainBaselineGuard): { checks: Check[]; exitCode: number; blocked?: string } {
   const enabled = (process.env.AUDIT_CHAIN_GATE_DB ?? '').trim() === '1';
@@ -313,24 +421,47 @@ function liveChecks(guard: ChainBaselineGuard): { checks: Check[]; exitCode: num
     checks.push({ id: 'live-increment-report', ok: false, code: 'LIVE_CHAIN_UNREADABLE', detail: `verify-chain 未产出可解析报告（exit=${String(run.status)}）` });
     return { checks, exitCode: 1 };
   }
-  const increment = report.increment as Record<string, unknown> | undefined;
-  const verdict = String(increment?.verdict ?? '');
-  const newBreaks = Number(increment?.newBreaks ?? -1);
-  const newRows = Number(increment?.newRows ?? -1);
-  const drift = Boolean((increment?.history as Record<string, unknown> | undefined)?.drift);
-  const reasons = Array.isArray(increment?.reasons) ? (increment!.reasons as string[]) : [];
-  const green = verdict === 'GREEN' && newBreaks === 0 && !drift;
-  checks.push({
-    id: 'live-increment-green', ok: green, code: green ? 'OK' : 'LIVE_CHAIN_RED',
-    detail: `增量 verdict=${verdict} newRows=${newRows} newBreaks=${newBreaks} drift=${drift}${reasons.length > 0 ? `｜${reasons.slice(0, 3).join(' ; ')}` : ''}`,
-  });
+  const incrementLeg = judgeIncrementLeg(report.increment as Record<string, unknown> | undefined);
+  checks.push(...incrementLeg.checks);
+
+  // r76 / S57-C3：无新增行时，增量段什么都没判 —— 换成**全表复算**与登记数字逐项比对，
+  // 让"这次没验到东西"变成"整链重算与登记一致"，而不是靠简报文字兜。
+  let fullOk = true;
+  if (incrementLeg.noNewContent) {
+    const tmpFull = join(REPO_ROOT, 'reports', 'gate-runs', `audit-chain-full-${Date.now()}.json`);
+    const fullRun = spawnSync(
+      bunCandidates[0]!,
+      ['run', 'scripts/audit/verify-chain.ts', `--url=${dsn}`, '--full', '--no-baseline', `--json=${tmpFull}`],
+      { cwd: REPO_ROOT, encoding: 'utf8', timeout: 180_000 },
+    );
+    let fullReport: Record<string, unknown> | null = null;
+    try {
+      fullReport = JSON.parse(readFileSync(tmpFull, 'utf8')) as Record<string, unknown>;
+    } catch {
+      fullReport = null;
+    } finally {
+      try {
+        if (existsSync(tmpFull)) unlinkSync(tmpFull);
+      } catch {
+        /* 同上：清理失败不影响判定 */
+      }
+    }
+    const headRead = readEventsHeadHash(dsn, psqlBin);
+    const fullLeg = judgeFullRecount(fullReport, guard, headRead.code === 0 && headRead.out !== '' ? headRead.out : null);
+    checks.push(...fullLeg.checks);
+    fullOk = fullLeg.ok;
+    if (fullReport === null) {
+      console.log(`  [INFO] 全表复算未能产出报告（verify-chain exit=${String(fullRun.status)}），见上一条 LIVE_FULL_UNREADABLE`);
+    }
+  }
+
   // 本步零写入自证：跑完再读一次 max(seq)，必须与基线 maxSeq 相同（只追加不删，跑门禁不该动它）
   const after = readDatabaseName(dsn, psqlBin);
   checks.push({
     id: 'live-leg-read-only', ok: after.code === 0 && after.out === guard.database, code: after.code === 0 ? 'OK' : 'DB_UNREACHABLE',
     detail: `跑完后目标库仍为 ${after.out || '（读数失败）'}（本步只读）`,
   });
-  return { checks, exitCode: green ? 0 : 1 };
+  return { checks, exitCode: incrementLeg.ok && fullOk ? 0 : 1 };
 }
 
 function main(): void {
@@ -376,7 +507,11 @@ function main(): void {
   }
   console.log(
     `[audit-chain-gate] 通过：${checks.filter((c) => c.ok).length} 项判据成立` +
-      (skippedLive ? '；运行态段未开启（AUDIT_CHAIN_GATE_DB≠1，本条不替它背书）' : '；运行态段已跑且增量 GREEN'),
+      (skippedLive
+        ? '；运行态段未开启（AUDIT_CHAIN_GATE_DB≠1，本条不替它背书）'
+        : live.checks.some((check) => check.code === 'NO_NEW_CONTENT')
+          ? '；运行态段已跑：增量段 NO_NEW_CONTENT（无可判定新内容），背书来自全表复算与登记逐项一致'
+          : '；运行态段已跑且增量 GREEN'),
   );
   process.exit(0);
 }

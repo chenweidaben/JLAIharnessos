@@ -418,7 +418,7 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
 | Python 单测 | `D:\jianlan-repos\JLAIharnessos\services-python` | `.venv\Scripts\python.exe -m pytest tests/ -q` | 仓库内 `.venv` |
 | 全量编排 | 仓库根 | `bun run gate:all -- --report=<简报路径>`（等价 `bun run scripts/ci/gateAll.ts`） | Bun `C:\Users\lenovo\.bun\bin\bun.exe` |
 
-- 全量计划共 **32 步**（单一真相：`scripts/ci/ciWorkflowPolicy.ts` 的 `GATE_PIPELINE_STEPS`；计划生成与校验见 `scripts/ci/gatePlan.ts`；编排与摘要落盘见 `scripts/ci/gateAll.ts`）。
+- **步数口径（r76 / S57-C1 起，禁止再写死数字）**：计划步数、入表步数、门禁条数、计划内阻塞四个数**只在摘要区块的「步数口径」行出现**，由 `scripts/ci/gateAll.ts` 从 `GATE_PIPELINE_STEPS` 一处派生、`scripts/ci/gateSummary.ts` 渲染，并由 `validateGateSummary` 校验恒等式（计划 − 自指 = 入表）。历史记录里的「31→32」「32→33」是当轮的变更声明，不再作为当前口径；**任何文档、简报正文、聊天回报都不许手写 N 步**（简报正文由 `scripts/ci/gateSummaryReportCheck.ts` 的 `REPORT_STEP_COUNT_HARDCODED` 机检兜底）。
 - **基线变动（r72 / S53-C3，显式声明）**：`GATE_STEPS` 14 → **15**、`GATE_PIPELINE_STEPS` 31 → **32**。新增第 15 条「PG 客户端身份前置断言」（`bun run scripts/ci/pgClientTarget.ts --gate`）：扫 `.github/workflows` / `deploy` / `scripts` / `docs` / `tests` 五处，任一 `psql` / `pg_isready` 类命令缺 `-U`（或连接串无 userinfo）即失败；自带防伪绿（扫面根缺失、扫面文件数 < 2500 即红），并有常驻反证（植入一条缺 `-U` 命令必红）。
 - 其中三批因环境阻塞标 `blocked:env`，解封前不得记通过：
   - `java-monolith-it`：本机无 JDK21（monolith 集成批次要求 JDK21 运行时）；
@@ -501,3 +501,89 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
 ### 6.5 未确认项（如实登记，不编造归属）
 
 `05:11:27.542` 那条在可读记录里找不到对应命令（本轮直到 05:13 才跑首个不带 `-U` 的探针），登记为"一次性 libpq 默认身份探测，归属未确认"；不推测主人。
+---
+
+## 7. Python venv 基础解释器被清理（r76 / S57-C2）
+
+### 7.1 现象与口径（这是**环境坏了**，不是代码坏了）
+
+r75 门禁里 `pytest` 出现过一次 `exit=103`，当时的形态是：
+
+```
+python.exe: did not find executable at '...\sandbox_runtime\bases\fa694f517e5995233c80a9a8db5212c2\python\python.exe'
+```
+
+根因：`services-python/.venv/pyvenv.cfg` 的 `home` / `executable` / `command` 三项都指向一个**已被清理的 sandbox 基础目录**
+（`bases/fa694f51…`）。venv 的 `python.exe` 本身还在，但它要去找的基础解释器没了 —— 所以 pytest 一行都没跑起来。
+
+**口径（必须照此记）：**
+
+| 形态 | 正确标注 | 不许写成 |
+| --- | --- | --- |
+| 基础解释器目录被清理（上式） | `blocked:env`（`pyPytestStep.ts` exit 3，编排器 `status=blocked / blockedReason=env`） | `fail` / `tests failed` / 「代码有问题」 |
+| 解释器在但 `-m` 探测失败 | `blocked:env`（`PY_INTERPRETER_UNUSABLE`） | 同上 |
+| `.venv` 根本没建 | `blocked:env`（`PY_VENV_MISSING`） | 同上 |
+| `pyvenv.cfg` 无 `home` 行 | `blocked:env`（`PY_CFG_MALFORMED`） | 同上 |
+| 预检通过后 pytest 真失败 | `fail`（退出码原样透传，可能是 1/2，也可能是 5 = 无用例） | 不许被预检吞成 blocked |
+
+实现：`scripts/ci/pyPytestStep.ts`（预检 + 真跑两段，`judgePyEnv` / `parseVenvHome` 为纯函数，可单测）；
+策略接线：`scripts/ci/ciWorkflowPolicy.ts` 的 `pytest` 步 `run='bun run scripts/ci/pyPytestStep.ts'`、`blockedExitCodes:[3]`。
+**不允许伪造 exit 码**：预检不通过时脚本自己 `exit 3`，绝不返回 `0`，也绝不把 pytest 的失败改写成 3。
+
+### 7.2 自愈步骤（**只许用本机已有 base，禁止联网拉包**）
+
+1. 看现在的指向：
+
+```powershell
+Get-Content -LiteralPath 'D:\jianlan-repos\JLAIharnessos\services-python\.venv\pyvenv.cfg'
+```
+
+2. 在本机 sandbox 运行时目录里找一个**仍存在**的 base（判据是目录里有 `python.exe`，且版本与 `services-python/pyproject.toml` 要求相容）：
+
+```powershell
+Get-ChildItem -LiteralPath 'C:\Users\lenovo\AppData\Local\DoubaoWork\User Data\sandbox_runtime\bases' -Directory |
+  ForEach-Object { $p = Join-Path $_.FullName 'python\python.exe'; if (Test-Path -LiteralPath $p) { "$($_.Name) -> $p" } }
+```
+
+3. 备份原 cfg（逐字节），再改三处指向（`home` / `executable` / `command`）到第 2 步选中的 base：
+
+```powershell
+$cfg = 'D:\jianlan-repos\JLAIharnessos\services-python\.venv\pyvenv.cfg'
+Copy-Item -LiteralPath $cfg -Destination "$env:TEMP\_pyvenv-backup.cfg" -Force
+(Get-FileHash -LiteralPath $cfg -Algorithm SHA256).Hash   # 记录改前 sha，便于逐字节还原
+```
+
+4. 判据（三道，缺一不可）：
+
+```powershell
+& 'C:\Users\lenovo\.bun\bin\bun.exe' run scripts/ci/pyPytestStep.ts --precheck      # 必须 exit 0，打印"预检通过"
+& 'D:\jianlan-repos\JLAIharnessos\services-python\.venv\Scripts\python.exe' -V       # 必须打印 3.13.x
+& 'D:\jianlan-repos\JLAIharnessos\services-python\.venv\Scripts\python.exe' -m pytest 'D:\jianlan-repos\JLAIharnessos\services-python\tests' -q
+```
+
+- 三条都过才算解封；只要预检回 exit 3，就仍是 `blocked:env`，**不许**把「预检通过」当成「测试通过」。
+- `pyvenv.cfg` 是 gitignored 文件，不进提交；改动属本机环境修复，不构成仓库变更。
+
+### 7.3 风险：这个 base 被清理 → 立刻再红
+
+sandbox 运行时目录是**会被回收的**：`bases/<hash>/` 一旦被清理，venv 立刻退回到 7.1 的形态，pytest 再次 `blocked:env`。
+所以：
+
+- 每次门禁前 `pyPytestStep` 都会先做一次预检（`--precheck` 同款判定），**不会**把「起不来」误记成测试失败；
+- 长期解药（未做，待拍板）：把 `services-python/.venv` 重建到一个**不随 sandbox 回收**的本机解释器（如 `C:\Python314` 或 JDK 侧同口径的固定安装目录）下，或在 CI 侧用 setup-python（CI 现在就是 `cd services-python && pytest tests/ -v`，本来不依赖这个 sandbox base）；
+- **禁止**用联网 `pip install` / `python -m venv` 拉包来"修"这个 venv —— 本轮红线是零真实出网。
+
+### 7.4 反证记录（r76 实测，不是推测）
+
+| 步骤 | 动作 | 期望 | 实测 |
+| --- | --- | --- | --- |
+| 1 | 备份 `pyvenv.cfg`，记录改前 sha256 | — | `1231A92782150FC37AF4ACDFCE26782D9FAA31D6DF945881EDE2FAFDCC20BB15` |
+| 2 | 把 `home` 改成不存在的 `C:\__r76_does_not_exist__\python` | — | 已改（`executable`/`command` 未动） |
+| 3 | `bun run scripts/ci/pyPytestStep.ts --precheck` | exit **3** + `PY_BASE_CLEANED` | exit=3，打印「基础解释器目录已被清理（r75 事故同型），不是代码问题」 |
+| 4 | `bun run gate:all -- --only=typecheck-root,gate-13,lint-baseline,unit-full,pytest,report-sync` | pytest 步 `status=blocked`、`blocked=env`、`exitCode=null`，整体不因此判红 | **实测**：`pytest status=blocked exit=null blocked=env`，reason 里留痕 `观测到 exit=3`；摘要 `ok=true pass=4 fail=0 blocked=1`（pytest 未计入 pass）；末行 `未跑（blocked:env/context）：pytest`；exit=0 |
+| 5 | 逐字节还原 `pyvenv.cfg`，核对 sha256 | 回到改前 sha | **实测**：`1231A927…20BB15` → 还原后同值；随后 `--precheck` exit 0、`pyPytestStep` 真跑 `46 passed`、exit 0 |
+
+> 反证过程中的两个**真实缺陷**（都是判据/接线错，不是被测代码错），已当轮修掉：
+> ① `judgeFullRecount` 曾拿 `auditLogs.headHash`（`audit.audit_logs` 的链头）去比登记，当场误红 —— 改为单独只读取 `audit.events` 的链头；
+> ② 编排器把 blocked 步的「观测退出码」原样写进 `exitCode`，被摘要自校验 `SUMMARY_EXIT_INVALID` 判成「假装跑过」，
+> 把一次**正确的** blocked:env 打成红 —— 改为 `exitCode=null`，观测码只进 `blockedReason`。

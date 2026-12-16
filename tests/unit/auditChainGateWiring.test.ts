@@ -77,7 +77,10 @@ describe('编排器：exit 3 = blocked:env，不计通过且整体不得 PASS', 
     const gate16 = records.find((record) => record.id === 'gate-16');
     expect(gate16?.status).toBe('blocked');
     expect(gate16?.blocked).toBe('env');
-    expect(gate16?.exitCode).toBe(3);
+    // r76 / S57-C2：blocked 步的 exitCode 必须是 null（摘要校验 SUMMARY_EXIT_INVALID 的硬要求：
+    // 「没跑起来」不是「跑出某个码」）。观测到的 3 只进 blockedReason 留痕。
+    expect(gate16?.exitCode).toBeNull();
+    expect(gate16?.blockedReason).toContain('exit=3');
     const totals = computeTotals(records);
     expect(totals.pass).toBe(records.length - totals.blocked - totals.skipped - totals.fail);
     const overall = computeOverall(records);

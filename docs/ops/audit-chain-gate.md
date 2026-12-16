@@ -18,7 +18,27 @@ r73 把「seq 有两个来源」修成同源；r74 证明「同一进程写完�
 | 1. 基线守卫 | `reports/audit/chain-baseline.json` 存在、schema=`audit-chain-baseline/v1`、sha256 与登记一致、`rowCount`/`maxSeq` 不低于登记下限、`rowCount==maxSeq`、`headHash` 为 64 位 hex 且与登记一致、`breakpointsTotal`/`genesisRestarts`/`selfConsistentTotal` 与登记**逐字相等** | 离线 | `BASELINE_MISSING` / `BASELINE_TAMPERED` / `BASELINE_SHRUNK` / `BASELINE_INCONSISTENT` / `BASELINE_MALFORMED` |
 | 2. 口径棘轮 | `sealHash` 对 **2 个固定 fixture** 的输出必须等于登记值 | 离线 | `HASH_CANON_CHANGED` |
 | 3. 连续性判据棘轮 | `judgeContinuity` 三形态：正常形态三条判据全 true；事故形态 `prevLinksHead`/`prevNotGenesis`/`genesisCountOk` 必须全 false；seq 断档 `seqContinues` 必须 false。外加静态扫描：`auditEventStore.ts` 必须有 `pg_advisory_xact_lock` + 库内 `MAX(seq)+1` + 库内链头 `AS prev_hash`，且**不得**出现 `memTail` / 模块级 `lastHash`；反证脚本必须在位 | 离线 | `CONTINUITY_JUDGE_WEAKENED` / `PREV_SOURCE_NOT_DB_HEAD` |
-| 4. 运行态段 | `AUDIT_CHAIN_GATE_DB=1` 时：目标库可达、库名 = 基线登记库、增量 verdict=GREEN 且 `newBreaks=0` 且 `history.drift=false`；跑完再读一次库名（本步只读自证） | 院内库只读 | `DB_UNREACHABLE` / `DB_TARGET_MISMATCH`（→ **exit 3 blocked:env**）、`LIVE_CHAIN_RED`（→ exit 1） |
+| 4. 运行态段 | `AUDIT_CHAIN_GATE_DB=1` 时：目标库可达、库名 = 基线登记库、增量 verdict=GREEN 且 `newBreaks=0` 且 `history.drift=false`；**若 `newRows=0`（基线之后无新增行）则增量段只给 `NO_NEW_CONTENT` 标记、不构成背书，改由 `verify-chain --full --no-baseline` 全表复算与登记数字逐项比对**（`rowCount`/`breaks`/`genesis`/`selfConsistent` + 库里链头 `de66373098e4…`）；跑完再读一次库名（本步只读自证） | 院内库只读 | `DB_UNREACHABLE` / `DB_TARGET_MISMATCH`（→ **exit 3 blocked:env**）、`LIVE_CHAIN_RED` / `LIVE_FULL_DRIFT` / `LIVE_FULL_UNREADABLE`（→ exit 1） |
+
+**第 4 层的 `NO_NEW_CONTENT`（r76 / S57-C3，堵「pass ≠ 链完好」）**
+
+r75 首个运行态段的读数是 `newRows=0`：基线之后院内没再写入，增量段其实**什么都没判**，但输出上它显示 `[PASS]`。
+「这次没验到东西」被读成「链完好」，是比代码 bug 更危险的一类失真。现在拆成两条互不掩盖的结论：
+
+| 形态 | 输出 | 含义 |
+| --- | --- | --- |
+| `newRows>0` | `live-increment-green`（GREEN/RED） | 真判新增行 |
+| `newRows=0` | `live-no-new-content`（`code=NO_NEW_CONTENT`，`ok=true`，detail 明写「不构成链完好背书」）+ `live-full-recompute` | 增量段弃权；背书由**全表复算**给出 |
+| 全表复算与登记不一致 | `live-full-recompute` → `LIVE_FULL_DRIFT`，exit 1 | 整链与登记数字漂移（行数/断点/GENESIS/自洽/链头任一项） |
+| 全表复算跑不出报告 | `LIVE_FULL_UNREADABLE`，exit 1 | 不许当成「没问题」 |
+
+**链头为什么不由报告给**：`verify-chain --full` 的报告里没有 `audit.events` 的链头 hash——`report.chainState` 与
+`report.auditLogs` 都是 `audit.audit_logs` 那张表的（`chain_state` 只由 `audit.audit_logs` 的触发器推进）。
+r76 第一次实跑就踩了这个坑：拿 `auditLogs.headHash` 去比登记，比出 `3f8f0518…`，判据当场误红。
+所以链头改由本步**单独只读**从 `audit.events` 取（`SELECT hash FROM audit.events ORDER BY seq DESC LIMIT 1`），
+取不到（`null`）也算红，不许「空则跳过」。
+
+反证（真库、真报告、纯判定三连，r76 实测）：真报告 → `OK`；`total.breaks` 2150→2151 → `LIVE_FULL_DRIFT`；链头改 `deadbeef` → `LIVE_FULL_DRIFT`。
 
 ## 3. 两种「假绿」是怎么被堵住的
 

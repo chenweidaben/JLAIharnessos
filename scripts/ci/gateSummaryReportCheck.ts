@@ -40,6 +40,7 @@ export const GATE_REPORT_PROBLEM_CODES = [
   'REPORT_SUMMARY_INVALID',
   'REPORT_BLOCK_STALE',
   'REPORT_HAND_COPIED_NUMBERS',
+  'REPORT_STEP_COUNT_HARDCODED',
   'REPORT_CLAIM_CONTRADICTS_RED',
   'NO_SUMMARY',
   'NO_PATROL_REPORT',
@@ -76,6 +77,11 @@ export function latestPatrolReport(dir: string = PATROL_DIR): string | null {
 
 const SUMMARY_REF_RE = /摘要：`([^`]+)`/;
 const HAND_COPIED_RE = /\|\s*(?:第\s*\d+\s*条|gate-\d+)\s*\|[^|\n]*\|[^\n]*exit\s*=\s*0/i;
+/**
+ * r76 / S57-C1：正文里手写的"步数/条数"一律红。
+ * 允许的说法是"步数口径见摘要区块首行"，数字只许出现在区块里（单一派生处）。
+ */
+const STEP_COUNT_HARDCODE_RE = /(?:steps\s*=\s*\d+)|(?:\d+\s*步)/;
 const ALL_GREEN_RE = /全\s*PASS|全部\s*PASS|全绿|门禁全绿/;
 
 function firstDifference(expected: string, actual: string): string {
@@ -169,6 +175,13 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
     problems.push({
       code: 'REPORT_HAND_COPIED_NUMBERS',
       message: '区块外出现手抄的门禁数字（形如「第 N 条…exit=0」），数字只许来自摘要区块',
+    });
+  }
+  if (STEP_COUNT_HARDCODE_RE.test(region.outside)) {
+    const hit = STEP_COUNT_HARDCODE_RE.exec(region.outside)?.[0] ?? '';
+    problems.push({
+      code: 'REPORT_STEP_COUNT_HARDCODED',
+      message: `区块外出现手写的步数（命中「${hit}」）：步数只许由摘要区块的口径行渲染（单一派生处），正文请改成"见摘要区块步数口径行"`,
     });
   }
   if (!summary.ok && ALL_GREEN_RE.test(region.outside)) {
