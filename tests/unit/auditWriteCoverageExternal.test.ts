@@ -13,7 +13,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 import { describe, expect, it } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -207,5 +207,37 @@ describe('反证：四种"伪绿"形态必须被判红', () => {
       rmSync(withGuard, { recursive: true, force: true });
       rmSync(withoutGuard, { recursive: true, force: true });
     }
+  });
+});
+
+describe('r74：外部仓"定向校验入口 + 无全量门禁"的双向登记必须与代码同真', () => {
+  const repoAbs = JLMEDAIOS_WORK_SPEC.abs;
+  const present = repoAbs !== null && existsSync(repoAbs);
+
+  it('该仓存在时：check:audit 入口与"无全量门禁"登记必须同时成立（缺一个就红）', () => {
+    if (!present || repoAbs === null) {
+      // 仓不在本机 → 不假装判定；登记口径见 docs/ops/audit-write-coverage-cross-repo.md
+      expect(present).toBe(false);
+      return;
+    }
+    const pkg = JSON.parse(readFileSync(join(repoAbs, 'package.json'), 'utf8')) as { scripts?: Record<string, string> };
+    expect(pkg.scripts?.['check:audit']).toBeDefined();
+    expect(pkg.scripts?.['check:audit']).toContain('audit-subset-check');
+    // 入口脚本本体必须在
+    expect(existsSync(join(repoAbs, 'scripts', 'ci', 'audit-subset-check.ts'))).toBe(true);
+    // 该仓自己的边界登记必须在，且必须写明"无全量门禁"与未取得结论的既有挂起
+    const scopeDoc = join(repoAbs, 'docs', 'operations', 'audit-write-guard-scope.md');
+    expect(existsSync(scopeDoc)).toBe(true);
+    const body = readFileSync(scopeDoc, 'utf8');
+    expect(body.includes('没有全量门禁') || body.includes('无全量门禁') || body.includes('本仓门禁现状')).toBe(true);
+    expect(body).toContain('DeepSeekProvider');
+    expect(body).toContain('待用户拍板');
+    // 主仓侧也必须有自己的登记（双向，不是单边自说自话）
+    const mainDoc = join('docs', 'ops', 'audit-write-coverage-cross-repo.md');
+    expect(existsSync(mainDoc)).toBe(true);
+    const mainBody = readFileSync(mainDoc, 'utf8');
+    expect(mainBody).toContain('check:audit');
+    expect(mainBody).toContain('全量 `bun test` 未取得结论');
+    expect(mainBody).toContain('待用户拍板');
   });
 });
