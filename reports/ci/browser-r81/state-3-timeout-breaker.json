@@ -1,0 +1,83 @@
+{
+  "schema": "profile-page-browser-state/v1",
+  "round": "r81",
+  "session": "S62",
+  "state": 3,
+  "stateName": "读超时与熔断（TIMEOUT → BREAKER_OPEN → 冷却后半开恢复）",
+  "capturedAtLocal": "2026-12-16 19:27-19:34 CST",
+  "topology": {
+    "mock": "scripts/ci/profileBrowserFhirMock.ts @ 127.0.0.1:18080（P-SLOW01 延迟 30s）",
+    "bff": "bun run src/bff/server.ts @ 127.0.0.1:8080 (loopback only)",
+    "vite": "bun run dev @ 127.0.0.1:5173",
+    "patients": ["P-SLOW01（慢响应）", "P100001（正常，用于恢复对拍）"]
+  },
+  "bffRuntimeEnvDrillOnly": {
+    "PROFILE_READ_TIMEOUT_MS": "1200",
+    "PROFILE_READ_BREAKER": "on",
+    "PROFILE_READ_BREAKER_FAILURES": "3（仓库默认值，未上调/下调）",
+    "PROFILE_READ_BREAKER_COOLDOWN_MS": "8000（演练短冷却，仅本进程 env）",
+    "note": "全部为进程 env 运行时旋钮；仓库阈值、gateBaseline、既有断言零改动"
+  },
+  "subStates": [
+    {
+      "id": "3a-timeout",
+      "trigger": "断路器关闭状态下 1 次慢读（1200ms 超时）",
+      "http": {"status": 503, "toolSideDurationMs": 2382, "resourceResponseStatus": 503},
+      "alertTestId": "profile-load-error",
+      "dataReason": "SERVICE_NOT_READY",
+      "alertText": "画像加载失败 / 画像服务暂未就绪（503/50300）：请稍后重试，不降级展示缓存或历史数据。 / 服务端/网关原始信息：画像快照生成失败：画像数据源读取超时 / traceId：trc_mxq1ufn2_f99ya0 / 重 试",
+      "readable": true,
+      "retryButtonPresent": true,
+      "stackTraceOnScreen": false,
+      "sanitization": {"leakInternalCode": false, "leakBracketTag": false, "leakLoopbackUrl": false, "leakMs": false}
+    },
+    {
+      "id": "3b-retry-really-retries",
+      "trigger": "点击错误 Alert 内『重 试』按钮（页面内真实 DOM click，React handler 执行）",
+      "profileRequestsBefore": 2,
+      "profileRequestsAfter": 3,
+      "newTraceIdObserved": "trc_mxq1uruj_p58hxk（与 3a 的 trc_mxq1ufn2_f99ya0 不同，证明是新请求而非缓存重绘）",
+      "alertStillReadable": true,
+      "verdict": "PASS: 重试确实发起新读，不是无效按钮"
+    },
+    {
+      "id": "3c-breaker-open",
+      "trigger": "连续 3 次可用性失败（阈值 3）后下一次读",
+      "http": {"status": 503},
+      "dataReason": "SERVICE_NOT_READY",
+      "alertText": "画像加载失败 / 画像服务暂未就绪（503/50300）：请稍后重试，不降级展示缓存或历史数据。 / 服务端/网关原始信息：画像快照生成失败：画像读取熔断已打开（连续可用性失败 3 次）：冷却 8s 内不向数据源发起任何请求，冷却结束后半开探测 1 次；请稍后重试 / traceId：trc_mxq1v83l_4qtb26 / 重 试",
+      "readable": true,
+      "retryButtonPresent": true,
+      "sanitization": {"leakInternalCode": false, "leakBracketTag_BREAKER_OPEN": false, "leakLoopbackUrl": false, "leakMs": false},
+      "transportCard": {"requests": "请求 6 次", "timeouts": "超时 4", "evidenceEntries": [{"code": "timeout", "text": "timeout 4 次"}], "lastEvidenceCode": null},
+      "metricsCard": {"window": "窗口 4/50 次读", "success": 0, "failure": 4, "successRate": "0.0%", "byReason": "超时 4", "lastOutcome": "超时"},
+      "verdict": "PASS: 熔断态可读、可重试、方括号内部标 BREAKER_OPEN 未上屏"
+    },
+    {
+      "id": "3d-recovery-after-cooldown",
+      "trigger": "冷却 8s 结束后打开正常患者 P100001（半开探测成功）",
+      "http": {"profile": 200, "metrics": 200, "source": 200, "transport": 200},
+      "completeness": {
+        "profile-completeness-demographics": "完整",
+        "profile-completeness-diagnoses": "完整",
+        "profile-completeness-medications": "完整",
+        "profile-completeness-labs": "完整",
+        "profile-completeness-followups": "完整",
+        "profile-completeness-risk": "完整"
+      },
+      "contentFlags": {"诊断": "高血压", "用药": "氨氯地平", "化验": "肌酐", "随访": "就诊随访"},
+      "alertPresent": false,
+      "verdict": "PASS: 冷却后半开恢复，页面回正常态（证明熔断不粘死）"
+    }
+  ],
+  "browserViewportNote": "内置浏览器 BUA 视口不可用（viewport 0x0），无像素截图；证据为真实 DOM 文本断言 + performance resource 真实状态码 + BFF 日志。",
+  "logs": [
+    "reports/ci/browser-r81/bff-d.out.log",
+    "reports/ci/browser-r81/bff-d.err.log",
+    "reports/ci/browser-r81/mock-requests.jsonl"
+  ],
+  "notes": [
+    "vite dev 首屏/热更新后有 10-20s 编译期空 innerText，均以多次重读排除，判为编译期而非白屏（与 r80 同口径）。",
+    "P-SLOW01 每次页面加载只发起 1 次画像读；连续失败 3 次才开闸，故本轮用默认阈值 3（而非 r80 演练的 1）以便区分 3a 与 3c。"
+  ]
+}

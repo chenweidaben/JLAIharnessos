@@ -1,0 +1,34 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "available": true,
+    "reason": null,
+    "window": {
+      "requests": 10,
+      "hops": 0,
+      "status429": 0,
+      "status5xx": 0,
+      "timeouts": 6,
+      "redirectRejected": 0,
+      "bodyTooLarge": 0,
+      "responseBytes": 5410,
+      "lastErrorCode": "PROFILE_READ_TIMEOUT",
+      "lastRequestAt": "2026-12-16T11:34:27.45Z"
+    },
+    "breakerOpen": false,
+    "breakerOpenedAt": null,
+    "breakerOpenCount": 2,
+    "breakerHalfOpenSuccess": 1,
+    "lastOperationOutcomeCode": null,
+    "evidenceBuckets": {
+      "codes": {
+        "timeout": 6
+      },
+      "keyCount": 1,
+      "otherCount": 0
+    }
+  },
+  "timestamp": "2026-12-16T11:34:49.896Z",
+  "traceId": "trc_mxq1zmso_pnjt7m"
+}

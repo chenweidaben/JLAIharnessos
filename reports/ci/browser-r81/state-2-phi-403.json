@@ -1,0 +1,64 @@
+{
+  "schema": "profile-page-browser-state/v1",
+  "round": "r81",
+  "session": "S62",
+  "state": 2,
+  "stateName": "PHI 收窄拒绝（403）",
+  "capturedAtLocal": "2026-12-16 19:35 CST",
+  "capturedAtUtc": "2026-12-16T11:35:23Z",
+  "topology": {
+    "mock": "scripts/ci/profileBrowserFhirMock.ts @ 127.0.0.1:18080",
+    "bff": "bun run src/bff/server.ts @ 127.0.0.1:8080 (loopback only)",
+    "vite": "bun run dev @ 127.0.0.1:5173 (VITE_PROXY_TARGET=http://127.0.0.1:8080)",
+    "browser": "内置浏览器 bib（omni_device_use）",
+    "patientRef": "P100001"
+  },
+  "bffRuntimeEnvDrillOnly": {
+    "MEDMUSE_PROFILE_PHI_NARROWING": "step-up-confirm",
+    "PROFILE_READ_TIMEOUT_MS": "3000",
+    "PROFILE_READ_BREAKER": "off",
+    "note": "本进程 env 专用演练旋钮，未改动仓库默认值/阈值/gateBaseline"
+  },
+  "directServerReading": {
+    "request": "GET /api/v1/patient-profile/P100001 (Bearer admin demo JWT)",
+    "status": 403,
+    "body": {
+      "code": 40300,
+      "message": "PHI 收窄拒绝[step-up-confirm]：缺少读前二次确认（票据面未实现前一律拒绝）"
+    }
+  },
+  "browserReadings": {
+    "url": "http://127.0.0.1:5173/patient-profile/P100001",
+    "httpStatusPerEndpoint": {
+      "/api/v1/patient-profile/P100001": 403,
+      "/api/v1/patient-profile/metrics": 403,
+      "/api/v1/patient-profile/source": 403,
+      "/api/v1/patient-profile/transport": 403,
+      "sourceOfTruth": "performance.getEntriesByType('resource').responseStatus（真实 HTTP 状态，非打桩）"
+    },
+    "alertTestId": "profile-load-error",
+    "dataReason": "PERMISSION_DENIED",
+    "alertText": "画像加载失败 / 权限不足或会话已失效（patient_profile:read 未授予）：无权查看该患者画像，请确认权限后重试。 / 服务端/网关原始信息：PHI 收窄拒绝：缺少读前二次确认（票据面未实现前一律拒绝） / traceId：trc_mxq20uk1_skzfby / 重 试",
+    "readable": true,
+    "retryButtonPresent": true,
+    "retryButtonText": "重 试",
+    "stackTraceOnScreen": false,
+    "blankWhiteScreen": false,
+    "bodyInnerTextLen": 1433,
+    "completenessNodesRendered": 0,
+    "sanitization": {
+      "leakStepUpTag": false,
+      "leakBracketInternalTag": false,
+      "leakCode40300": false,
+      "leakLoopbackUrl": false,
+      "basis": "ProfileSourceTransportCard/HealthProfilePanel 走 sanitizeProfileServerMessage()；[step-up-confirm] 方括号内部标与 40300 未上屏"
+    }
+  },
+  "verdict": "PASS: 403 页面可读、非白屏、无堆栈、有可重试入口、内部标未泄漏",
+  "browserViewportNote": "该环境内置浏览器 BUA 视口恒不可用（viewport 0x0）。screenshot() 报 'BUA page viewport is unavailable'，按 AX index 点击与 tab.url() 报 'AhaBUA snapshot failed: 1'。故本证据全部为 tab.evaluate/tab.getPageText 的真实 DOM 断言 + performance resource 真实状态码 + BFF/mock 日志，无像素截图；交互用页面内真实 DOM 事件派发（React 真实 handler 执行）。",
+  "logs": [
+    "reports/ci/browser-r81/bff-e.out.log",
+    "reports/ci/browser-r81/bff-e.err.log",
+    "reports/ci/browser-r81/mock-requests.jsonl"
+  ]
+}

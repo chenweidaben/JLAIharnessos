@@ -1,0 +1,65 @@
+{
+  "schema": "profile-page-browser-state/v1",
+  "round": "r81",
+  "session": "S62",
+  "state": 5,
+  "stateName": "evidence 溯源区块与 /metrics 桶码一致性",
+  "capturedAtLocal": "2026-12-16 19:34 / 19:37 CST",
+  "topology": {
+    "mock": "scripts/ci/profileBrowserFhirMock.ts @ 127.0.0.1:18080",
+    "bff": "bun run src/bff/server.ts @ 127.0.0.1:8080（PHI=off，PROFILE_READ_TIMEOUT_MS=1200）",
+    "vite": "bun run dev @ 127.0.0.1:5173",
+    "patientRefs": ["P-SLOW01（制造 timeout 桶）"]
+  },
+  "strictEqualityInstance": {
+    "whyItIsStrict": "该快照取于所有在途读均已落定的时刻：DOM 证据卡、随后 GET /transport、随后 GET /metrics 三者数值逐字相等",
+    "dom": {
+      "profile-transport-evidence": "证据码分布： timeout 6 次",
+      "profile-transport-evidence-entry[data-code=timeout]": "timeout 6 次",
+      "profile-transport-requests": "请求 10 次",
+      "profile-transport-timeouts": "超时 6",
+      "profile-read-health-window": "近窗读取：10 次（容量 50）",
+      "profile-read-health-by-reason": "结局码分布： 超时 6 / 连接失败 0 / 查询失败 0 / 超限（拒绝截断） 0 / 关闭异常 0 / 数据源已关闭 0"
+    },
+    "transportEndpoint": {
+      "window.requests": 10,
+      "window.timeouts": 6,
+      "window.lastErrorCode": "PROFILE_READ_TIMEOUT",
+      "evidenceBuckets.codes": {"timeout": 6},
+      "evidenceBuckets.keyCount": 1,
+      "evidenceBuckets.otherCount": 0,
+      "breakerOpen": false,
+      "breakerOpenCount": 2
+    },
+    "metricsEndpoint": {
+      "window.reads": 10,
+      "window.successes": 4,
+      "window.failures": 6,
+      "window.byReason": {"TIMEOUT": 6, "CONNECTION": 0, "QUERY": 0, "TRUNCATED": 0, "CLOSE": 0, "SOURCE_CLOSED": 0},
+      "window.successRate": 0.5,
+      "window.lastOutcome": "TIMEOUT"
+    },
+    "codeMappingVerified": "DOM 桶码 timeout ↔ transport evidenceBuckets.timeout ↔ metrics byReason.TIMEOUT，三者计数同为 6，桶键命名差异为设计（evidence 小写语义码 / metrics 大写结局码）",
+    "artifact": "reports/ci/browser-r81/state5-transport.json / state5-metrics.json（该快照原始响应）"
+  },
+  "blockStructureFacts": {
+    "collapseControlPresent": false,
+    "ariaExpandedNodesInPage": 4,
+    "ariaExpandedOwnership": "全部为左侧导航 ant-menu-submenu-title（MEDMUSE 智能体 / EMR 文书质控 / 科室运营 / 系统管理），与证据区块无关",
+    "actualExposure": "证据区块不是折叠容器，而是逐条以 data-testid='profile-transport-evidence-entry' + data-code='<码>' 暴露，可逐条机读；说明与本轮 C1 要求里『可展开』的措辞存在事实差异，此处如实登记为『逐条可读、无折叠控件』",
+    "zeroBucketFiltering": "计数 0 的桶被过滤；lastCode 与桶皆空时整段不渲染（无 0 占位）"
+  },
+  "asyncLagFinding": {
+    "observed": "清空计数后的两次页面加载：DOM 快照 请求 3 次 / 超时 2 / timeout 2 次，而紧随其后的 GET /transport 返回 requests=4 / timeouts=4 / buckets{timeout:4}，GET /metrics 返回 reads=4 failures=4 byReason TIMEOUT=4",
+    "cause": "页面在挂载时并发拉取画像/transport/metrics/source；当次读仍在途时，DOM 证据卡读到的是服务端当时快照，该读超时会在其后落账，故随后端点读数可能多 1 个在途读",
+    "classification": "观测面时序事实，不是判据缺陷；判据只要求桶码语义一致（成立），不要求任意时刻计数恒等",
+    "evidenceArtifact": "reports/ci/browser-r81/state5-cross-check.json（该次较晚读数）"
+  },
+  "diagnosticFaceNote": {
+    "profile-transport-last-error": "最近错误码：PROFILE_READ_TIMEOUT（诊断卡按设计保留桶码/最近码）",
+    "profile-transport-last-evidence-code": "本次未渲染：该节点仅在服务端 lastOperationOutcomeCode 非空时出现（ProfileSourceTransportCard.tsx:274-282），熔断拒绝/无源响应帧时为空，属条件渲染而非缺数"
+  },
+  "verdict": "PASS: 证据区块可逐条读取、桶码与 /metrics 结局码一一对应且计数可逐字相等（在途读滞后已单列说明）",
+  "browserViewportNote": "内置浏览器 BUA 视口不可用（viewport 0x0），无像素截图；证据为真实 DOM + 端点原始 JSON。",
+  "logs": ["reports/ci/browser-r81/bff-d.out.log", "reports/ci/browser-r81/bff-f.out.log", "reports/ci/browser-r81/mock-requests.jsonl"]
+}

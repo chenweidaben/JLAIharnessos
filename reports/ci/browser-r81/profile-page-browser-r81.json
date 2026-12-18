@@ -1,0 +1,97 @@
+{
+  "schema": "profile-page-browser-suite/v1",
+  "round": "r81",
+  "session": "S62",
+  "task": "C1 前端画像页（web/src/pages/patient-profile/index.tsx）真浏览器五态验收",
+  "generatedAtLocal": "2026-12-16 19:40 CST",
+  "runtime": {
+    "repo": "D:\\jianlan-repos\\JLAIharnessos",
+    "branch": "consult-agent-m86",
+    "startHead": "a347eb1092410c5ae716566e8756812bb74674ca",
+    "topology": "mock(127.0.0.1:18080) → BFF(bun src/bff/server.ts, 127.0.0.1:8080) → vite dev(127.0.0.1:5173) → 内置浏览器 bib",
+    "loopbackOnly": true,
+    "externalNetwork": "0（全部 127.0.0.1）",
+    "inHouseDbWrites": "0（DATABASE_URL='' + AUDIT_STORE=memory + WORM/AUDIT 目录指向 TEMP）"
+  },
+  "states": [
+    {
+      "state": 1,
+      "name": "正常有数据",
+      "artifact": "reports/ci/browser-r81/state-1-normal.json",
+      "status": "PASS",
+      "keyReadings": "四端点 200；六维 completeness 全『完整』；诊断 38341003 高血压/起病 2024-03-10/active；用药 氨氯地平 387135004/2024-03-11；检验 肌酐 2160-0/88 umol/L/2024-03-12T08:30:00Z；随访 就诊随访/2024-03-12T09:00:00Z/finished；风险 中危 medium/RiskAssessment:moderate；transport 请求 4/hops 0/超时 0/响应字节 5392；/metrics 窗口 3/50 成功 3 失败 0 100.0%；无 missing 时 provenance 与 evidence 整段不渲染（无 0 占位）"
+    },
+    {
+      "state": 2,
+      "name": "PHI 收窄拒绝（403）",
+      "artifact": "reports/ci/browser-r81/state-2-phi-403.json",
+      "status": "PASS",
+      "keyReadings": "MEDMUSE_PROFILE_PHI_NARROWING=step-up-confirm；直连 403 {code:40300}；浏览器四端点全 403；data-reason=PERMISSION_DENIED；Alert 可读含『重 试』；无堆栈、非白屏（bodyInnerTextLen 1433）；[step-up-confirm]/40300/loopback 全部未上屏"
+    },
+    {
+      "state": 3,
+      "name": "读超时与熔断（含重试与恢复）",
+      "artifact": "reports/ci/browser-r81/state-3-timeout-breaker.json",
+      "status": "PASS",
+      "keyReadings": "3a 单次慢读 503/1200ms→Alert『画像数据源读取超时』（[TIMEOUT] 标已脱敏）；3b 点『重 试』画像请求 2→3 且 traceId 变更（真重试）；3c 连续 3 次失败后 503『画像读取熔断已打开（连续可用性失败 3 次）』；transport 超时 4、evidence timeout 4；3d 冷却 8s 后 P100001 四端点 200、六维全『完整』（半开恢复）"
+    },
+    {
+      "state": 4,
+      "name": "无时区时间串被拒后展示（partial）",
+      "artifact": "reports/ci/browser-r81/state-4-tz-partial.json",
+      "status": "PASS",
+      "keyReadings": "P-TZ001 四端点 200；诊断维『部分缺失』；缺项行原文『诊断：字段格式无效（INVALID_FIELD） · 明细 datetime-without-timezone:onsetDate』；字段来源卡出现『证据桶 诊断 原因 INVALID_FIELD』；无静默空白维"
+    },
+    {
+      "state": 5,
+      "name": "evidence 溯源与 /metrics 桶码一致",
+      "artifact": "reports/ci/browser-r81/state-5-evidence.json",
+      "status": "PASS",
+      "keyReadings": "严格相等快照：DOM『timeout 6 次』/请求 10/超时 6 ↔ /transport requests 10 timeouts 6 evidenceBuckets{timeout:6} ↔ /metrics reads 10 failures 6 byReason{TIMEOUT:6}；证据区块无折叠控件，逐条 data-testid+data-code 暴露（附在途读滞后的时序说明与一次滞后实例）"
+    }
+  ],
+  "defectsFoundAndFixedThisRound": [
+    {
+      "id": "r81-C1-F1",
+      "summary": "web/src/api/healthProfile.ts 6 处 path 自带 /api/v1，与 client.buildUrl 的 API_BASE_URL 叠加成 /api/v1/api/v1/... 恒 404，并被 profileFailureFromError 误归 NO_ENTRIES（『路由不存在』显示成『该患者暂无画像条目』）",
+      "fix": "仅改该文件 6 处 path 去掉重复前缀；未改任何测试断言",
+      "proof": "修复前四端点 404→修复后四端点 200、六维『完整』（见 state-1-normal.json defectFoundBeforeFix）"
+    },
+    {
+      "id": "r81-C1-F2",
+      "summary": "错误态把 failure.message 原文上屏，泄漏 [BREAKER_OPEN]/[step-up-confirm]/PROFILE_READ_TIMEOUT/http://127.0.0.1:18080/1200ms",
+      "fix": "新增唯一脱敏入口 sanitizeProfileServerMessage()（去内部码、方括号标、http(s) URL、Nms、折叠空白、限长 120、纯符号→空），在 HealthProfilePanel / ProfileReadHealthCard / ProfileSourceTransportCard 三处调用；failure.message 原文与 traceId 仍留在内存供运维按 traceId 定位",
+      "proof": "状态②③ 的 leak 检查 internalCode/brackets/loopback/ms 全 false；新增单测 web/src/api/__tests__/profileServerMessageSanitize.test.ts 6 例"
+    }
+  ],
+  "sameClassNotFixedInThisRound": [
+    "web/src/pages/patient-profile/report-v2/index.tsx:49 与 web/src/pages/patient-profile-v3/report/index.tsx:49 同样自带 /api/v1 前缀（不同页面，本轮范围外，登记未修）",
+    "profileFailureFromError 把任意 404 归 NO_ENTRIES（『路由不存在』与『无条目』不可分），收紧需改既有单测断言 → 未改，登记待拍板"
+  ],
+  "faceDecision": {
+    "diagnosticCards": "保留桶码与最近错误码（timeout 桶、PROFILE_READ_TIMEOUT），因 C1-⑤ 要求 evidence 桶码可见并与 /metrics 一致",
+    "userVisibleAlert": "一律不出现内部码/内部地址/内部耗时原文",
+    "rationale": "有意的分面，不是漏改"
+  },
+  "browserCapabilityLimits": {
+    "viewportNote": "内置浏览器 BUA 视口恒不可用（viewport 0x0）：screenshot() 报 'BUA page viewport is unavailable'；按 AX index 点击与 tab.url() 报 'AhaBUA snapshot failed: 1'。故全部证据为 tab.evaluate 真实 DOM 断言 + performance.getEntriesByType('resource') 真实 HTTP 状态 + BFF/mock 日志；无像素截图；交互用页面内真实 DOM 事件派发（React 真实 handler 执行）。",
+    "viteCompileLag": "vite dev 首屏/热更新时间有 10-20s 编译期空 innerText，均经多次重读排除，按编译期处理而非白屏"
+  },
+  "logsDir": "reports/ci/browser-r81/",
+  "logFiles": [
+    "mock.out.log", "mock.err.log", "mock-requests.jsonl",
+    "bff-a.out.log", "bff-a.err.log",
+    "bff-b.out.log", "bff-b.err.log",
+    "bff-c.out.log", "bff-c.err.log",
+    "bff-d.out.log", "bff-d.err.log",
+    "bff-e.out.log", "bff-e.err.log",
+    "bff-f.out.log", "bff-f.err.log",
+    "vite.out.log", "vite.err.log"
+  ],
+  "honesty": [
+    "五态全部在本轮真浏览器中实跑采集，未复用 r80 读数",
+    "无像素截图（环境能力限制已声明），全部为 DOM/HTTP 层实证",
+    "state-5 的『可展开』措辞与实测（无折叠控件、逐条暴露）差异已显式登记",
+    "在途读导致的一次数值滞后已显式登记，未粉饰为恒等"
+  ]
+}

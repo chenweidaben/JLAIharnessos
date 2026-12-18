@@ -1,0 +1,96 @@
+{
+  "state": "1-normal",
+  "title": "正常有数据：患者标识 / 六维 completeness / 诊断·用药·化验·随访 全部可见",
+  "capturedAt": "2026-12-16T19:22:19+08:00",
+  "browser": {
+    "engine": "built-in browser (bib) / chromium",
+    "url": "http://127.0.0.1:5173/patient-profile/P100001",
+    "viewportNote": "BUA 视口不可用（viewport 0x0，screenshot 与 AX snapshot 均报 unavailable），本轮交互与断言改用页面内真实 DOM（React 真实事件处理器），断言对象仍是真实 DOM 文本 + 真实 HTTP 请求记录 + BFF/mock 日志，未使用任何 mock 前端数据"
+  },
+  "topology": {
+    "web": "vite dev 127.0.0.1:5173（VITE_PROXY_TARGET=http://127.0.0.1:8080）",
+    "bff": "bun run src/bff/server.ts @127.0.0.1:8080（DEMO_MODE=1、HEALTH_PROFILE_SOURCE=fhir-gateway、MEDMUSE_PROFILE_PHI_NARROWING=off、PROFILE_READ_BREAKER=off）",
+    "mockFhir": "scripts/ci/profileBrowserFhirMock.ts @127.0.0.1:18080（患者 P100001 正常 Bundle）",
+    "auth": "POST /api/v1/auth/demo-login {role:admin} → 真实 HS256 JWT（2h），权限含 *"
+  },
+  "observations": {
+    "loadError": false,
+    "hasSnapshotTitle": true,
+    "patientRefLineInSnapshot": "患者引用：Patient/P100001 · 快照口径时点：2026-12-16T11:22:19.798Z · 契约版本：v1 · 数据源：fhir-gateway",
+    "completeness": {
+      "demographics": "完整",
+      "diagnoses": "完整",
+      "medications": "完整",
+      "labs": "完整",
+      "followups": "完整",
+      "risk": "完整"
+    },
+    "dimensionsVisible": ["人口学", "诊断", "用药", "检验", "随访", "风险分层"],
+    "content": {
+      "diagnosis": "高血压 / 编码 38341003 / 起病 2024-03-10 / active",
+      "medication": "氨氯地平 / 编码 387135004 / authoredOn 2024-03-11",
+      "lab": "肌酐 / 编码 2160-0 / 88 umol/L / 2024-03-12T08:30:00Z",
+      "followup": "就诊随访 / 计划时点 2024-03-12T09:00:00Z / finished",
+      "risk": "中危（medium）/ 依据 RiskAssessment:moderate"
+    },
+    "transportCard": {
+      "available": true,
+      "requests": "请求 4 次",
+      "hops": "分页跳数 0",
+      "timeouts": "超时 0",
+      "responseBytes": 5392,
+      "evidenceSegmentRendered": false,
+      "reason": "lastOperationOutcomeCode 为 null 且分桶为空 → 证据段整段不渲染（设计如此，不出 0 次占位）"
+    },
+    "sourceCard": {
+      "kind": "数据源：FHIR 网关（fhir-gateway）",
+      "configured": "已配置",
+      "servingReads": "正在承载读流量",
+      "writePolicy": "只读",
+      "baseOrigin": "http://127.0.0.1:18080",
+      "token": "已配置（仅呈现有无，不回显原文）"
+    },
+    "metricsCard": {
+      "windowReads": "3 次 / 容量 50",
+      "successFailure": "成功 3 / 失败 0",
+      "successRate": "100.0%"
+    }
+  },
+  "apiCalls": [
+    { "url": "/api/v1/patient-profile/P100001", "status": 200, "durMs": 10 },
+    { "url": "/api/v1/patient-profile/metrics", "status": 200, "durMs": 8 },
+    { "url": "/api/v1/patient-profile/source", "status": 200, "durMs": 11 },
+    { "url": "/api/v1/patient-profile/transport", "status": 200, "durMs": 11 }
+  ],
+  "defectFoundBeforeFix": {
+    "id": "r81-C1-F1",
+    "symptom": "首次真浏览器打开即失败：页面显示「画像加载失败 / 该患者暂无可用画像条目（NO_ENTRIES）」",
+    "rootCause": "web/src/api/healthProfile.ts 的 6 处 path 自带 `/api/v1` 前缀，而 client.buildUrl 已统一拼 API_BASE_URL(默认 `/api/v1`) → 实际请求 `/api/v1/api/v1/patient-profile/...` 恒 404；404 又被 profileFailureFromError 归为 NO_ENTRIES，于是把「路由不存在」显示成「该患者暂无条目」",
+    "evidenceBeforeFix": {
+      "requestUrls": [
+        "/api/v1/api/v1/patient-profile/P100001 → 404",
+        "/api/v1/api/v1/patient-profile/metrics → 404",
+        "/api/v1/api/v1/patient-profile/source → 404",
+        "/api/v1/api/v1/patient-profile/transport → 404"
+      ],
+      "alertReason": "NO_ENTRIES",
+      "alertText": "该患者暂无可用画像条目（NO_ENTRIES）：服务端未返回任何条目，前端不以空对象兜底渲染。 服务端/网关原始信息：路由不存在："
+    },
+    "fix": "只改 web/src/api/healthProfile.ts：6 处 path 去掉 `/api/v1` 重复前缀，版本前缀回归 config.API_BASE_URL 单一来源（与其余 api 模块同口径）；未改任何测试断言",
+    "evidenceAfterFix": {
+      "requestUrls": [
+        "/api/v1/patient-profile/P100001 → 200",
+        "/api/v1/patient-profile/metrics → 200",
+        "/api/v1/patient-profile/source → 200",
+        "/api/v1/patient-profile/transport → 200"
+      ],
+      "loadError": false,
+      "completenessAllPresent": true
+    },
+    "whyNeverCaught": "既有 PatientProfilePage 测试全部用 vitest 打桩（mock @/api/healthProfile 或 msw），URL 从未被真实 executor 拼装过 → 只验了函数、没验页面"
+  },
+  "sameClassNotFixedInThisRound": [
+    "web/src/pages/patient-profile/report-v2/index.tsx:49 与 web/src/pages/patient-profile-v3/report/index.tsx:49 同带 `/api/v1` 前缀 → 同类双前缀缺陷；属其他页面，本轮范围只到画像页，登记未修",
+    "profileFailureFromError 把任意 404 一律归 NO_ENTRIES（含「路由不存在」）；收紧需改既有单测断言，本轮不改，登记为口径待拍板"
+  ]
+}

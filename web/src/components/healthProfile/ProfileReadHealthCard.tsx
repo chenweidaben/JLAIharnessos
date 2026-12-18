@@ -15,7 +15,7 @@
 import { Alert, Card, Space, Spin, Typography } from 'antd';
 
 import type { ProfileReadMetricsReport, ProfileReadOutcome } from '@/api/healthProfile';
-import { PROFILE_FAILURE_TEXT } from '@/api/healthProfile';
+import { PROFILE_FAILURE_TEXT, sanitizeProfileServerMessage } from '@/api/healthProfile';
 import { formatPercent, formatTime } from '@/utils/format';
 
 const { Text } = Typography;
@@ -77,7 +77,12 @@ export default function ProfileReadHealthCard({ result, loading = false }: Profi
             showIcon
             data-testid="profile-read-health-not-ready"
             message={result.reason === 'SERVICE_NOT_READY' ? '画像服务未就绪' : '读路径健康度不可用'}
-            description={`${PROFILE_FAILURE_TEXT[result.reason]}${result.message === PROFILE_FAILURE_TEXT[result.reason] ? '' : `（服务端原始信息：${result.message}）`}`}
+            description={`${PROFILE_FAILURE_TEXT[result.reason]}${(() => {
+              const shown = sanitizeProfileServerMessage(result.message);
+              return shown === '' || shown === PROFILE_FAILURE_TEXT[result.reason]
+                ? ''
+                : `（服务端原始信息：${shown}）`;
+            })()}`}
           />
         ) : result.report.available === false || result.report.window === null ? (
           <Alert

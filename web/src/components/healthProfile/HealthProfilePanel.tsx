@@ -25,7 +25,11 @@ import type {
   ProfileFailure,
   ProfileMissingCode,
 } from '@/api/healthProfile';
-import { loadPatientProfile, PROFILE_FAILURE_TEXT } from '@/api/healthProfile';
+import {
+  loadPatientProfile,
+  PROFILE_FAILURE_TEXT,
+  sanitizeProfileServerMessage,
+} from '@/api/healthProfile';
 import { PROFILE_LABEL_RENDER_MAP } from './profileLabelKeys';
 import { buildEvidenceBucketProvenance } from './profileEvidenceProvenanceView';
 
@@ -500,6 +504,8 @@ export default function HealthProfilePanel({
 
   if (failure !== null || payload === null) {
     const reason = failure?.reason ?? 'UNKNOWN';
+    // r81/S62-C1：用户可见位置只放**脱敏后**的服务端原始信息；原文与 traceId 仍留给运维按 traceId 定位
+    const shownServerMessage = failure === null ? '' : sanitizeProfileServerMessage(failure.message);
     return (
       <div style={{ padding: 16 }}>
         <Alert
@@ -511,8 +517,8 @@ export default function HealthProfilePanel({
           description={
             <Space direction="vertical" size={2}>
               <Text>{PROFILE_FAILURE_TEXT[reason]}</Text>
-              {failure?.message !== undefined && (
-                <Text type="secondary">服务端/网关原始信息：{failure.message}</Text>
+              {shownServerMessage !== '' && (
+                <Text type="secondary">服务端/网关原始信息：{shownServerMessage}</Text>
               )}
               {failure?.traceId !== undefined && <Text type="secondary">traceId：{failure.traceId}</Text>}
             </Space>

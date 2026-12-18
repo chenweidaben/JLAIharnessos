@@ -148,7 +148,14 @@ export interface PatientProfileReadQuery {
   lookbackDays?: number;
 }
 
-/** 读取患者维度只读画像快照（服务端已做权限码与契约自检） */
+/**
+ * 读取患者维度只读画像快照（服务端已做权限码与契约自检）
+ *
+ * r81/S62-C1 根因修复：本模块此前把 `/api/v1` 写进了 path，而 `client.buildUrl` 已统一拼
+ * `API_BASE_URL`（默认 `/api/v1`）→ 真浏览器下实际请求变成 `/api/v1/api/v1/...` 恒 404，
+ * 页面把 404 归成 NO_ENTRIES（"该患者暂无条目"）。现按其余 api 模块同一口径只写资源路径，
+ * 版本前缀**只在 `config.API_BASE_URL` 单一来源**出现。
+ */
 export function getPatientProfile(
   patientRef: string,
   signal?: AbortSignal,
@@ -159,7 +166,7 @@ export function getPatientProfile(
   if (query?.lookbackDays !== undefined) search.set('lookbackDays', String(query.lookbackDays));
   const suffix = search.size === 0 ? '' : `?${search.toString()}`;
   return get<PatientProfileResponse>(
-    `/api/v1/patient-profile/${encodeURIComponent(patientRef)}${suffix}`,
+    `/patient-profile/${encodeURIComponent(patientRef)}${suffix}`,
     undefined,
     signal,
   );
@@ -167,7 +174,7 @@ export function getPatientProfile(
 
 /** 契约探针（不需要患者数据；用于前端自检契约字段集是否与后端一致） */
 export function getProfileContract(signal?: AbortSignal): Promise<ProfileContractEnvelope> {
-  return get<ProfileContractEnvelope>('/api/v1/patient-profile/contract', undefined, signal);
+  return get<ProfileContractEnvelope>('/patient-profile/contract', undefined, signal);
 }
 
 // ---------------------------------------------------------------------------
@@ -208,7 +215,7 @@ export interface ProfileReadMetricsReport {
 
 /** 读健康度端点（权限同 `patient_profile:read`） */
 export function getProfileReadMetrics(signal?: AbortSignal): Promise<ProfileReadMetricsReport> {
-  return get<ProfileReadMetricsReport>('/api/v1/patient-profile/metrics', undefined, signal);
+  return get<ProfileReadMetricsReport>('/patient-profile/metrics', undefined, signal);
 }
 
 export type ProfileMetricsLoadResult = { ok: true; report: ProfileReadMetricsReport } | ProfileFailure;
@@ -239,7 +246,7 @@ export type ProfileSourceTransportView = 'none' | 'pg-readonly' | 'http-fhir';
 export type ProfileSourceAuthModeView = 'none' | 'bearer-token';
 
 /**
- * `GET /api/v1/patient-profile/source` 的只读视图。
+ * `GET /patient-profile/source` 的只读视图。
  * `baseOrigin` 由服务端裁成 `protocol//host:port`（无 userinfo/查询/片段/路径）；
  * `tokenPresent` 只报「有没有」，本类型里没有、也不允许出现令牌原文任何位置。
  */
@@ -276,7 +283,7 @@ export interface ProfileFhirTransportWindow {
   lastRequestAt: string | null;
 }
 
-/** `GET /api/v1/patient-profile/transport` 的报告（不可用时 window 恒为 null） */
+/** `GET /patient-profile/transport` 的报告（不可用时 window 恒为 null） */
 export interface ProfileFhirTransportReport {
   available: boolean;
   reason: ProfileFhirTransportUnavailableReason | null;
@@ -313,12 +320,12 @@ export type ProfileTransportLoadResult = { ok: true; report: ProfileFhirTranspor
 
 /** 数据源 descriptor 端点（权限同 `patient_profile:read`） */
 export function getProfileSourceDescriptor(signal?: AbortSignal): Promise<ProfileSourceDescriptorView> {
-  return get<ProfileSourceDescriptorView>('/api/v1/patient-profile/source', undefined, signal);
+  return get<ProfileSourceDescriptorView>('/patient-profile/source', undefined, signal);
 }
 
 /** FHIR 传输可观测端点（权限同 `patient_profile:read`） */
 export function getProfileFhirTransport(signal?: AbortSignal): Promise<ProfileFhirTransportReport> {
-  return get<ProfileFhirTransportReport>('/api/v1/patient-profile/transport', undefined, signal);
+  return get<ProfileFhirTransportReport>('/patient-profile/transport', undefined, signal);
 }
 
 /** 数据源 descriptor 的唯一加载入口：失败按画像同一套失败语义归类，调用方不得渲染假零。 */
@@ -364,6 +371,35 @@ export interface ProfileFailure {
 }
 
 export type ProfileLoadResult = { ok: true; payload: PatientProfileResponse } | ProfileFailure;
+
+/** 服务端原始信息在**用户可见位置**的最大展示长度（超出截断，避免整段内部日志上屏） */
+export const PROFILE_SERVER_MESSAGE_DISPLAY_MAX = 120;
+
+/**
+ * r81/S62-C1：服务端原始信息的**展示层脱敏**（唯一入口，三处调用同一实现）。
+ *
+ * 依据用户口径「错误态文案可读、不显示内部码原文」：
+ *  - 去掉内部错误码（`PROFILE_READ_TIMEOUT` 等 `PROFILE_READ_*` 常量）；
+ *  - 去掉方括号内的内部标签（`[TIMEOUT]` / `[BREAKER_OPEN]` / `[step-up-confirm]` 这类网关/内部模式标）；
+ *  - 去掉内部地址（`http://…`，含 loopback 网关地址与端口）；
+ *  - 去掉内部耗时（`1200ms`）；
+ *  - 折叠空白并限长。脱敏只作用于**展示**：`failure.message` 原文与 traceId 仍保留在内存对象里，
+ *    供「携带 traceId 反馈运维」定位，不参与判定、不改变任何 reason 归因。
+ */
+export function sanitizeProfileServerMessage(raw: string): string {
+  const text = String(raw ?? '')
+    .replace(/https?:\/\/[^\s，。；、）]+/g, '（内部地址已隐藏）')
+    .replace(/\bPROFILE_READ_[A-Z_]+\b/g, '（内部错误码已隐藏）')
+    .replace(/\[\s*[A-Za-z0-9_.:-]+\s*\]/g, '')
+    .replace(/\b\d+(?:\.\d+)?\s*ms\b/gi, '（内部耗时已隐藏）')
+    .replace(/[（(]\s*[）)]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text === '' || /^[：:，,。.、；;—-]*$/.test(text)) return '';
+  return text.length > PROFILE_SERVER_MESSAGE_DISPLAY_MAX
+    ? `${text.slice(0, PROFILE_SERVER_MESSAGE_DISPLAY_MAX)}…`
+    : text;
+}
 
 /** 原因 → 面向用户的固定文案（医疗安全口径：说明「不做什么」，不只写「失败」） */
 export const PROFILE_FAILURE_TEXT: Record<ProfileFailureReason, string> = {

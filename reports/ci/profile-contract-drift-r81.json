@@ -1,0 +1,76 @@
+{
+  "schema": "profile-contract-drift-r81/v1",
+  "generatedAt": "2026-12-16T12:45:55.892Z",
+  "runner": "scripts/ci/profileContractDriftCheck.ts",
+  "git": {
+    "head": "a347eb1092410c5ae716566e8756812bb74674ca",
+    "branch": "consult-agent-m86",
+    "note": "本轮未执行任何 git add/commit/push/amend；head/branch 为任务起点核对值"
+  },
+  "contract": {
+    "lines": 366,
+    "prefixSha256": "256ffe67c32f20a659b00de699a52230dba440bfec2bbdbfad2661d4f3723701",
+    "matchesFreeze": true
+  },
+  "counts": {
+    "frontendKeys": 102,
+    "contractKeys": 101,
+    "pairedOnlyFrontend": 0,
+    "onlyContract": 1,
+    "exempted": 1,
+    "scannedReads": 110
+  },
+  "findings": [],
+  "exemptions": [
+    {
+      "key": "envelope.dimensions",
+      "reason": "后端信封契约含 dimensions（六维维度名清单），前端信封类型未声明、消费方也未读取；该清单由服务端 dimensionFields 派生，前端展示不依赖独立 dimensions 键，登记暂缓补齐。",
+      "addedAt": "2026-12-16"
+    }
+  ],
+  "ratchet": {
+    "baseline": {
+      "count": 1,
+      "keys": [
+        "envelope.dimensions"
+      ],
+      "sha256": "656ce20b82749a702062d6d87d40397d561e00c3d9b9eb318bd990de066059ad"
+    },
+    "current": {
+      "count": 1,
+      "keys": [
+        "envelope.dimensions"
+      ]
+    },
+    "verdict": "PASS",
+    "problems": []
+  },
+  "reverseControl": {
+    "injectedKey": "snapshot.demographics.fooBar",
+    "observedRed": true,
+    "exitCode": 1,
+    "findings": [
+      {
+        "kind": "frontend-only",
+        "surface": "profileSnapshot",
+        "key": "snapshot.demographics.fooBar",
+        "detail": "前端类型声明了契约/基线中不存在的键（后端未下发或已改名）",
+        "red": true
+      }
+    ]
+  },
+  "gateIntegration": {
+    "status": "independent-cli-not-enrolled",
+    "reason": "既有测试对门禁步数硬编码断言（GATE_STEPS=16、GATE_PIPELINE_STEPS=33）；新增门禁会直接变红，按本轮红线不改既有断言、不删用例，故以独立 CLI 交付，待步数基线显式上调后再挂入 gate:all。",
+    "registries": [
+      "scripts/ci/ciWorkflowPolicy.ts#GATE_STEPS",
+      "scripts/ci/ciWorkflowPolicy.ts#GATE_PIPELINE_STEPS"
+    ],
+    "blockingAssertions": [
+      "tests/unit/auditChainGateWiring.test.ts: GATE_STEPS.length===16 / GATE_PIPELINE_STEPS.length===33",
+      "tests/unit/authzBypassCiStep.test.ts: GATE_STEPS.length===16",
+      "tests/unit/envIsolation.test.ts: GATE_PIPELINE_STEPS.length===33"
+    ]
+  },
+  "verdict": "PASS"
+}

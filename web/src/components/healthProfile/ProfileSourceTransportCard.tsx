@@ -26,7 +26,7 @@ import type {
   ProfileSourceLoadResult,
   ProfileTransportLoadResult,
 } from '@/api/healthProfile';
-import { PROFILE_FAILURE_TEXT } from '@/api/healthProfile';
+import { PROFILE_FAILURE_TEXT, sanitizeProfileServerMessage } from '@/api/healthProfile';
 import { formatTime } from '@/utils/format';
 
 const { Text, Title } = Typography;
@@ -63,13 +63,14 @@ export interface ProfileSourceTransportCardProps {
 }
 
 function failureAlert(testId: string, reason: ProfileFailureReason, message: string) {
+  const shown = sanitizeProfileServerMessage(message);
   return (
     <Alert
       type={reason === 'SERVICE_NOT_READY' ? 'warning' : 'error'}
       showIcon
       data-testid={testId}
       message={reason === 'SERVICE_NOT_READY' ? '画像服务未就绪' : '健康信息不可用'}
-      description={`${PROFILE_FAILURE_TEXT[reason]}${message === PROFILE_FAILURE_TEXT[reason] ? '' : `（服务端原始信息：${message}）`}`}
+      description={`${PROFILE_FAILURE_TEXT[reason]}${shown === '' || shown === PROFILE_FAILURE_TEXT[reason] ? '' : `（服务端原始信息：${shown}）`}`}
     />
   );
 }

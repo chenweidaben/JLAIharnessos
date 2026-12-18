@@ -1,0 +1,46 @@
+{
+  "schema": "profile-page-browser-state/v1",
+  "round": "r81",
+  "session": "S62",
+  "state": 4,
+  "stateName": "无时区时间串被拒后的展示（该维 partial，非静默空白）",
+  "capturedAtLocal": "2026-12-16 19:32 CST",
+  "topology": {
+    "mock": "scripts/ci/profileBrowserFhirMock.ts @ 127.0.0.1:18080（P-TZ001：Condition onsetDateTime='2024-03-10T09:00:00' 无时区）",
+    "bff": "bun run src/bff/server.ts @ 127.0.0.1:8080（MEDMUSE_PROFILE_PHI_NARROWING=off）",
+    "vite": "bun run dev @ 127.0.0.1:5173",
+    "patientRef": "P-TZ001"
+  },
+  "browserReadings": {
+    "httpStatusPerEndpoint": {
+      "/api/v1/patient-profile/P-TZ001": 200,
+      "/api/v1/patient-profile/metrics": 200,
+      "/api/v1/patient-profile/source": 200,
+      "/api/v1/patient-profile/transport": 200
+    },
+    "loadErrorPresent": false,
+    "bodyInnerTextLen": 2900,
+    "completeness": {
+      "profile-completeness-demographics": "完整",
+      "profile-completeness-diagnoses": "部分缺失",
+      "profile-completeness-medications": "完整",
+      "profile-completeness-labs": "完整",
+      "profile-completeness-followups": "完整",
+      "profile-completeness-risk": "完整"
+    },
+    "missingRowRenderedText": "诊断：字段格式无效（INVALID_FIELD） · 明细 datetime-without-timezone:onsetDate",
+    "invalidFieldTokenVisibleInDom": true,
+    "datetimeWithoutTimezoneTokenVisibleInDom": true,
+    "provenanceBlockPresent": true,
+    "provenanceRows": ["证据桶 诊断 原因 INVALID_FIELD"],
+    "silentBlankDimension": false
+  },
+  "assertionBasis": {
+    "missingRowRenderSite": "web/src/components/healthProfile/HealthProfilePanel.tsx:395（{DIMENSION_LABEL[dim]}：{MISSING_CODE_LABEL[code]}（{code}） · 明细 {detail}）",
+    "serverSidePolicy": "src/bff/agents/healthProfile.ts PROFILE_DATETIME_POLICY.withoutTimezone='reject' → 字段 null + missing{code:'INVALID_FIELD', detail:'datetime-without-timezone:<field>'} + 该维降 partial",
+    "domSourceOfTruth": "tab.evaluate 读取真实 DOM innerText / data-testid 节点，非单测打桩"
+  },
+  "verdict": "PASS: 被拒字段未静默吞掉，诊断维降『部分缺失』且在缺项行明示 INVALID_FIELD + datetime-without-timezone:onsetDate 语义，字段来源卡同屏出现",
+  "browserViewportNote": "内置浏览器 BUA 视口不可用（viewport 0x0），无像素截图；证据为真实 DOM 断言。",
+  "logs": ["reports/ci/browser-r81/bff-d.out.log", "reports/ci/browser-r81/mock-requests.jsonl"]
+}

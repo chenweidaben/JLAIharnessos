@@ -1,0 +1,27 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": {
+    "available": true,
+    "reason": null,
+    "window": {
+      "windowSize": 50,
+      "reads": 10,
+      "successes": 4,
+      "failures": 6,
+      "byReason": {
+        "TIMEOUT": 6,
+        "CONNECTION": 0,
+        "QUERY": 0,
+        "TRUNCATED": 0,
+        "CLOSE": 0,
+        "SOURCE_CLOSED": 0
+      },
+      "successRate": 0.4,
+      "lastReadAt": "2026-12-16T11:34:28.662Z",
+      "lastOutcome": "TIMEOUT"
+    }
+  },
+  "timestamp": "2026-12-16T11:34:49.9Z",
+  "traceId": "trc_mxq1zmss_lhufjb"
+}
