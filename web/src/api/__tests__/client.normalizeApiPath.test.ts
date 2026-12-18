@@ -1,8 +1,8 @@
 /**
  * S62-C2：`buildUrl` 版本前缀幂等剥离（系统性双前缀回归锁）
  *
- * 背景：仓内 1137 个文件 / 1170 处历史写法 `get('/api/v1/xxx')`，而 `buildUrl` 已拼
- * `API_BASE_URL`（默认 `/api/v1`），真实请求变成 `/api/v1/api/v1/xxx` 恒 404。
+ * 背景：仓内 1138 个文件 / 1181 处历史写法 `get('/api/v1/xxx')`（计数见 `reports/ci/prefix-call-scan-r81.json`），
+ * `buildUrl` 已拼 `API_BASE_URL`（默认 `/api/v1`），真实请求变成 `/api/v1/api/v1/xxx` 恒 404。
  * 修复落在 `normalizeApiPath`：对两种写法都收敛到唯一正确 URL。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
