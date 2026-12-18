@@ -63,9 +63,30 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+/** 版本前缀字面量：与 `config.API_BASE_URL` 的默认值同源，仅用于兼容历史 path */
+const LEGACY_VERSION_PREFIX = '/api/v1';
+
+/**
+ * 把调用方传入的 path 规范成「相对于 API base 的资源路径」。
+ *
+ * 历史包袱：仓内有大量页面写成 `get('/api/v1/xxx')`（r81/S62 统计 1137 文件 / 1170 处），
+ * 而 `buildUrl` 会再拼一层 `API_BASE_URL`（默认 `/api/v1`），真实请求变成
+ * `/api/v1/api/v1/xxx` 恒 404。此处做一次幂等剥离，使两种写法都落到单一正确 URL。
+ *
+ * 对已按新口径书写（只写资源路径）的调用方零影响。
+ */
+export function normalizeApiPath(path: string): string {
+  if (path === LEGACY_VERSION_PREFIX) return '/';
+  if (path.startsWith(`${LEGACY_VERSION_PREFIX}/`)) {
+    return path.slice(LEGACY_VERSION_PREFIX.length);
+  }
+  return path;
+}
+
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const base = API_BASE_URL.replace(/\/$/, '');
-  const url = `${base}${path.startsWith('/') ? '' : '/'}${path}`;
+  const normalized = normalizeApiPath(path);
+  const url = `${base}${normalized.startsWith('/') ? '' : '/'}${normalized}`;
   if (!query) return url;
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) {
