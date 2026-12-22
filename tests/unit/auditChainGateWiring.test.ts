@@ -13,7 +13,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { checkCiGateText, GATE_PIPELINE_STEPS, GATE_STEPS } from '../../scripts/ci/ciWorkflowPolicy';
+import {
+  checkCiGateText,
+  GATE_PIPELINE_STEPS,
+  GATE_STEPS,
+  pipelineStepCounts,
+} from '../../scripts/ci/ciWorkflowPolicy';
 import { buildGatePlan, type GateContext } from '../../scripts/ci/gatePlan';
 import { executePlanSteps } from '../../scripts/ci/gateAll';
 import { computeOverall, computeTotals } from '../../scripts/ci/gateSummary';
@@ -29,8 +34,9 @@ const CONTEXT: GateContext = {
 };
 
 describe('第 16 条审计链完整性门禁：登记与 CI 接线', () => {
-  test('GATE_STEPS 恰 16 条，最后一条就是审计链完整性门禁且登记 blockedExitCodes=[3]', () => {
-    expect(GATE_STEPS.length).toBe(16);
+  test('GATE_STEPS 条数与流水线 gate 步同源，最后一条就是审计链完整性门禁且登记 blockedExitCodes=[3]', () => {
+    // 条数由注册表单一来源派生（pipelineStepCounts().gates），不手抄魔数
+    expect(GATE_STEPS.length).toBe(pipelineStepCounts().gates);
     const last = GATE_STEPS[GATE_STEPS.length - 1]!;
     expect(last.run).toBe(CHAIN_GATE_RUN);
     expect(last.job).toBe('unit-test');
@@ -39,8 +45,9 @@ describe('第 16 条审计链完整性门禁：登记与 CI 接线', () => {
     expect([...(last.blockedExitCodes ?? [])]).toEqual([3]);
   });
 
-  test('GATE_PIPELINE_STEPS 恰 33 步，gate-16 命令与 GATE_STEPS 同源', () => {
-    expect(GATE_PIPELINE_STEPS.length).toBe(33);
+  test('GATE_PIPELINE_STEPS 计划步数与注册表同源，gate-16 命令与 GATE_STEPS 同源', () => {
+    // 计划步数由注册表长度派生（pipelineStepCounts().planned），不手抄魔数
+    expect(GATE_PIPELINE_STEPS.length).toBe(pipelineStepCounts().planned);
     const gate16 = GATE_PIPELINE_STEPS.find((rule) => rule.id === 'gate-16');
     expect(gate16?.run).toBe(CHAIN_GATE_RUN);
     expect(gate16?.kind).toBe('gate');

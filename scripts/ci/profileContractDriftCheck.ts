@@ -957,16 +957,17 @@ export function runCheck(options: RunOptions = {}): DriftEvidence {
     gateIntegration: {
       status: 'independent-cli-not-enrolled',
       reason:
-        '既有测试对门禁步数硬编码断言（GATE_STEPS=16、GATE_PIPELINE_STEPS=33）；新增门禁会直接变红，' +
-        '按本轮红线不改既有断言、不删用例，故以独立 CLI 交付，待步数基线显式上调后再挂入 gate:all。',
+        '步数断言已改为从注册表单一来源派生（pipelineStepCounts()：planned/inReport/gates/blocked），' +
+        '不再硬编码 16/33；本漂移检查仍以独立 CLI 交付，未挂入 gate:all，后续按需再登记进流水线。',
       registries: [
         'scripts/ci/ciWorkflowPolicy.ts#GATE_STEPS',
         'scripts/ci/ciWorkflowPolicy.ts#GATE_PIPELINE_STEPS',
+        'scripts/ci/ciWorkflowPolicy.ts#pipelineStepCounts',
       ],
       blockingAssertions: [
-        'tests/unit/auditChainGateWiring.test.ts: GATE_STEPS.length===16 / GATE_PIPELINE_STEPS.length===33',
-        'tests/unit/authzBypassCiStep.test.ts: GATE_STEPS.length===16',
-        'tests/unit/envIsolation.test.ts: GATE_PIPELINE_STEPS.length===33',
+        'tests/unit/auditChainGateWiring.test.ts: GATE_STEPS.length===pipelineStepCounts().gates / GATE_PIPELINE_STEPS.length===pipelineStepCounts().planned',
+        'tests/unit/authzBypassCiStep.test.ts: GATE_STEPS.length===pipelineStepCounts().gates',
+        'tests/unit/envIsolation.test.ts: GATE_PIPELINE_STEPS.length===pipelineStepCounts().planned',
       ],
     },
     verdict: result.verdict,

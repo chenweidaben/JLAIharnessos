@@ -57,6 +57,7 @@
     "test:unit": "node scripts/ci/run-unit-tests.mjs",
     "eval:golden": "bun run scripts/ci/golden-gate.ts",
     "gate:all": "bun run scripts/ci/gateAll.ts",
+    "gate:fuzz": "bun run scripts/ci/profileBundleFuzz.ts",
     "gate:report-check": "bun run scripts/ci/gateSummaryReportCheck.ts --check --latest",
     "docs:health-profile-contract": "bun run scripts/ci/gen-health-profile-contract-doc.ts",
     "test:integration": "bun run scripts/ci/run-integration-tests.ts",

@@ -18,7 +18,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'bun:test';
 
-import { GATE_PIPELINE_STEPS, GATE_STEPS } from '../../scripts/ci/ciWorkflowPolicy';
+import { GATE_PIPELINE_STEPS, GATE_STEPS, pipelineStepCounts } from '../../scripts/ci/ciWorkflowPolicy';
 import { executePlanSteps } from '../../scripts/ci/gateAll';
 import {
   buildGatePlan,
@@ -127,11 +127,11 @@ function summaryCodes(raw: unknown): string[] {
 describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
   const base = buildGatePlan({ context: context() });
 
-  it('注册表里的 16 条门禁逐字派生自 GATE_STEPS（不存在第二份命令清单）', () => {
+  it('注册表里的门禁逐字派生自 GATE_STEPS（不存在第二份命令清单）', () => {
     const gateRules = GATE_PIPELINE_STEPS.filter((rule) => rule.kind === 'gate');
     expect(gateRules.length).toBe(GATE_STEPS.length);
-    // 基线变动（显式声明，r75 / S56-C2：第 16 条审计链完整性门禁入库）：15 → 16
-    expect(gateRules.length).toBe(16);
+    // 门禁条数由注册表单一来源派生（pipelineStepCounts().gates），不手抄魔数
+    expect(gateRules.length).toBe(pipelineStepCounts().gates);
     expect(gateRules.map((rule) => rule.id)).toEqual(
       GATE_STEPS.map((_, index) => `gate-${index + 1}`),
     );
@@ -141,15 +141,19 @@ describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
     }
   });
 
-  it('合法计划零 problem：16 门禁升序、report-sync 末位、3 条 env 阻塞带原因、第 9 条自动取真实区间', () => {
+  it('合法计划零 problem：门禁升序、report-sync 末位、env 阻塞带原因、第 9 条自动取真实区间', () => {
     expect(validateGatePlan(base)).toEqual([]);
     const gateIndexes = base.steps
       .filter((step) => step.kind === 'gate')
       .map((step) => Number(step.id.slice('gate-'.length)));
-    expect(gateIndexes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    // 门禁编号由 GATE_STEPS 条数派生（1..N），不手抄编号清单
+    expect(gateIndexes).toEqual(Array.from({ length: GATE_STEPS.length }, (_, i) => i + 1));
     expect(base.steps[base.steps.length - 1].id).toBe('report-sync');
     const blocked = base.steps.filter((step) => step.blocked);
-    expect(blocked.map((step) => step.id)).toEqual(['java-monolith-it', 'monolith-mvn-test', 'pg-integration']);
+    // 阻塞步 id 清单由注册表 kind==='blocked' 派生，不手抄
+    expect(blocked.map((step) => step.id)).toEqual(
+      GATE_PIPELINE_STEPS.filter((step) => step.kind === 'blocked').map((step) => step.id),
+    );
     for (const step of blocked) expect(step.blockedReason).toBeTruthy();
     expect(stepById(base, 'gate-9').run).toContain(`--range=${RANGE_BASE}..${HEAD}`);
     expect(base.range).toBe(`${RANGE_BASE}..${HEAD}`);

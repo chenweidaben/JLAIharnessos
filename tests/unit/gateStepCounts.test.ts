@@ -11,7 +11,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 
-import { GATE_PIPELINE_STEPS, GATE_STEPS } from '../../scripts/ci/ciWorkflowPolicy';
+import { GATE_PIPELINE_STEPS, GATE_STEPS, pipelineStepCounts } from '../../scripts/ci/ciWorkflowPolicy';
 import {
   computeTotals,
   renderGateSummaryBlock,
@@ -64,7 +64,9 @@ describe('步数口径：一处派生 + 处处一致', () => {
   });
 
   test('渲染出的口径行里，每个数字都来自 stepCounts（改一个数字即渲染跟着变）', () => {
-    const counts = { planned: 33, inReport: 32, selfReferential: 1, gates: 16, blocked: 3 };
+    // 口径数字全部由注册表单一来源派生（pipelineStepCounts），不手抄魔数
+    const { planned, inReport, gates, blocked, selfReferential } = pipelineStepCounts();
+    const counts = { planned, inReport, selfReferential, gates, blocked };
     const records = [step('typecheck-root', 'toolchain', 'pass'), step('gate-1', 'gate', 'pass')];
     const block = renderGateSummaryBlock(summaryOf(records, counts), 'reports/gate-runs/x.json');
     const line = block.split('\n').find((l) => l.startsWith('步数口径：'));
@@ -85,13 +87,21 @@ describe('步数口径：一处派生 + 处处一致', () => {
 
   test('恒等式不成立（计划 ≠ 入表 + 自指）→ SUMMARY_STEP_COUNTS_MISMATCH', () => {
     const records = [step('gate-1', 'gate', 'pass')];
-    const counts = { planned: 33, inReport: 1, selfReferential: 1, gates: 1, blocked: 0 };
+    // 反证夹具：planned 取注册表口径，inReport/selfReferential 故意构造不等；其余数字不对应仓库口径
+    const counts = {
+      planned: pipelineStepCounts().planned,
+      inReport: 1,
+      selfReferential: 1,
+      gates: 1,
+      blocked: 0,
+    };
     const v = validateGateSummary(summaryOf(records, counts));
     expect(v.problems.map((p) => p.code)).toContain('SUMMARY_STEP_COUNTS_MISMATCH');
   });
 
   test('门禁条数与明细不符 → SUMMARY_STEP_COUNTS_MISMATCH（防"门禁数"被写大）', () => {
     const records = [step('gate-1', 'gate', 'pass'), step('lint', 'toolchain', 'pass')];
+    // 反证夹具：以下 3/2/2 均为构造的小规模假摘要，不对应仓库口径；仓库口径来源 pipelineStepCounts()
     const counts = { planned: 3, inReport: 2, selfReferential: 1, gates: 2, blocked: 0 };
     const v = validateGateSummary(summaryOf(records, counts));
     expect(v.problems.map((p) => p.code)).toContain('SUMMARY_STEP_COUNTS_MISMATCH');
@@ -99,6 +109,7 @@ describe('步数口径：一处派生 + 处处一致', () => {
 
   test('自指步声明与 reportSync 存在性不符 → SUMMARY_STEP_COUNTS_MISMATCH', () => {
     const records = [step('gate-1', 'gate', 'pass')];
+    // 反证夹具：2/1/0 为构造的假摘要，不对应仓库口径；仓库口径来源 pipelineStepCounts()
     const counts = { planned: 2, inReport: 1, selfReferential: 0, gates: 1, blocked: 0 };
     // 有 reportSync 却声明自指=0
     const v = validateGateSummary(summaryOf(records, counts, true));

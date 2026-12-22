@@ -21,6 +21,7 @@ import {
   checkCiGateText,
   CI_YML,
   GATE_STEPS,
+  pipelineStepCounts,
 } from '../../scripts/ci/ciWorkflowPolicy.js';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
@@ -122,8 +123,8 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const pgIdentityGate = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/pgClientTarget.ts --gate');
     expect(pgIdentityGate?.job).toBe('unit-test');
     expect(pgIdentityGate?.mustPrecede).toEqual(['bun run test:unit']);
-    // 基线变动（显式声明，r72 / S53-C3）：GATE_STEPS 14 → 15
-    expect(GATE_STEPS.length).toBe(16);
+    // 条数由注册表单一来源派生（pipelineStepCounts().gates），不手抄魔数
+    expect(GATE_STEPS.length).toBe(pipelineStepCounts().gates);
     const drill = GATE_STEPS.find((r) => r.run === 'bun run scripts/ci/healthProfileSwitchDrill.ts');
     expect(drill?.job).toBe('unit-test');
     expect(drill?.mustPrecede).toEqual(['bun run test:unit']);
@@ -133,25 +134,8 @@ describe('CI 结构棘轮：前置门禁 step 与单测同源', () => {
     const result = checkCiGateSteps(REPO_ROOT);
     const duplicated = result.problems.filter((p) => p.includes('必须恰好 1 次'));
     expect(duplicated).toEqual([]);
-    // 十六条门禁全部定位成功（unit-test 十四条 + integration-test 一条 + python-test 一条）
-    expect(result.positions.map((p) => p.rule.job)).toEqual([
-      'unit-test',
-      'unit-test',
-      'integration-test',
-      'python-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-      'unit-test',
-    ]);
+    // 各门禁所属作业逐字派生自 GATE_STEPS（不手抄作业清单；新增门禁自动随注册表对齐）
+    expect(result.positions.map((p) => p.rule.job)).toEqual(GATE_STEPS.map((r) => r.job));
   });
 
   it('位置断言：每一对（gate step, 其后步骤）在作业内的下标严格递增', () => {

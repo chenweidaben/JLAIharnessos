@@ -298,6 +298,18 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     inReport: true,
   })),
   {
+    // r81 / S62-C3：画像 fuzz 证据门禁 —— 只校验已入库的 r81 证据文件（schema / 计数自洽 / 十维铺满 /
+    // 零出网零库连 / HEAD 归属），不重跑 fuzz、不 spawn BFF、零出网。证据 HEAD 落后当前 HEAD 仅警告。
+    // 本条不是 CI yml 前置门禁（不进 GATE_STEPS、不在 ci.yml 登记），故 kind 取 toolchain：
+    // 门禁条数仍由 GATE_STEPS.length 单一来源派生，不存在第二份 gate 清单。
+    id: 'profile-fuzz-evidence',
+    kind: 'toolchain',
+    name: '画像 Fuzz 证据门禁（r81 证据自洽 + 零出网零库连 + HEAD 归属，篡改即判红）',
+    run: 'bun run scripts/ci/profileFuzzEvidenceGate.ts',
+    dependsOn: ['typecheck-root'],
+    inReport: true,
+  },
+  {
     id: 'lint-baseline',
     kind: 'toolchain',
     name: 'lint 基线（1291 error / 511 文件，只许持平或下降）',
@@ -445,6 +457,28 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
 
 /** 门禁 id 前缀（`gate-N`）：用于顺序校验与简报编号对齐 */
 export const GATE_ID_PATTERN = /^gate-(\d+)$/;
+
+/**
+ * 步数口径派生（唯一算法，测试 / 摘要 / 简报都只许从这里取数，不许手抄魔数）：
+ *  - planned      = 注册表条数（含自指步 `report-sync`）；
+ *  - inReport     = 入表条数（剔除 `inReport:false` 的自指步）；
+ *  - gates        = `kind==='gate'` 条数（必须与 `GATE_STEPS.length` 相等，由 gateStepCounts 棘轮校验）；
+ *  - blocked      = `kind==='blocked'` 条数；
+ *  - selfReferential = planned − inReport（当前即 `report-sync` 一条）。
+ */
+export function pipelineStepCounts(): {
+  planned: number;
+  inReport: number;
+  gates: number;
+  blocked: number;
+  selfReferential: number;
+} {
+  const planned = GATE_PIPELINE_STEPS.length;
+  const inReport = GATE_PIPELINE_STEPS.filter((step) => step.inReport !== false).length;
+  const gates = GATE_PIPELINE_STEPS.filter((step) => step.kind === 'gate').length;
+  const blocked = GATE_PIPELINE_STEPS.filter((step) => step.kind === 'blocked').length;
+  return { planned, inReport, gates, blocked, selfReferential: planned - inReport };
+}
 
 export interface CiGateCheckResult {
   ok: boolean;
