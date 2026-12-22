@@ -25,7 +25,7 @@ export default function MuseInterceptionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-interception");
+        const resp = await get<Result>("/muse-interception");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

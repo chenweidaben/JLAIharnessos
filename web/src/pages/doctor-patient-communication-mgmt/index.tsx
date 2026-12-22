@@ -24,7 +24,7 @@ export default function DoctorPatientCommunicationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/doctor-patient-communication-mgmt");
+        const resp = await get<Resp>("/doctor-patient-communication-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

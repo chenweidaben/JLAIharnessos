@@ -27,7 +27,7 @@ export default function MedAdherencePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<AdherenceRow[]>("/api/v1/med-adherence");
+        const resp = await get<AdherenceRow[]>("/med-adherence");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

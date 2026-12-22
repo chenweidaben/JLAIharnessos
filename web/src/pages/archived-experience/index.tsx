@@ -32,7 +32,7 @@ export default function ArchivedExperiencePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>(`/api/v1/archived-experience?q=${encodeURIComponent(q)}`);
+        const resp = await get<Resp>(`/archived-experience?q=${encodeURIComponent(q)}`);
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

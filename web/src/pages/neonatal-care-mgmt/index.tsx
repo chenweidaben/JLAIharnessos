@@ -24,7 +24,7 @@ export default function NeonatalCareMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/neonatal-care-mgmt");
+        const resp = await get<Resp>("/neonatal-care-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

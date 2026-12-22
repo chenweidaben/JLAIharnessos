@@ -24,7 +24,7 @@ export default function DisciplineCompetitionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/discipline-competition");
+        const resp = await get<Resp>("/discipline-competition");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

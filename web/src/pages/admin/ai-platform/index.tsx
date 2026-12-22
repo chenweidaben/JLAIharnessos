@@ -45,7 +45,7 @@ export default function AIPlatformPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/ai-platform/report');
+        const resp = await get<Result>('/admin/ai-platform/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

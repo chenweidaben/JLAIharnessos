@@ -73,7 +73,7 @@ export default function LabExplainPage() {
     let cancelled = false;
     setLoading(true);
     setError('');
-    get<LabExplainData>('/api/v1/patient/lab-explain', { reportId })
+    get<LabExplainData>('/patient/lab-explain', { reportId })
       .then((res) => {
         if (!cancelled) setData(res);
       })

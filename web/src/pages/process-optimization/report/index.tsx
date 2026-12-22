@@ -46,7 +46,7 @@ export default function ProcessOptimizationPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/process-optimization/report');
+        const resp = await get<Result>('/process-optimization/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

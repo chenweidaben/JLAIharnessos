@@ -45,7 +45,7 @@ export default function FunctionalReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/functional/report');
+        const resp = await get<Result>('/functional/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

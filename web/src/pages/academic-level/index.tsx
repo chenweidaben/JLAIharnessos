@@ -24,7 +24,7 @@ export default function AcademicLevelPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/academic-level");
+        const resp = await get<Resp>("/academic-level");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

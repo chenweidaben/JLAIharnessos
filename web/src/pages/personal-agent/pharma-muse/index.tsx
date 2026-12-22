@@ -61,7 +61,7 @@ export default function PharmaMUSEV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/personal-agent/pharma-muse-v2');
+        const resp = await get<Result>('/personal-agent/pharma-muse-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

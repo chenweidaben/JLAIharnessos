@@ -24,7 +24,7 @@ export default function LabServicePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/lab-service");
+        const resp = await get<Resp>("/lab-service");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

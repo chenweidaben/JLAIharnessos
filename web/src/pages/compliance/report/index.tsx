@@ -45,7 +45,7 @@ export default function ComplianceReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/compliance/report');
+        const resp = await get<Result>('/compliance/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

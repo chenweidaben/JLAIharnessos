@@ -24,7 +24,7 @@ export default function FallPreventionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/fall-prevention");
+        const resp = await get<Resp>("/fall-prevention");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

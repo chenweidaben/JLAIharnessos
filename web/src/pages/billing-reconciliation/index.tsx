@@ -24,7 +24,7 @@ export default function BillingReconciliationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/billing-reconciliation");
+        const resp = await get<Resp>("/billing-reconciliation");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

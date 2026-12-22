@@ -24,7 +24,7 @@ export default function NetworkSecurityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/network-security");
+        const resp = await get<Resp>("/network-security");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

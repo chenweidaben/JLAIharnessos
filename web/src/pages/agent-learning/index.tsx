@@ -25,7 +25,7 @@ export default function AgentLearningPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Summary>("/api/v1/agent/learning-summary?role=doctor");
+        const resp = await get<Summary>("/agent/learning-summary?role=doctor");
         if (!cancelled) setSummary(resp);
       } finally {
         if (!cancelled) setLoading(false);

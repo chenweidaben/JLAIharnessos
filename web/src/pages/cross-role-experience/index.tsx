@@ -33,7 +33,7 @@ export default function CrossRoleExperiencePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/cross-role-experience?targetRole=nurse");
+        const resp = await get<Resp>("/cross-role-experience?targetRole=nurse");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

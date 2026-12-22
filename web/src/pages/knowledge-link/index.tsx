@@ -36,7 +36,7 @@ export default function KnowledgeLinkPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/knowledge-link?caseId=c1");
+        const resp = await get<Resp>("/knowledge-link?caseId=c1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

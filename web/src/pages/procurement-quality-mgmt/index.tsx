@@ -24,7 +24,7 @@ export default function ProcurementQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/procurement-quality-mgmt");
+        const resp = await get<Resp>("/procurement-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

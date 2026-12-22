@@ -24,7 +24,7 @@ export default function DrugPreparationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-preparation");
+        const resp = await get<Resp>("/drug-preparation");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

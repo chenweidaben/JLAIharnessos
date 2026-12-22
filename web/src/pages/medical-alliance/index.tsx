@@ -24,7 +24,7 @@ export default function MedicalAlliancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-alliance");
+        const resp = await get<Resp>("/medical-alliance");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

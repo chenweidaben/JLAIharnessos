@@ -51,7 +51,7 @@ export default function PerformanceReportV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/performance/report');
+        const resp = await get<Result>('/admin/performance/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

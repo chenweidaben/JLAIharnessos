@@ -24,7 +24,7 @@ export default function AntibioticUsageMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/antibiotic-usage-mgmt");
+        const resp = await get<Resp>("/antibiotic-usage-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

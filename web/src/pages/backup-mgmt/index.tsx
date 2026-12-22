@@ -24,7 +24,7 @@ export default function BackupMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/backup-mgmt");
+        const resp = await get<Resp>("/backup-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

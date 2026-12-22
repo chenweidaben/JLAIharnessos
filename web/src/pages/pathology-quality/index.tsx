@@ -24,7 +24,7 @@ export default function PathologyQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pathology-quality");
+        const resp = await get<Resp>("/pathology-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

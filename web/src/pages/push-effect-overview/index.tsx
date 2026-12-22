@@ -28,7 +28,7 @@ export default function PushEffectOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Overview>("/api/v1/push-effect-overview");
+        const resp = await get<Overview>("/push-effect-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -25,7 +25,7 @@ export default function SmartHospitalGradePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/smart-hospital-grade");
+        const resp = await get<Resp>("/smart-hospital-grade");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

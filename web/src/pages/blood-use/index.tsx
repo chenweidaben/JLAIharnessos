@@ -23,7 +23,7 @@ export default function BloodUsePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/blood-use");
+        const resp = await get<Resp>("/blood-use");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

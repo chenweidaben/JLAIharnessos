@@ -37,7 +37,7 @@ export default function TaskFunnelPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/task-funnel");
+        const resp = await get<Resp>("/task-funnel");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

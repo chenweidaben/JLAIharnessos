@@ -24,7 +24,7 @@ export default function ZeroTrustPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/zero-trust");
+        const resp = await get<Result>("/zero-trust");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

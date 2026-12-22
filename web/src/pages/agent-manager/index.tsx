@@ -34,8 +34,8 @@ export default function AgentManagerPage() {
     void (async () => {
       try {
         const [t, d] = await Promise.all([
-          get<TodoRow[]>("/api/v1/agent/manager/todos"),
-          get<Digest>("/api/v1/agent/manager/digest"),
+          get<TodoRow[]>("/agent/manager/todos"),
+          get<Digest>("/agent/manager/digest"),
         ]);
         if (!cancelled) {
           setTodos(t);

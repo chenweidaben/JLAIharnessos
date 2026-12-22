@@ -24,7 +24,7 @@ export default function PriceManagementPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/price-management");
+        const resp = await get<Resp>("/price-management");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

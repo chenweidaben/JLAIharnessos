@@ -24,7 +24,7 @@ export default function DrgManagementPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drg-management");
+        const resp = await get<Resp>("/drg-management");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -94,7 +94,7 @@ export default function EmrSmartScorePage() {
     setLoading(true);
     setError('');
     try {
-      const data = await post<ScoreResult>('/api/v1/emr/score', { recordContent: content });
+      const data = await post<ScoreResult>('/emr/score', { recordContent: content });
       setResult(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '评分失败');

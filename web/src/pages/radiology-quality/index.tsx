@@ -24,7 +24,7 @@ export default function RadiologyQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/radiology-quality");
+        const resp = await get<Resp>("/radiology-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

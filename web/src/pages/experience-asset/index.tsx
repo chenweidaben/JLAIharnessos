@@ -29,7 +29,7 @@ export default function ExperienceAssetPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/experience-asset?doctorId=dr-001");
+        const resp = await get<Resp>("/experience-asset?doctorId=dr-001");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

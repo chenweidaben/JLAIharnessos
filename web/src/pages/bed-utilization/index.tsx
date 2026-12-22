@@ -24,7 +24,7 @@ export default function BedUtilizationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/bed-utilization");
+        const resp = await get<Resp>("/bed-utilization");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

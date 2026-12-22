@@ -38,7 +38,7 @@ export default function MentorMatchPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/mentor-match?dept=cardio");
+        const resp = await get<Resp>("/mentor-match?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

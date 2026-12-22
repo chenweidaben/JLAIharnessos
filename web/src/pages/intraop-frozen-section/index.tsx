@@ -22,7 +22,7 @@ export default function IntraopFrozenSectionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/intraop-frozen-section");
+        const resp = await get<Resp>("/intraop-frozen-section");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function AcademicExchangePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/academic-exchange");
+        const resp = await get<Resp>("/academic-exchange");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

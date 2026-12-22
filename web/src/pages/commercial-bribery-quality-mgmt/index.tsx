@@ -24,7 +24,7 @@ export default function CommercialBriberyQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/commercial-bribery-quality-mgmt");
+        const resp = await get<Resp>("/commercial-bribery-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

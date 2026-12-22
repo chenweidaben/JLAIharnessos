@@ -40,9 +40,9 @@ export default function KnowledgeDashboardPage() {
     void (async () => {
       try {
         const [a, g, p] = await Promise.all([
-          get<Asset>("/api/v1/knowledge/asset-dashboard"),
-          get<Growth>("/api/v1/knowledge/growth?period=week"),
-          get<Gap>("/api/v1/knowledge/gap"),
+          get<Asset>("/knowledge/asset-dashboard"),
+          get<Growth>("/knowledge/growth?period=week"),
+          get<Gap>("/knowledge/gap"),
         ]);
         if (!cancelled) {
           setAsset(a);

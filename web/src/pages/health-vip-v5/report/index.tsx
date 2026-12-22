@@ -23,7 +23,7 @@ export default function HealthVIPV5Page() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/health-vip-v5/report");
+        const resp = await get<Result>("/health-vip-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

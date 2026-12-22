@@ -24,7 +24,7 @@ export default function CriticalValueStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/critical-value-stats");
+        const resp = await get<Resp>("/critical-value-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

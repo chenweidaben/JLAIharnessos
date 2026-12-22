@@ -24,7 +24,7 @@ export default function AppointmentStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/appointment-stats");
+        const resp = await get<Resp>("/appointment-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

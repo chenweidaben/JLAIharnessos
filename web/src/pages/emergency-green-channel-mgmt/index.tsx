@@ -24,7 +24,7 @@ export default function EmergencyGreenChannelMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/emergency-green-channel-mgmt");
+        const resp = await get<Resp>("/emergency-green-channel-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

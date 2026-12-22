@@ -26,7 +26,7 @@ export default function Intercon4LevelPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/intercon4-level");
+        const resp = await get<Resp>("/intercon4-level");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

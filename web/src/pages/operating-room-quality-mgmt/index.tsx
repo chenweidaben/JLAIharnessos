@@ -24,7 +24,7 @@ export default function OperatingRoomQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/operating-room-quality-mgmt");
+        const resp = await get<Resp>("/operating-room-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -34,8 +34,8 @@ export default function AgentPharmaPage() {
     void (async () => {
       try {
         const [t, d] = await Promise.all([
-          get<TodoRow[]>("/api/v1/agent/pharma/todos"),
-          get<Digest>("/api/v1/agent/pharma/digest"),
+          get<TodoRow[]>("/agent/pharma/todos"),
+          get<Digest>("/agent/pharma/digest"),
         ]);
         if (!cancelled) {
           setTodos(t);

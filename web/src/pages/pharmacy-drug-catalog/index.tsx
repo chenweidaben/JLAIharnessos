@@ -24,7 +24,7 @@ export default function PharmacyDrugCatalogPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pharmacy-drug-catalog");
+        const resp = await get<Resp>("/pharmacy-drug-catalog");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

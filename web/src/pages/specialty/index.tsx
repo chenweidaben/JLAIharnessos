@@ -45,7 +45,7 @@ export default function SpecialtyPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/specialty/report?dept=妇幼肿瘤');
+        const resp = await get<Result>('/specialty/report?dept=妇幼肿瘤');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

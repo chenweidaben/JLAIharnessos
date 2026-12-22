@@ -24,7 +24,7 @@ export default function SurgeryAnesthesiaMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/surgery-anesthesia-mgmt");
+        const resp = await get<Resp>("/surgery-anesthesia-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

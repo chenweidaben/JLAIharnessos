@@ -27,7 +27,7 @@ export default function DoctorSatisfactionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/doctor-satisfaction");
+        const resp = await get<Resp>("/doctor-satisfaction");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

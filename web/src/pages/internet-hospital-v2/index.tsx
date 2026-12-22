@@ -47,7 +47,7 @@ export default function InternetHospitalV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/internet-hospital/report');
+        const resp = await get<Result>('/internet-hospital/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

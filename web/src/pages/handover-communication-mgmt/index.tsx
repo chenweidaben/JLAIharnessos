@@ -24,7 +24,7 @@ export default function HandoverCommunicationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/handover-communication-mgmt");
+        const resp = await get<Resp>("/handover-communication-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

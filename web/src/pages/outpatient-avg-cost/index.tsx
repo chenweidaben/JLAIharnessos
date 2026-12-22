@@ -31,7 +31,7 @@ export default function OutpatientAvgCostPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-avg-cost?dept=cardio");
+        const resp = await get<Resp>("/outpatient-avg-cost?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

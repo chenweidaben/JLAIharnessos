@@ -30,7 +30,7 @@ export default function HealthEducationPushPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/health-education-push?disease=all");
+        const resp = await get<Resp>("/health-education-push?disease=all");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

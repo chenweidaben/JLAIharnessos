@@ -24,7 +24,7 @@ export default function EpidemicReportPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/epidemic-report");
+        const resp = await get<Resp>("/epidemic-report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

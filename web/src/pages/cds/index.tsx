@@ -34,8 +34,8 @@ export default function CdsPage() {
     void (async () => {
       try {
         const [r, s] = await Promise.all([
-          get<RuleRow[]>("/api/v1/cds/rules"),
-          get<HitSummary>("/api/v1/cds/hits"),
+          get<RuleRow[]>("/cds/rules"),
+          get<HitSummary>("/cds/hits"),
         ]);
         if (!cancelled) {
           setRules(r);

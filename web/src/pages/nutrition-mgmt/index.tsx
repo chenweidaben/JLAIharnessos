@@ -24,7 +24,7 @@ export default function NutritionMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nutrition-mgmt");
+        const resp = await get<Resp>("/nutrition-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function MedicalDisputeMediationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-dispute-mediation-mgmt");
+        const resp = await get<Resp>("/medical-dispute-mediation-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

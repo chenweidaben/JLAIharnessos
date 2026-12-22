@@ -45,7 +45,7 @@ export default function ResearchAIV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/research-ai-v5/report");
+        const resp = await get<Result>("/research-ai-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

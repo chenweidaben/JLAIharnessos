@@ -31,7 +31,7 @@ export default function MedicalRecordTimelinessPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-record-timeliness?dept=cardio");
+        const resp = await get<Resp>("/medical-record-timeliness?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

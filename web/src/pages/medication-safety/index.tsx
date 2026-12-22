@@ -24,7 +24,7 @@ export default function MedicationSafetyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medication-safety");
+        const resp = await get<Resp>("/medication-safety");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -37,7 +37,7 @@ export default function ExperienceOutcomePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/experience-outcome?experienceId=e-1");
+        const resp = await get<Resp>("/experience-outcome?experienceId=e-1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

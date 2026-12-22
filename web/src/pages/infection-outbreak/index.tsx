@@ -37,7 +37,7 @@ export default function InfectionOutbreakPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/infection-outbreak?threshold=3");
+        const resp = await get<Resp>("/infection-outbreak?threshold=3");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

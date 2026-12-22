@@ -24,7 +24,7 @@ export default function AiManagementPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ai-management");
+        const resp = await get<Resp>("/ai-management");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

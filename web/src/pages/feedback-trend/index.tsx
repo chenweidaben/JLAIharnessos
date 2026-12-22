@@ -37,7 +37,7 @@ export default function FeedbackTrendPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/feedback-trend?role=doctor");
+        const resp = await get<Resp>("/feedback-trend?role=doctor");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

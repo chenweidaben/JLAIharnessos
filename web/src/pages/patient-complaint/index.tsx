@@ -29,7 +29,7 @@ export default function PatientComplaintPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-complaint");
+        const resp = await get<Resp>("/patient-complaint");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

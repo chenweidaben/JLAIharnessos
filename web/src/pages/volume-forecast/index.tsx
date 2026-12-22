@@ -25,7 +25,7 @@ export default function VolumeForecastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/volume-forecast?department=内科&horizon=7");
+        const resp = await get<Result>("/volume-forecast?department=内科&horizon=7");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

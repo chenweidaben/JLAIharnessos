@@ -24,7 +24,7 @@ export default function NursingDocumentStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-document-stats");
+        const resp = await get<Resp>("/nursing-document-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

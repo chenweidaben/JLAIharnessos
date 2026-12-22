@@ -24,7 +24,7 @@ export default function TriageMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/triage-mgmt");
+        const resp = await get<Resp>("/triage-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function MedicationErrorReportPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medication-error-report");
+        const resp = await get<Resp>("/medication-error-report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

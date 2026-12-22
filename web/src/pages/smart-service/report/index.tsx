@@ -45,7 +45,7 @@ export default function SmartServiceRatingPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/smart-service/report');
+        const resp = await get<Result>('/smart-service/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

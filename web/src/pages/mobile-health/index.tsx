@@ -48,7 +48,7 @@ export default function MobileHealthPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/mobile-health/report');
+        const resp = await get<Result>('/mobile-health/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

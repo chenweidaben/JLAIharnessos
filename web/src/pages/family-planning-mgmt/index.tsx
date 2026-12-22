@@ -24,7 +24,7 @@ export default function FamilyPlanningMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/family-planning-mgmt");
+        const resp = await get<Resp>("/family-planning-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function ContinuingEducationDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/continuing-education-detail");
+        const resp = await get<Resp>("/continuing-education-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

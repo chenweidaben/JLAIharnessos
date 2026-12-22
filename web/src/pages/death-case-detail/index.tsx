@@ -24,7 +24,7 @@ export default function DeathCaseDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/death-case-detail");
+        const resp = await get<Resp>("/death-case-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

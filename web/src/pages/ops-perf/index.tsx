@@ -32,7 +32,7 @@ export default function OpsPerfPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/ops-perf");
+        const resp = await get<Result>("/ops-perf");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

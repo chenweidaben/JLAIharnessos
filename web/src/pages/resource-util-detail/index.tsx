@@ -24,7 +24,7 @@ export default function ResourceUtilDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/resource-util-detail");
+        const resp = await get<Resp>("/resource-util-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

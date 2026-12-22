@@ -24,7 +24,7 @@ export default function HospitalEfficiencyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/hospital-efficiency");
+        const resp = await get<Resp>("/hospital-efficiency");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

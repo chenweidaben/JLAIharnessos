@@ -24,7 +24,7 @@ export default function PublicHealthEmergencyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/public-health-emergency");
+        const resp = await get<Resp>("/public-health-emergency");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

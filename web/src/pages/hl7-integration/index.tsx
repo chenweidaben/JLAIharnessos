@@ -23,7 +23,7 @@ export default function Hl7IntegrationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/hl7-integration/report");
+        const resp = await get<Result>("/hl7-integration/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

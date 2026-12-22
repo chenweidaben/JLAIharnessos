@@ -24,7 +24,7 @@ export default function NursingInfectionControlPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-infection-control");
+        const resp = await get<Resp>("/nursing-infection-control");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

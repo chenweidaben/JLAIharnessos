@@ -24,7 +24,7 @@ export default function ResidentTrainingPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/resident-training");
+        const resp = await get<Resp>("/resident-training");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

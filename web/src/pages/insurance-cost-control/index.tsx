@@ -24,7 +24,7 @@ export default function InsuranceCostControlPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/insurance-cost-control");
+        const resp = await get<Resp>("/insurance-cost-control");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

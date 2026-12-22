@@ -24,7 +24,7 @@ export default function HealthEducationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/health-education-mgmt");
+        const resp = await get<Resp>("/health-education-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

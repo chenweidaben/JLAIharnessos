@@ -24,7 +24,7 @@ export default function BackupDRPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/backup-dr");
+        const resp = await get<Resp>("/backup-dr");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

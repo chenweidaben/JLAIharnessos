@@ -25,7 +25,7 @@ export default function StaffSchedulePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/staff-schedule");
+        const resp = await get<Result>("/staff-schedule");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

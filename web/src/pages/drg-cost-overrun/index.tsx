@@ -40,7 +40,7 @@ export default function DrgCostOverrunPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drg-cost-overrun?dept=cardio");
+        const resp = await get<Resp>("/drg-cost-overrun?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -70,7 +70,7 @@ export default function LessonNewPage() {
     setError(null);
     try {
       const resp = await post<LessonSubmitResp>(
-        '/api/v1/muse/lesson',
+        '/muse/lesson',
         {
           scenario: values.scenario.trim(),
           decision: values.decision.trim(),

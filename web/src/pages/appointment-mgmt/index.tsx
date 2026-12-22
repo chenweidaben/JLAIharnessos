@@ -24,7 +24,7 @@ export default function AppointmentMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/appointment-mgmt");
+        const resp = await get<Resp>("/appointment-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

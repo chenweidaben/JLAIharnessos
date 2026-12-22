@@ -25,7 +25,7 @@ export default function EnergyCarbonPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/energy-carbon");
+        const resp = await get<Result>("/energy-carbon");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

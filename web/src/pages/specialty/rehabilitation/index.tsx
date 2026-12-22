@@ -43,7 +43,7 @@ export default function RehabilitationPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/specialty/rehabilitation/report');
+        const resp = await get<Result>('/specialty/rehabilitation/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

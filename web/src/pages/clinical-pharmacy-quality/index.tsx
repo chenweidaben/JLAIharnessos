@@ -24,7 +24,7 @@ export default function ClinicalPharmacyQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/clinical-pharmacy-quality");
+        const resp = await get<Resp>("/clinical-pharmacy-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

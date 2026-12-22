@@ -24,7 +24,7 @@ export default function EquipmentMaintenanceStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/equipment-maintenance-stats");
+        const resp = await get<Resp>("/equipment-maintenance-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function MedicalEthicsMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-ethics-mgmt");
+        const resp = await get<Resp>("/medical-ethics-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

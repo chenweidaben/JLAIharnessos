@@ -52,7 +52,7 @@ export default function DisputeWarningPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/dispute/warning/report');
+        const resp = await get<Result>('/dispute/warning/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

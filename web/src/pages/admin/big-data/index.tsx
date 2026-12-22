@@ -46,7 +46,7 @@ export default function BigDataPlatformPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/big-data/report');
+        const resp = await get<Result>('/admin/big-data/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

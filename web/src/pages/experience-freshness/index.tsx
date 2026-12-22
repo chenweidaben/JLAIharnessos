@@ -39,7 +39,7 @@ export default function ExperienceFreshnessPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/experience-freshness?role=doctor");
+        const resp = await get<Resp>("/experience-freshness?role=doctor");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

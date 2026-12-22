@@ -32,7 +32,7 @@ export default function ChronicDiseaseMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/chronic-disease-mgmt?disease=hypertension");
+        const resp = await get<Resp>("/chronic-disease-mgmt?disease=hypertension");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

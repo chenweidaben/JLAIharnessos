@@ -24,7 +24,7 @@ export default function PressureUlcerDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pressure-ulcer-detail");
+        const resp = await get<Resp>("/pressure-ulcer-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

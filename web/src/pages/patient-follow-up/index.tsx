@@ -24,7 +24,7 @@ export default function PatientFollowUpPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-follow-up");
+        const resp = await get<Resp>("/patient-follow-up");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

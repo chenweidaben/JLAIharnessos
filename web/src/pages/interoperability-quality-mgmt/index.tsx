@@ -24,7 +24,7 @@ export default function InteroperabilityQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/interoperability-quality-mgmt");
+        const resp = await get<Resp>("/interoperability-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

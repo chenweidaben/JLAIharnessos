@@ -46,7 +46,7 @@ export default function TeachingTrainingV4Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/teaching-training-v4/report");
+        const resp = await get<Result>("/teaching-training-v4/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

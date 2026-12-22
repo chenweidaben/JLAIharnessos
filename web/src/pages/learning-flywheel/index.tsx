@@ -35,8 +35,8 @@ export default function LearningFlywheelPage() {
     void (async () => {
       try {
         const [l, f] = await Promise.all([
-          get<LessonRow[]>("/api/v1/agent/lessons?targetRole=nurse"),
-          get<Flywheel>("/api/v1/agent/flywheel"),
+          get<LessonRow[]>("/agent/lessons?targetRole=nurse"),
+          get<Flywheel>("/agent/flywheel"),
         ]);
         if (!cancelled) {
           setList(l);

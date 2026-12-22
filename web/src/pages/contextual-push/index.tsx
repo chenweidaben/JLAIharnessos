@@ -24,7 +24,7 @@ export default function ContextualPushPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Push[]>("/api/v1/contextual-push?dept=cardio&disease=afib");
+        const resp = await get<Push[]>("/contextual-push?dept=cardio&disease=afib");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

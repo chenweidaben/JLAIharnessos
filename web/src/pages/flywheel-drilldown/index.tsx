@@ -36,7 +36,7 @@ export default function FlywheelDrilldownPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/flywheel-drilldown?dimension=qualityScore");
+        const resp = await get<Resp>("/flywheel-drilldown?dimension=qualityScore");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

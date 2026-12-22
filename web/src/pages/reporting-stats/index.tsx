@@ -26,7 +26,7 @@ export default function ReportingStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/reporting-stats");
+        const resp = await get<Result>("/reporting-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

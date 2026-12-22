@@ -153,7 +153,7 @@ export default function DeepAIAlertPage() {
 
   const fetchAlerts = useCallback(async () => {
     try {
-      const res = await get<DeepAIAlertResponse>('/api/v1/ai-brain/deep-alert');
+      const res = await get<DeepAIAlertResponse>('/ai-brain/deep-alert');
       setData(res);
       setError('');
     } catch (e) {

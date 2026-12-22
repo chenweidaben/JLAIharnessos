@@ -24,7 +24,7 @@ export default function ConsumableInventoryPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/consumable-inventory");
+        const resp = await get<Resp>("/consumable-inventory");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

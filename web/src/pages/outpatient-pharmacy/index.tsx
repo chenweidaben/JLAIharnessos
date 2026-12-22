@@ -24,7 +24,7 @@ export default function OutpatientPharmacyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-pharmacy");
+        const resp = await get<Resp>("/outpatient-pharmacy");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -32,7 +32,7 @@ export default function HonorWallPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Wall>("/api/v1/honor-wall");
+        const resp = await get<Wall>("/honor-wall");
         if (!cancelled) setWall(resp);
       } finally {
         if (!cancelled) setLoading(false);

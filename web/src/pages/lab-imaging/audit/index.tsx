@@ -44,7 +44,7 @@ export default function LabImagingAuditPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/lab-imaging/audit/report');
+        const resp = await get<Result>('/lab-imaging/audit/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

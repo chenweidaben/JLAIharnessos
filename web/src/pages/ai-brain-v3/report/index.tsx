@@ -46,7 +46,7 @@ export default function AIBrainV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/ai-brain-v3/report");
+        const resp = await get<Result>("/ai-brain-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

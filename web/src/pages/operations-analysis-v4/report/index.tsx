@@ -46,7 +46,7 @@ export default function OperationsAnalysisV4Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/operations-analysis-v4/report");
+        const resp = await get<Result>("/operations-analysis-v4/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

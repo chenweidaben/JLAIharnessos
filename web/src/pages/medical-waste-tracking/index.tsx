@@ -24,7 +24,7 @@ export default function MedicalWasteTrackingPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-waste-tracking");
+        const resp = await get<Resp>("/medical-waste-tracking");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

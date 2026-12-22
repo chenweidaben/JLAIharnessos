@@ -24,7 +24,7 @@ export default function DrgDipMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drg-dip-mgmt");
+        const resp = await get<Resp>("/drg-dip-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

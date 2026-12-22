@@ -24,7 +24,7 @@ export default function OnlinePaymentPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/online-payment");
+        const resp = await get<Resp>("/online-payment");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

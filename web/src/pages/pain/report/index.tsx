@@ -46,7 +46,7 @@ export default function PainReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/pain/report');
+        const resp = await get<Result>('/pain/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

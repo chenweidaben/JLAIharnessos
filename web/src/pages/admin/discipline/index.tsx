@@ -47,7 +47,7 @@ export default function DisciplinePage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/discipline/report');
+        const resp = await get<Result>('/admin/discipline/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

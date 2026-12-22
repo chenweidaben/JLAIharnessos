@@ -24,7 +24,7 @@ export default function ReuseRoiPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<ROI>("/api/v1/reuse-roi");
+        const resp = await get<ROI>("/reuse-roi");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

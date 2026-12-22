@@ -24,7 +24,7 @@ export default function MedicalDisputePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-dispute");
+        const resp = await get<Resp>("/medical-dispute");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

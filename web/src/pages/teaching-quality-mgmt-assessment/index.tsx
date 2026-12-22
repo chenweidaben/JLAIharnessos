@@ -24,7 +24,7 @@ export default function TeachingQualityMgmtAssessmentPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/teaching-quality-mgmt-assessment");
+        const resp = await get<Resp>("/teaching-quality-mgmt-assessment");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

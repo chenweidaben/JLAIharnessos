@@ -24,7 +24,7 @@ export default function DipScorePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/dip-score");
+        const resp = await get<Resp>("/dip-score");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -30,7 +30,7 @@ export default function MuseTrainingDataPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/muse-training-data?doctorId=D01");
+        const resp = await get<Resp>("/muse-training-data?doctorId=D01");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

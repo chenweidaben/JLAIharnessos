@@ -38,7 +38,7 @@ export default function AgentRulesPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/agent/rules");
+        const resp = await get<Result>("/agent/rules");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

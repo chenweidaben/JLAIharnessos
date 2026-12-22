@@ -24,7 +24,7 @@ export default function PreHospitalCarePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pre-hospital-care");
+        const resp = await get<Resp>("/pre-hospital-care");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

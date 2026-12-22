@@ -23,7 +23,7 @@ export default function ContinuingEducationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/continuing-education");
+        const resp = await get<Resp>("/continuing-education");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

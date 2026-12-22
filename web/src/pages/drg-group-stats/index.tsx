@@ -24,7 +24,7 @@ export default function DRGGroupStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drg-group-stats");
+        const resp = await get<Resp>("/drg-group-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function FinanceDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/finance-detail");
+        const resp = await get<Resp>("/finance-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

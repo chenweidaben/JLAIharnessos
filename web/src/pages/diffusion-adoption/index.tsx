@@ -31,7 +31,7 @@ export default function DiffusionAdoptionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/diffusion-adoption?experienceId=e-1");
+        const resp = await get<Resp>("/diffusion-adoption?experienceId=e-1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

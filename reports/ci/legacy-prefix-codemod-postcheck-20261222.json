@@ -1,0 +1,15 @@
+{
+  "schema": "legacy-api-prefix-codemod@1",
+  "generatedAt": "2026-12-22T11:45:23.985Z",
+  "mode": "check",
+  "root": "web/src",
+  "scannedFiles": 4582,
+  "requestLayerFiles": 1177,
+  "candidateLiterals": 0,
+  "rewrittenLiterals": 0,
+  "residualLiterals": 0,
+  "absoluteFetchLiterals": 1783,
+  "otherAbsoluteLiterals": 9,
+  "files": [],
+  "residuals": []
+}

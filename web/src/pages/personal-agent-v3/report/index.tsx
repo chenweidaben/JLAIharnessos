@@ -42,7 +42,7 @@ export default function PersonalAgentV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/personal-agent-v3/report");
+        const resp = await get<Result>("/personal-agent-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

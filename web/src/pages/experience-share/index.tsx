@@ -22,7 +22,7 @@ export default function ExperienceSharePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/experience-share");
+        const resp = await get<Result>("/experience-share");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

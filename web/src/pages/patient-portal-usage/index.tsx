@@ -31,7 +31,7 @@ export default function PatientPortalUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-portal-usage");
+        const resp = await get<Resp>("/patient-portal-usage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

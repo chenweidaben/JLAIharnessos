@@ -25,7 +25,7 @@ export default function KnowledgeIntakePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/knowledge-intake");
+        const resp = await get<Result>("/knowledge-intake");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

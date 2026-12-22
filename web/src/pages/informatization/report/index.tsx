@@ -46,7 +46,7 @@ export default function InformatizationPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/informatization/report');
+        const resp = await get<Result>('/informatization/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

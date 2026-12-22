@@ -45,7 +45,7 @@ export default function EquipmentV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/equipment/report-v2');
+        const resp = await get<Result>('/equipment/report-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

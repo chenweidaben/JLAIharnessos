@@ -24,7 +24,7 @@ export default function IndustryStyleQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/industry-style-quality-mgmt");
+        const resp = await get<Resp>("/industry-style-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

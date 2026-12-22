@@ -25,7 +25,7 @@ export default function FinetuneLoopPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/finetune-loop/report");
+        const resp = await get<Result>("/finetune-loop/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

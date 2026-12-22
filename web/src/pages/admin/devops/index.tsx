@@ -47,7 +47,7 @@ export default function DevOpsPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/devops/report');
+        const resp = await get<Result>('/admin/devops/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

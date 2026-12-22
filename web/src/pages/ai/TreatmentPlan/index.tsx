@@ -106,7 +106,7 @@ export default function TreatmentPlanPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await post<TreatmentPlanResult>('/api/v1/ai/treatment/plan', {
+      const resp = await post<TreatmentPlanResult>('/ai/treatment/plan', {
         patientId: patientId.trim() || 'P-0',
         diagnosis: diagnosis.trim(),
         patientFeatures: {

@@ -24,7 +24,7 @@ export default function OutpatientServicePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-service");
+        const resp = await get<Resp>("/outpatient-service");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

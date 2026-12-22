@@ -23,7 +23,7 @@ export default function MuseSkillsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-skills");
+        const resp = await get<Result>("/muse-skills");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

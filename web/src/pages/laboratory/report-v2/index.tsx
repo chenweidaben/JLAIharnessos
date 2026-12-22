@@ -46,7 +46,7 @@ export default function LaboratoryV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/laboratory/report-v2');
+        const resp = await get<Result>('/laboratory/report-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

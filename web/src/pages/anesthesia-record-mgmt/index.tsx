@@ -24,7 +24,7 @@ export default function AnesthesiaRecordMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/anesthesia-record-mgmt");
+        const resp = await get<Resp>("/anesthesia-record-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

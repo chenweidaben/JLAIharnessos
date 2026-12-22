@@ -24,7 +24,7 @@ export default function InformedConsentStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/informed-consent-stats");
+        const resp = await get<Resp>("/informed-consent-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

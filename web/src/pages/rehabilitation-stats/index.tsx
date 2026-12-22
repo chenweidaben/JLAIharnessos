@@ -24,7 +24,7 @@ export default function RehabilitationStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/rehabilitation-stats");
+        const resp = await get<Resp>("/rehabilitation-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

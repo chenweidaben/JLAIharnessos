@@ -36,7 +36,7 @@ export default function ProcurementLeadTimePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/procurement-lead-time");
+        const resp = await get<Resp>("/procurement-lead-time");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function SpecialtyDevelopmentPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/specialty-development");
+        const resp = await get<Resp>("/specialty-development");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

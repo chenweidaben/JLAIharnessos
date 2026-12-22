@@ -39,8 +39,8 @@ export default function FormEnginePage() {
     void (async () => {
       try {
         const [t, s] = await Promise.all([
-          get<TplRow[]>("/api/v1/form/templates"),
-          get<SubmissionSummary>("/api/v1/form/submissions"),
+          get<TplRow[]>("/form/templates"),
+          get<SubmissionSummary>("/form/submissions"),
         ]);
         if (!cancelled) {
           setTpls(t);

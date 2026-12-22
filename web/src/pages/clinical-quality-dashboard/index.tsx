@@ -44,7 +44,7 @@ export default function ClinicalQualityDashboardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/clinical-quality-dashboard");
+        const resp = await get<Resp>("/clinical-quality-dashboard");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

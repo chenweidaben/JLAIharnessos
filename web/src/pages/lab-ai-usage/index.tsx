@@ -23,7 +23,7 @@ export default function LabAiUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/lab-ai-usage");
+        const resp = await get<Resp>("/lab-ai-usage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -27,7 +27,7 @@ export default function OperatingRoomPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/operating-room");
+        const resp = await get<Resp>("/operating-room");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

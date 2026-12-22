@@ -24,7 +24,7 @@ export default function MdtConsultationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/mdt-consultation-mgmt");
+        const resp = await get<Resp>("/mdt-consultation-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

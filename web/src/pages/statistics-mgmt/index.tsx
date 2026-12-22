@@ -24,7 +24,7 @@ export default function StatisticsMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/statistics-mgmt");
+        const resp = await get<Resp>("/statistics-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function DischargeFollowupPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/discharge-followup");
+        const resp = await get<Resp>("/discharge-followup");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

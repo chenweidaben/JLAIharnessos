@@ -44,7 +44,7 @@ export default function HRPV4Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/hrp-v4/report");
+        const resp = await get<Result>("/hrp-v4/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function EnergyMgmtDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/energy-mgmt-detail");
+        const resp = await get<Resp>("/energy-mgmt-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

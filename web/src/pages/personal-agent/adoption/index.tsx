@@ -97,7 +97,7 @@ export default function PersonalAgentAdoptionPage() {
       setLoading(true);
       setError('');
       try {
-        const resp = await get<AdoptionStats>('/api/v1/personal-agent/adoption-stats', {
+        const resp = await get<AdoptionStats>('/personal-agent/adoption-stats', {
           query: { days: String(days) },
         });
         if (!cancelled) setStats(resp);

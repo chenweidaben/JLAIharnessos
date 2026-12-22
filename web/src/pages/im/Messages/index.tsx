@@ -83,7 +83,7 @@ export default function ImMessagesPage() {
     setLoading(true);
     setError(null);
     try {
-      const list = await get<ImMessage[]>(`/api/v1/im/conversation/${contactId}`, {
+      const list = await get<ImMessage[]>(`/im/conversation/${contactId}`, {
         page: 1,
         pageSize: 50,
       });
@@ -99,7 +99,7 @@ export default function ImMessagesPage() {
   /** 拉取本人未读总数（导航角标） */
   async function loadUnread(): Promise<void> {
     try {
-      const r = await get<{ count: number }>('/api/v1/im/unread-count');
+      const r = await get<{ count: number }>('/im/unread-count');
       setUnread(r.count ?? 0);
     } catch {
       /* 角标拉取失败不阻断主流程 */
@@ -122,7 +122,7 @@ export default function ImMessagesPage() {
     if (!content) return;
     setDraft('');
     try {
-      const sent = await post<ImMessage>('/api/v1/im/send', {
+      const sent = await post<ImMessage>('/im/send', {
         receiverId: active.id,
         content,
         type: 'text',

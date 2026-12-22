@@ -24,7 +24,7 @@ export default function FinanceMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/finance-mgmt");
+        const resp = await get<Resp>("/finance-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

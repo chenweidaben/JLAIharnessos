@@ -24,7 +24,7 @@ export default function ResidencyTrainingMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/residency-training-mgmt");
+        const resp = await get<Resp>("/residency-training-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

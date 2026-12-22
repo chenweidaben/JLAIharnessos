@@ -43,7 +43,7 @@ export default function HospitalKPIReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/hospital-kpi/report');
+        const resp = await get<Result>('/hospital-kpi/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

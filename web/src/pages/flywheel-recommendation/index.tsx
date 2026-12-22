@@ -30,7 +30,7 @@ export default function FlywheelRecommendationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/flywheel-recommendation");
+        const resp = await get<Resp>("/flywheel-recommendation");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function LabTurnaroundPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/lab-turnaround");
+        const resp = await get<Resp>("/lab-turnaround");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

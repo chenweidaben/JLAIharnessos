@@ -68,7 +68,7 @@ export default function ORTwins3DPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<ORResult>('/api/v1/twin3d/or');
+        const resp = await get<ORResult>('/twin3d/or');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

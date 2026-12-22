@@ -24,7 +24,7 @@ export default function ApiCallPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/api-call");
+        const resp = await get<Resp>("/api-call");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -27,7 +27,7 @@ export default function ExperienceVersionsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Version[]>("/api/v1/experience/e-1/versions");
+        const resp = await get<Version[]>("/experience/e-1/versions");
         if (!cancelled) setVersions(resp);
       } finally {
         if (!cancelled) setLoading(false);

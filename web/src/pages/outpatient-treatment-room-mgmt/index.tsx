@@ -24,7 +24,7 @@ export default function OutpatientTreatmentRoomMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-treatment-room-mgmt");
+        const resp = await get<Resp>("/outpatient-treatment-room-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

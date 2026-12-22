@@ -38,7 +38,7 @@ export default function BedOccupancyForecastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/bed-occupancy-forecast?days=7");
+        const resp = await get<Resp>("/bed-occupancy-forecast?days=7");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

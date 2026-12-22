@@ -29,7 +29,7 @@ export default function CostPerPatientPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/cost-per-patient");
+        const resp = await get<Resp>("/cost-per-patient");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

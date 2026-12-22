@@ -62,7 +62,7 @@ export default function EquipmentPredictivePage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Resp>('/api/v1/equipment/predictive', {
+        const resp = await get<Resp>('/equipment/predictive', {
           query: { equipmentId: equipId },
         });
         if (!cancelled) setData(resp);

@@ -25,7 +25,7 @@ export default function TalentDevelopmentPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/talent-development");
+        const resp = await get<Resp>("/talent-development");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

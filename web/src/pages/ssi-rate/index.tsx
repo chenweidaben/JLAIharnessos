@@ -22,7 +22,7 @@ export default function SsiRatePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ssi-rate");
+        const resp = await get<Resp>("/ssi-rate");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -32,7 +32,7 @@ export default function ExperiencePatchesPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Patch[]>("/api/v1/experience-patches?experienceId=e-1");
+        const resp = await get<Patch[]>("/experience-patches?experienceId=e-1");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

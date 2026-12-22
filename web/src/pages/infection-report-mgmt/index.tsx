@@ -24,7 +24,7 @@ export default function InfectionReportMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/infection-report-mgmt");
+        const resp = await get<Resp>("/infection-report-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

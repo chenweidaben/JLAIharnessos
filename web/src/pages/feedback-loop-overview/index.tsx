@@ -34,7 +34,7 @@ export default function FeedbackLoopOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Overview>("/api/v1/feedback-loop-overview");
+        const resp = await get<Overview>("/feedback-loop-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

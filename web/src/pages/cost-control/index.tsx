@@ -24,7 +24,7 @@ export default function CostControlPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/cost-control");
+        const resp = await get<Resp>("/cost-control");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

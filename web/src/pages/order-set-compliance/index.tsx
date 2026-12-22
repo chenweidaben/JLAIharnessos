@@ -30,7 +30,7 @@ export default function OrderSetCompliancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/order-set-compliance?dept=cardio");
+        const resp = await get<Resp>("/order-set-compliance?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function PatientSafetyStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-safety-stats");
+        const resp = await get<Resp>("/patient-safety-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

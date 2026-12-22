@@ -46,7 +46,7 @@ export default function InpatientV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/inpatient/report-v2');
+        const resp = await get<Result>('/inpatient/report-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

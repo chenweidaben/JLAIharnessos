@@ -24,7 +24,7 @@ export default function PublicityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/publicity-mgmt");
+        const resp = await get<Resp>("/publicity-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

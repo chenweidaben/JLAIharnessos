@@ -24,7 +24,7 @@ export default function FederatedLearningPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/federated-learning/metrics");
+        const resp = await get<Result>("/federated-learning/metrics");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

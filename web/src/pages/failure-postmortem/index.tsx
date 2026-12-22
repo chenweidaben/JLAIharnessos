@@ -33,7 +33,7 @@ export default function FailurePostmortemPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<GroupRow[]>("/api/v1/failure/postmortem");
+        const resp = await get<GroupRow[]>("/failure/postmortem");
         if (!cancelled) setGroups(resp);
       } finally {
         if (!cancelled) setLoading(false);

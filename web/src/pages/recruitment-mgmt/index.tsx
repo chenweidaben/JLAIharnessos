@@ -24,7 +24,7 @@ export default function RecruitmentMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/recruitment-mgmt");
+        const resp = await get<Resp>("/recruitment-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

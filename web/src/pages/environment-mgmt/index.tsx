@@ -24,7 +24,7 @@ export default function EnvironmentMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/environment-mgmt");
+        const resp = await get<Resp>("/environment-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -30,7 +30,7 @@ export default function DeptProfilePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<ProfileRow[]>("/api/v1/dept-profile");
+        const resp = await get<ProfileRow[]>("/dept-profile");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

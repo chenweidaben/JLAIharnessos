@@ -38,7 +38,7 @@ export default function TaskVerificationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/task-verification");
+        const resp = await get<Resp>("/task-verification");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

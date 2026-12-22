@@ -47,7 +47,7 @@ export default function EquipmentMaterialPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/equipment-material/report');
+        const resp = await get<Result>('/admin/equipment-material/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

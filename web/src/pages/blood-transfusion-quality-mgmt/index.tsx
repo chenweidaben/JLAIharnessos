@@ -24,7 +24,7 @@ export default function BloodTransfusionQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/blood-transfusion-quality-mgmt");
+        const resp = await get<Resp>("/blood-transfusion-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

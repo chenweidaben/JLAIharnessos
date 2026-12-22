@@ -24,7 +24,7 @@ export default function MedicalDeviceMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-device-mgmt");
+        const resp = await get<Resp>("/medical-device-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

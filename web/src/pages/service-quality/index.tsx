@@ -24,7 +24,7 @@ export default function ServiceQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/service-quality");
+        const resp = await get<Resp>("/service-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

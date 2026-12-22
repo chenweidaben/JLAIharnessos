@@ -24,7 +24,7 @@ export default function VaccinationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/vaccination-mgmt");
+        const resp = await get<Resp>("/vaccination-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

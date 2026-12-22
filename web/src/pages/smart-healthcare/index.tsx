@@ -46,7 +46,7 @@ export default function SmartHealthcarePage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/smart-healthcare/report');
+        const resp = await get<Result>('/smart-healthcare/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

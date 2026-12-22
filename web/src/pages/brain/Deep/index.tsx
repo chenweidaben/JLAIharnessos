@@ -143,7 +143,7 @@ export default function AIBrainDeepPage() {
 
   const fetchDeep = useCallback(async () => {
     try {
-      const res = await get<DeepBrainResponse>('/api/v1/ai-brain/deep');
+      const res = await get<DeepBrainResponse>('/ai-brain/deep');
       setData(res);
       setError('');
     } catch (e) {

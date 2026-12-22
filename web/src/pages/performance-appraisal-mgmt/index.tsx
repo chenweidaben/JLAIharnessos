@@ -24,7 +24,7 @@ export default function PerformanceAppraisalMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/performance-appraisal-mgmt");
+        const resp = await get<Resp>("/performance-appraisal-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

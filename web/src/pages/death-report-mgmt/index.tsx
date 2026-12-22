@@ -24,7 +24,7 @@ export default function DeathReportMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/death-report-mgmt");
+        const resp = await get<Resp>("/death-report-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

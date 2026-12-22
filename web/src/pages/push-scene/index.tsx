@@ -32,7 +32,7 @@ export default function PushScenePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/push-scene?scene=order_write");
+        const resp = await get<Resp>("/push-scene?scene=order_write");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

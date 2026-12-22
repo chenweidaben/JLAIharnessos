@@ -25,7 +25,7 @@ export default function ClosedLoopOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/closed-loop-overview");
+        const resp = await get<Resp>("/closed-loop-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

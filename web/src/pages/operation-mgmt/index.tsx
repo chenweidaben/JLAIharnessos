@@ -24,7 +24,7 @@ export default function OperationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/operation-mgmt");
+        const resp = await get<Resp>("/operation-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

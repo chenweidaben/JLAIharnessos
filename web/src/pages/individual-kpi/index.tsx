@@ -24,7 +24,7 @@ export default function IndividualKpiPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/individual-kpi");
+        const resp = await get<Resp>("/individual-kpi");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

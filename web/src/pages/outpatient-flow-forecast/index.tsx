@@ -39,7 +39,7 @@ export default function OutpatientFlowForecastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-flow-forecast?days=7");
+        const resp = await get<Resp>("/outpatient-flow-forecast?days=7");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

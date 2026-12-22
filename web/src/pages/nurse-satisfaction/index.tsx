@@ -27,7 +27,7 @@ export default function NurseSatisfactionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nurse-satisfaction");
+        const resp = await get<Resp>("/nurse-satisfaction");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

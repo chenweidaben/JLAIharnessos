@@ -31,7 +31,7 @@ export default function PatientTipsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-tips?patientId=p-001");
+        const resp = await get<Resp>("/patient-tips?patientId=p-001");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

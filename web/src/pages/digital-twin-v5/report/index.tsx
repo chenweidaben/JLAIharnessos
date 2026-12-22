@@ -46,7 +46,7 @@ export default function DigitalTwinV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/digital-twin-v5/report");
+        const resp = await get<Result>("/digital-twin-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

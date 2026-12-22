@@ -44,7 +44,7 @@ export default function FinanceBillingPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/finance/report');
+        const resp = await get<Result>('/admin/finance/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

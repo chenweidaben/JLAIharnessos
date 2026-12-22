@@ -28,7 +28,7 @@ export default function AssetLifecycleOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Overview>("/api/v1/asset-lifecycle-overview");
+        const resp = await get<Overview>("/asset-lifecycle-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function CaseDiscussionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/case-discussion");
+        const resp = await get<Resp>("/case-discussion");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

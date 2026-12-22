@@ -151,7 +151,7 @@ export default function AIDecisionPage() {
   const fetchDecision = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await post<DecisionSupportResponse>('/api/v1/ai-brain/decision', {});
+      const res = await post<DecisionSupportResponse>('/ai-brain/decision', {});
       setData(res);
       setError('');
     } catch (e) {
@@ -177,7 +177,7 @@ export default function AIDecisionPage() {
       rec.benefit?.qcDeductionDrop ??
       10;
     try {
-      const res = await post<OutcomeResult>('/api/v1/ai-brain/decision', {
+      const res = await post<OutcomeResult>('/ai-brain/decision', {
         track: {
           decisionId: rec.optionId,
           outcome: {

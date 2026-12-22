@@ -32,7 +32,7 @@ export default function ReadmissionRiskPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/readmission-risk");
+        const resp = await get<Resp>("/readmission-risk");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

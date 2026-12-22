@@ -25,7 +25,7 @@ export default function FailureFlywheelPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/failure-flywheel");
+        const resp = await get<Result>("/failure-flywheel");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

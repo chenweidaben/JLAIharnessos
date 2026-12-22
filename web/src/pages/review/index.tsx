@@ -38,8 +38,8 @@ export default function ReviewPage() {
     void (async () => {
       try {
         const [r, k] = await Promise.all([
-          get<ReviewRow[]>("/api/v1/review/prescriptions"),
-          get<Result>("/api/v1/review/ranking"),
+          get<ReviewRow[]>("/review/prescriptions"),
+          get<Result>("/review/ranking"),
         ]);
         if (!cancelled) {
           setReviews(r);

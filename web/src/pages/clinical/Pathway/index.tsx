@@ -92,7 +92,7 @@ export default function ClinicalPathwayPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await get<{ pathway: PathwayResult }>('/api/v1/clinical-pathway/recommend', {
+      const res = await get<{ pathway: PathwayResult }>('/clinical-pathway/recommend', {
         disease,
         patientAge: age,
         comorbidities: comorbidities.join(','),
@@ -100,7 +100,7 @@ export default function ClinicalPathwayPage() {
       setPathway(res.pathway);
       // 以示例就诊ID拉取偏离分析（演示：当前就诊默认无偏离记录）
       try {
-        const dev = await get<{ deviation: DeviationResult }>('/api/v1/clinical-pathway/deviation', {
+        const dev = await get<{ deviation: DeviationResult }>('/clinical-pathway/deviation', {
           visitId: 'demo-visit-0001',
           pathwayId: res.pathway.pathwayId,
         });

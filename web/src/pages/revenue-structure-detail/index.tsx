@@ -24,7 +24,7 @@ export default function RevenueStructureDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/revenue-structure-detail");
+        const resp = await get<Resp>("/revenue-structure-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

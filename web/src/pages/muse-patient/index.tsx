@@ -23,7 +23,7 @@ export default function MusePatientPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-patient");
+        const resp = await get<Result>("/muse-patient");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

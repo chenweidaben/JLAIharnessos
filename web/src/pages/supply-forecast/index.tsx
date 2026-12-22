@@ -26,7 +26,7 @@ export default function SupplyForecastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/supply-forecast?leadTimeDays=7");
+        const resp = await get<Result>("/supply-forecast?leadTimeDays=7");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -37,7 +37,7 @@ export default function DataGovernanceMaturityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/data-governance-maturity");
+        const resp = await get<Resp>("/data-governance-maturity");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

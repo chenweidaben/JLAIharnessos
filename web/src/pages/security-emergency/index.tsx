@@ -25,7 +25,7 @@ export default function SecurityEmergencyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/security-emergency");
+        const resp = await get<Result>("/security-emergency");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

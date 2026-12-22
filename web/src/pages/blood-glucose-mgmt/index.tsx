@@ -24,7 +24,7 @@ export default function BloodGlucoseMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/blood-glucose-mgmt");
+        const resp = await get<Resp>("/blood-glucose-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

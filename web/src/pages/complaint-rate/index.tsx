@@ -23,7 +23,7 @@ export default function ComplaintRatePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/complaint-rate");
+        const resp = await get<Resp>("/complaint-rate");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

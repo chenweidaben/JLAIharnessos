@@ -22,7 +22,7 @@ export default function OutpatientRecordPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-record");
+        const resp = await get<Resp>("/outpatient-record");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

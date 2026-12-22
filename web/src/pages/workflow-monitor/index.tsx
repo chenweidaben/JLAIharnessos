@@ -47,7 +47,7 @@ export default function WorkflowMonitorPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/workflow/monitor");
+        const resp = await get<Result>("/workflow/monitor");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

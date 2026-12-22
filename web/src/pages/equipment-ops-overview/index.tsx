@@ -24,7 +24,7 @@ export default function EquipmentOpsOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/equipment-ops-overview");
+        const resp = await get<Resp>("/equipment-ops-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

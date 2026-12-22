@@ -28,7 +28,7 @@ export default function EvidenceOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Overview>("/api/v1/evidence-overview");
+        const resp = await get<Overview>("/evidence-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

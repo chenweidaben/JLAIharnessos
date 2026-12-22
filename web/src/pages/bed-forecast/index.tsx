@@ -26,7 +26,7 @@ export default function BedForecastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/bed-forecast?ward=心内科");
+        const resp = await get<Result>("/bed-forecast?ward=心内科");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

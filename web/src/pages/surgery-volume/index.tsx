@@ -28,7 +28,7 @@ export default function SurgeryVolumePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/surgery-volume");
+        const resp = await get<Resp>("/surgery-volume");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

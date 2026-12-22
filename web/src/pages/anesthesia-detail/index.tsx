@@ -24,7 +24,7 @@ export default function AnesthesiaDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/anesthesia-detail");
+        const resp = await get<Resp>("/anesthesia-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

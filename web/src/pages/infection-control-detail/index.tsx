@@ -24,7 +24,7 @@ export default function InfectionControlDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/infection-control-detail");
+        const resp = await get<Resp>("/infection-control-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

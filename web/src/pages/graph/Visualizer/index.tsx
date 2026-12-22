@@ -167,7 +167,7 @@ export default function MedicalGraphVisualizer() {
   const loadDisease = useCallback(async (id: string) => {
     setLoading(true);
     try {
-      const data = await get<DiseaseGraphView>(`/api/v1/graph/disease/${encodeURIComponent(id)}`);
+      const data = await get<DiseaseGraphView>(`/graph/disease/${encodeURIComponent(id)}`);
       setView(data);
     } catch {
       setView(null);
@@ -185,7 +185,7 @@ export default function MedicalGraphVisualizer() {
     try {
       const q = symptomInput.split(/[,，、\s]+/).filter(Boolean).join(',');
       const data = await get<{ items: DiagnosisItem[]; total: number }>(
-        '/api/v1/graph/differential',
+        '/graph/differential',
         { symptoms: q },
       );
       setDiagnoses(data.items ?? []);

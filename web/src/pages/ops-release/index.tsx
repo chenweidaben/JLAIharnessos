@@ -31,7 +31,7 @@ export default function OpsReleasePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/ops-release");
+        const resp = await get<Result>("/ops-release");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

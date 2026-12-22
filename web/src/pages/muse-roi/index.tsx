@@ -25,7 +25,7 @@ export default function MuseRoiPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-roi");
+        const resp = await get<Result>("/muse-roi");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

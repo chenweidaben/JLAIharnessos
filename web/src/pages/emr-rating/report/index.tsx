@@ -42,7 +42,7 @@ export default function EMRRatingReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/emr-rating/report');
+        const resp = await get<Result>('/emr-rating/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

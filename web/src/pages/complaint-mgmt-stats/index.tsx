@@ -24,7 +24,7 @@ export default function ComplaintMgmtStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/complaint-mgmt-stats");
+        const resp = await get<Resp>("/complaint-mgmt-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

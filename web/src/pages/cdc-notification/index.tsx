@@ -23,7 +23,7 @@ export default function CDCANotificationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/cdc-notification");
+        const resp = await get<Result>("/cdc-notification");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

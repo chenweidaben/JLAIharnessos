@@ -24,7 +24,7 @@ export default function MuseAbPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-ab");
+        const resp = await get<Result>("/muse-ab");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function AdverseDrugEventPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/adverse-drug-event");
+        const resp = await get<Resp>("/adverse-drug-event");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -60,7 +60,7 @@ export default function RegionalCollaborationV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/regional/collaboration');
+        const resp = await get<Result>('/regional/collaboration');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

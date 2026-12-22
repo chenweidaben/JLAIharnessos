@@ -24,7 +24,7 @@ export default function DrugAllergyMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-allergy-mgmt");
+        const resp = await get<Resp>("/drug-allergy-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

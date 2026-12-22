@@ -24,7 +24,7 @@ export default function HealthCheckupMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/health-checkup-mgmt");
+        const resp = await get<Resp>("/health-checkup-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -59,7 +59,7 @@ export default function InpatientBrainV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<InpatientResult>('/api/v1/ai-brain/v2/inpatient', { query: { dept: '内科' } });
+        const resp = await get<InpatientResult>('/ai-brain/v2/inpatient', { query: { dept: '内科' } });
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

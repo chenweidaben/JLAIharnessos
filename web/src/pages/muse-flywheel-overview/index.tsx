@@ -39,7 +39,7 @@ export default function MuseFlywheelOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/muse-flywheel-overview");
+        const resp = await get<Resp>("/muse-flywheel-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

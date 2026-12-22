@@ -24,7 +24,7 @@ export default function NutritionKitchenPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nutrition-kitchen");
+        const resp = await get<Resp>("/nutrition-kitchen");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

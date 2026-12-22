@@ -32,7 +32,7 @@ export default function EvidenceRulesPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Rule[]>("/api/v1/evidence-rules");
+        const resp = await get<Rule[]>("/evidence-rules");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

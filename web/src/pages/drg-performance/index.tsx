@@ -25,7 +25,7 @@ export default function DrgPerformancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drg-performance");
+        const resp = await get<Resp>("/drg-performance");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

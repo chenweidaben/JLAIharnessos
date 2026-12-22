@@ -22,7 +22,7 @@ export default function AIAdviceTracePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/ai-advice-trace");
+        const resp = await get<Result>("/ai-advice-trace");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function GradeReviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/grade-review");
+        const resp = await get<Resp>("/grade-review");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -146,7 +146,7 @@ export default function TeachingOnlinePage() {
     try {
       const qs = new URLSearchParams();
       if (cat) qs.set('category', cat);
-      const res = await get<PlatformResponse>(`/api/v1/teaching/courses?${qs.toString()}`);
+      const res = await get<PlatformResponse>(`/teaching/courses?${qs.toString()}`);
       setPlatform(res);
       setError('');
     } catch (e) {
@@ -169,7 +169,7 @@ export default function TeachingOnlinePage() {
         { qid: 'q-judge-1', answer: true },
         { qid: 'q-case-1', answer: '按课程规范尽快完成心电图检查，并查肌钙蛋白评估再灌注时机' },
       ];
-      const res = await post<QuizResult>('/api/v1/teaching/quiz/submit', {
+      const res = await post<QuizResult>('/teaching/quiz/submit', {
         courseId: quizCourseId,
         studentId,
         submissions,

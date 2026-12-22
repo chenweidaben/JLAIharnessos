@@ -24,7 +24,7 @@ export default function ServiceAttitudePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/service-attitude");
+        const resp = await get<Resp>("/service-attitude");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

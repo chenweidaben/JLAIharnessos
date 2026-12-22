@@ -31,7 +31,7 @@ export default function MuseRoiReportPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/muse-roi-report");
+        const resp = await get<Resp>("/muse-roi-report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

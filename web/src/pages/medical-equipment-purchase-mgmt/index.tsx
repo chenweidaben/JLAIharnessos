@@ -24,7 +24,7 @@ export default function MedicalEquipmentPurchaseMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-equipment-purchase-mgmt");
+        const resp = await get<Resp>("/medical-equipment-purchase-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

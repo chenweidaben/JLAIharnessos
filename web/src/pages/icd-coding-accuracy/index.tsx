@@ -23,7 +23,7 @@ export default function IcdCodingAccuracyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/icd-coding-accuracy");
+        const resp = await get<Resp>("/icd-coding-accuracy");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

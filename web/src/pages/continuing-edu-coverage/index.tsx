@@ -24,7 +24,7 @@ export default function ContinuingEduCoveragePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/continuing-edu-coverage");
+        const resp = await get<Resp>("/continuing-edu-coverage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

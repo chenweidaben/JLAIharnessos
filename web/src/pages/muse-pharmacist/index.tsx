@@ -24,7 +24,7 @@ export default function MusePharmacistPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-pharmacist");
+        const resp = await get<Result>("/muse-pharmacist");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -121,7 +121,7 @@ export default function DeepDiagnosePage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await post<DeepResponse>('/api/v1/ai/diagnose/deep', {
+      const resp = await post<DeepResponse>('/ai/diagnose/deep', {
         features: {
           age: num(age),
           gender,

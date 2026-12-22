@@ -82,7 +82,7 @@ export default function AdminAuditLogPage() {
         if (action) params.action = action;
         if (result) params.result = result;
         if (riskLevel) params.riskLevel = riskLevel;
-        const resp = await get<AuditLogPage>('/api/v1/admin/audit-log', { query: params });
+        const resp = await get<AuditLogPage>('/admin/audit-log', { query: params });
         if (!cancelled) setData(resp);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : '加载失败');

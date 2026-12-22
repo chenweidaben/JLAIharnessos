@@ -24,7 +24,7 @@ export default function SchedulingMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/scheduling-mgmt");
+        const resp = await get<Resp>("/scheduling-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

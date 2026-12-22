@@ -45,7 +45,7 @@ export default function DocumentationPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/documentation/report');
+        const resp = await get<Result>('/admin/documentation/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

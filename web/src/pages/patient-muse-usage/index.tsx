@@ -31,7 +31,7 @@ export default function PatientMuseUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-muse-usage");
+        const resp = await get<Resp>("/patient-muse-usage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

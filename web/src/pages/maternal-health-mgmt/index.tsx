@@ -24,7 +24,7 @@ export default function MaternalHealthMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/maternal-health-mgmt");
+        const resp = await get<Resp>("/maternal-health-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

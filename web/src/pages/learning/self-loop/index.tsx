@@ -42,7 +42,7 @@ export default function SelfLearningLoopPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/learning/self-loop');
+        const resp = await get<Result>('/learning/self-loop');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

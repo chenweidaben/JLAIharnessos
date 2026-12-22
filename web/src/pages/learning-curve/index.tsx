@@ -29,7 +29,7 @@ export default function LearningCurvePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/learning-curve?doctorId=dr-001");
+        const resp = await get<Resp>("/learning-curve?doctorId=dr-001");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

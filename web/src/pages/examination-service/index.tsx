@@ -24,7 +24,7 @@ export default function ExaminationServicePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/examination-service");
+        const resp = await get<Resp>("/examination-service");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

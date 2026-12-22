@@ -45,7 +45,7 @@ export default function MicroservicesPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/microservices/report');
+        const resp = await get<Result>('/admin/microservices/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

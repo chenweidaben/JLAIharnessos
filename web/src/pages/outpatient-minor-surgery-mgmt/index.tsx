@@ -24,7 +24,7 @@ export default function OutpatientMinorSurgeryMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-minor-surgery-mgmt");
+        const resp = await get<Resp>("/outpatient-minor-surgery-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function ImagingQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/imaging-quality");
+        const resp = await get<Resp>("/imaging-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

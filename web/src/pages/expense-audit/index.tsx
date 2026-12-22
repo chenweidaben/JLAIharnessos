@@ -24,7 +24,7 @@ export default function ExpenseAuditPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/expense-audit");
+        const resp = await get<Resp>("/expense-audit");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

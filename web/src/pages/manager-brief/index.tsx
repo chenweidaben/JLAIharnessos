@@ -36,7 +36,7 @@ export default function ManagerBriefPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<ManagerResult>("/api/v1/manager-brief?managerId=m-001");
+        const resp = await get<ManagerResult>("/manager-brief?managerId=m-001");
         if (!cancelled) setBrief(resp);
       } finally {
         if (!cancelled) setLoading(false);

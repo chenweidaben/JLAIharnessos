@@ -36,7 +36,7 @@ export default function CircuitBreakerPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/circuit-breaker");
+        const resp = await get<Resp>("/circuit-breaker");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

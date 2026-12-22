@@ -46,9 +46,9 @@ export default function ExecDashboardPage() {
     void (async () => {
       try {
         const [summary, kpis, rank] = await Promise.all([
-          get<Summary>("/api/v1/exec-dashboard"),
-          get<KpiRow[]>("/api/v1/exec-dashboard/kpis"),
-          get<RankRow[]>("/api/v1/exec-dashboard/rank"),
+          get<Summary>("/exec-dashboard"),
+          get<KpiRow[]>("/exec-dashboard/kpis"),
+          get<RankRow[]>("/exec-dashboard/rank"),
         ]);
         if (!cancelled) setData({ summary, kpis, rank });
       } finally {

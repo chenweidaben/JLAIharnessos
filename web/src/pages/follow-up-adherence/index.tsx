@@ -31,7 +31,7 @@ export default function FollowUpAdherencePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/follow-up-adherence?dept=cardio");
+        const resp = await get<Resp>("/follow-up-adherence?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function DrugStoragePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-storage");
+        const resp = await get<Resp>("/drug-storage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

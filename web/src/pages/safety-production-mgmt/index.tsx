@@ -24,7 +24,7 @@ export default function SafetyProductionMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/safety-production-mgmt");
+        const resp = await get<Resp>("/safety-production-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

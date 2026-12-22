@@ -37,7 +37,7 @@ export default function MuseFeedbackPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/muse-feedback?dept=cardio");
+        const resp = await get<Resp>("/muse-feedback?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

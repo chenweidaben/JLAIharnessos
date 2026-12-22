@@ -24,7 +24,7 @@ export default function AnesthesiaQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/anesthesia-quality");
+        const resp = await get<Resp>("/anesthesia-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

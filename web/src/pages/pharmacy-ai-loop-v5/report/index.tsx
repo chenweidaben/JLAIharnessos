@@ -44,7 +44,7 @@ export default function PharmacyAILoopV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/pharmacy-ai-loop-v5/report");
+        const resp = await get<Result>("/pharmacy-ai-loop-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function CoreSystemCompliancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/core-system-compliance");
+        const resp = await get<Resp>("/core-system-compliance");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

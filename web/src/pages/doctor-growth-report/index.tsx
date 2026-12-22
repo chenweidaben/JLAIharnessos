@@ -33,7 +33,7 @@ export default function DoctorGrowthReportPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/doctor-growth-report?doctorId=d1&month=2026-10");
+        const resp = await get<Resp>("/doctor-growth-report?doctorId=d1&month=2026-10");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

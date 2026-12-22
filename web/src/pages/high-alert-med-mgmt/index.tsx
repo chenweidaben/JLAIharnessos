@@ -24,7 +24,7 @@ export default function HighAlertMedMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/high-alert-med-mgmt");
+        const resp = await get<Resp>("/high-alert-med-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

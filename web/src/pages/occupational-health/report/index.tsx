@@ -46,7 +46,7 @@ export default function OccupationalHealthPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/occupational-health/report');
+        const resp = await get<Result>('/occupational-health/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

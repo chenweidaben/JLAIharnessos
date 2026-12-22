@@ -24,7 +24,7 @@ export default function EmergencyGreenwayPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/emergency-greenway");
+        const resp = await get<Resp>("/emergency-greenway");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

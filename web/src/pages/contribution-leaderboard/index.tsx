@@ -32,7 +32,7 @@ export default function ContributionLeaderboardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Entry[]>("/api/v1/contribution-leaderboard?dept=cardio");
+        const resp = await get<Entry[]>("/contribution-leaderboard?dept=cardio");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

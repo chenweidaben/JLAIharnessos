@@ -24,7 +24,7 @@ export default function IcuCareMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/icu-care-mgmt");
+        const resp = await get<Resp>("/icu-care-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

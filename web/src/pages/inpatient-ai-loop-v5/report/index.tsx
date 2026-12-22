@@ -43,7 +43,7 @@ export default function InpatientAILoopV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/inpatient-ai-loop-v5/report");
+        const resp = await get<Result>("/inpatient-ai-loop-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

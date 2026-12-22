@@ -24,7 +24,7 @@ export default function AiEducationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ai-education");
+        const resp = await get<Resp>("/ai-education");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

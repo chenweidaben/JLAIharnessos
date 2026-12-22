@@ -33,8 +33,8 @@ export default function WorkflowPage() {
     void (async () => {
       try {
         const [d, s] = await Promise.all([
-          get<DefRow[]>("/api/v1/workflow/definitions"),
-          get<InstanceSummary>("/api/v1/workflow/instances"),
+          get<DefRow[]>("/workflow/definitions"),
+          get<InstanceSummary>("/workflow/instances"),
         ]);
         if (!cancelled) {
           setDefs(d);

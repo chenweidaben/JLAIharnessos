@@ -43,7 +43,7 @@ export default function PerformanceV4Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/performance-v4/report");
+        const resp = await get<Result>("/performance-v4/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

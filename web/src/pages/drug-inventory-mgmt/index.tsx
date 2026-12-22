@@ -24,7 +24,7 @@ export default function DrugInventoryMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-inventory-mgmt");
+        const resp = await get<Resp>("/drug-inventory-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

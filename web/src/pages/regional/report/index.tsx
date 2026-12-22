@@ -46,7 +46,7 @@ export default function RegionalHealthPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/regional/report');
+        const resp = await get<Result>('/regional/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -47,7 +47,7 @@ export default function PartyBuildingPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/party-building/report');
+        const resp = await get<Result>('/admin/party-building/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

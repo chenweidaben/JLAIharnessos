@@ -24,7 +24,7 @@ export default function DataQualityStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/data-quality-stats");
+        const resp = await get<Resp>("/data-quality-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

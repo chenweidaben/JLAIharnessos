@@ -37,7 +37,7 @@ export default function StaffWorkloadPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/staff-workload");
+        const resp = await get<Resp>("/staff-workload");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

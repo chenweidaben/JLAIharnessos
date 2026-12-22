@@ -24,7 +24,7 @@ export default function MeetingRoomMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/meeting-room-mgmt");
+        const resp = await get<Resp>("/meeting-room-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -29,7 +29,7 @@ export default function HandoverPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Package[]>("/api/v1/handover?toDoctorId=li");
+        const resp = await get<Package[]>("/handover?toDoctorId=li");
         if (!cancelled) setInbox(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -29,7 +29,7 @@ export default function PatientEducationStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-education-stats");
+        const resp = await get<Resp>("/patient-education-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

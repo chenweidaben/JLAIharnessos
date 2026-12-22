@@ -24,7 +24,7 @@ export default function PerioperativeMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/perioperative-mgmt");
+        const resp = await get<Resp>("/perioperative-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

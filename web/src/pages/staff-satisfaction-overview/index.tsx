@@ -28,7 +28,7 @@ export default function StaffSatisfactionOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/staff-satisfaction-overview");
+        const resp = await get<Resp>("/staff-satisfaction-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

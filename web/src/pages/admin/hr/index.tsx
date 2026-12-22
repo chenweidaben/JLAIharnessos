@@ -47,7 +47,7 @@ export default function HRManagementPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/hr/report');
+        const resp = await get<Result>('/admin/hr/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

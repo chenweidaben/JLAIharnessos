@@ -24,7 +24,7 @@ export default function NewbornCarePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/newborn-care");
+        const resp = await get<Resp>("/newborn-care");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

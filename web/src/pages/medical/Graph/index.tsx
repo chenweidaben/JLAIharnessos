@@ -193,7 +193,7 @@ export default function MedicalGraphPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await get<GraphResultView>('/api/v1/medical/graph/query', {
+      const data = await get<GraphResultView>('/medical/graph/query', {
         node: node.trim(),
         ...(relation ? { relation } : {}),
         ...(end.trim() ? { end: end.trim() } : {}),

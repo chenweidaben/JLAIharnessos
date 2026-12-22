@@ -44,7 +44,7 @@ export default function DrugSupplyV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/drug-supply/report-v2');
+        const resp = await get<Result>('/drug-supply/report-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

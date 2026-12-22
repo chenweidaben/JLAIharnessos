@@ -47,7 +47,7 @@ export default function DeploymentReadinessPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/deployment/readiness');
+        const resp = await get<Result>('/admin/deployment/readiness');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

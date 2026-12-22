@@ -27,7 +27,7 @@ export default function CdsLearningPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<SuggestionRow[]>("/api/v1/cds/suggestions");
+        const resp = await get<SuggestionRow[]>("/cds/suggestions");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

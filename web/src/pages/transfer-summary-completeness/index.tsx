@@ -28,7 +28,7 @@ export default function TransferSummaryCompletenessPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/transfer-summary-completeness?patientId=p1");
+        const resp = await get<Resp>("/transfer-summary-completeness?patientId=p1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

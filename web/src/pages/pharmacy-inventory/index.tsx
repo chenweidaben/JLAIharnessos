@@ -24,7 +24,7 @@ export default function PharmacyInventoryPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pharmacy-inventory");
+        const resp = await get<Resp>("/pharmacy-inventory");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

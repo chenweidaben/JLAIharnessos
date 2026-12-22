@@ -31,7 +31,7 @@ export default function PharmacistMuseUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pharmacist-muse-usage?pharmacistId=p1");
+        const resp = await get<Resp>("/pharmacist-muse-usage?pharmacistId=p1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -26,7 +26,7 @@ export default function EmergencyCapacityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/emergency-capacity");
+        const resp = await get<Resp>("/emergency-capacity");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

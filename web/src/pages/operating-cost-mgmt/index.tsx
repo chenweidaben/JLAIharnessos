@@ -24,7 +24,7 @@ export default function OperatingCostMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/operating-cost-mgmt");
+        const resp = await get<Resp>("/operating-cost-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

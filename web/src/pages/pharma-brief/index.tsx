@@ -36,7 +36,7 @@ export default function PharmaBriefPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<PharmaResult>("/api/v1/pharma-brief?pharmacistId=ph-001");
+        const resp = await get<PharmaResult>("/pharma-brief?pharmacistId=ph-001");
         if (!cancelled) setBrief(resp);
       } finally {
         if (!cancelled) setLoading(false);

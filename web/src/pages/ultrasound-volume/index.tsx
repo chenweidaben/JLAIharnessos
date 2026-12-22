@@ -24,7 +24,7 @@ export default function UltrasoundVolumePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ultrasound-volume");
+        const resp = await get<Resp>("/ultrasound-volume");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

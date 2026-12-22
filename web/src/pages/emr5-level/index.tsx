@@ -42,7 +42,7 @@ export default function Emr5LevelPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/emr5-level");
+        const resp = await get<Resp>("/emr5-level");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

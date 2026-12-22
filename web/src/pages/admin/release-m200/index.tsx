@@ -57,7 +57,7 @@ export default function ReleaseM200Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/release/m200');
+        const resp = await get<Result>('/admin/release/m200');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function ParkingMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/parking-mgmt");
+        const resp = await get<Resp>("/parking-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

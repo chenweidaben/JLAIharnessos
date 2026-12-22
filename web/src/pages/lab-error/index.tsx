@@ -23,7 +23,7 @@ export default function LabErrorPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/lab-error");
+        const resp = await get<Resp>("/lab-error");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

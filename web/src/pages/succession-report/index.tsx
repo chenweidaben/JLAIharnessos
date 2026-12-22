@@ -24,7 +24,7 @@ export default function SuccessionReportPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Report>("/api/v1/succession-report?handoverId=pkg-zhang-li");
+        const resp = await get<Report>("/succession-report?handoverId=pkg-zhang-li");
         if (!cancelled) setReport(resp);
       } finally {
         if (!cancelled) setLoading(false);

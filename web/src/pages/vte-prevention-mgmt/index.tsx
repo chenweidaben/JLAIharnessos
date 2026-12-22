@@ -24,7 +24,7 @@ export default function VtePreventionMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/vte-prevention-mgmt");
+        const resp = await get<Resp>("/vte-prevention-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

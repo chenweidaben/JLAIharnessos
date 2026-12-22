@@ -24,7 +24,7 @@ export default function EfficiencyIndicatorPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/efficiency-indicator");
+        const resp = await get<Resp>("/efficiency-indicator");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

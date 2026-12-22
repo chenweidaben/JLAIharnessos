@@ -50,7 +50,7 @@ export default function PatientMUSEV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/personal-agent/patient-muse-v2');
+        const resp = await get<Result>('/personal-agent/patient-muse-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

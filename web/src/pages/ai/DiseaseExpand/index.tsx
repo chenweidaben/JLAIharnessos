@@ -135,7 +135,7 @@ export default function DiseaseExpandPage() {
     setError('');
     try {
       if (mode === 'examine') {
-        const resp = await post<ExamineResult>('/api/v1/ai/diagnose/expand', {
+        const resp = await post<ExamineResult>('/ai/diagnose/expand', {
           mode: 'examine',
           diagnosis: dx.trim(),
           patientFeatures: {
@@ -146,7 +146,7 @@ export default function DiseaseExpandPage() {
         });
         setExamine(resp);
       } else if (mode === 'library') {
-        const resp = await post<LibraryResult>('/api/v1/ai/diagnose/expand', {
+        const resp = await post<LibraryResult>('/ai/diagnose/expand', {
           mode: 'library',
           newDiseases: [
             {
@@ -167,7 +167,7 @@ export default function DiseaseExpandPage() {
             const [disease, correct, doctorFinalDiagnosis] = line.split('|');
             return { disease: (disease ?? '').trim(), correct: correct?.trim() === 'true', doctorFinalDiagnosis };
           });
-        const resp = await post<AccuracyResult>('/api/v1/ai/diagnose/expand', {
+        const resp = await post<AccuracyResult>('/ai/diagnose/expand', {
           mode: 'accuracy',
           currentModel: [],
           feedback,
@@ -182,7 +182,7 @@ export default function DiseaseExpandPage() {
             const [diagnosis, discriminator] = line.split('|');
             return { diagnosis: (diagnosis ?? '').trim(), discriminator: (discriminator ?? '').trim() };
           });
-        const resp = await post<DifferentialResult>('/api/v1/ai/diagnose/expand', {
+        const resp = await post<DifferentialResult>('/ai/diagnose/expand', {
           mode: 'differential',
           disease: diffDx.trim(),
           differential,

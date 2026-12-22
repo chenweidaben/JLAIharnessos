@@ -138,7 +138,7 @@ export default function DiagnoseV2Page() {
     setLoading(true);
     setError('');
     try {
-      const resp = await post<ApiResponse>('/api/v1/ai/diagnose/expand-v2', {
+      const resp = await post<ApiResponse>('/ai/diagnose/expand-v2', {
         symptoms: parseList(symptoms).map((name) => ({ name })),
         history: parseList(history),
         labResults: parseLabs(labs),

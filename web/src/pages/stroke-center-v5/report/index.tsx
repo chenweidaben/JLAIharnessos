@@ -47,7 +47,7 @@ export default function StrokeCenterV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/stroke-center-v5/report");
+        const resp = await get<Result>("/stroke-center-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

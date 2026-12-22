@@ -38,8 +38,8 @@ export default function CaseLessonPage() {
     void (async () => {
       try {
         const [r, l] = await Promise.all([
-          get<{ results: CaseRow[] }>("/api/v1/agent/case-lesson"),
-          get<Legacy>("/api/v1/agent/doctor-legacy/d-001"),
+          get<{ results: CaseRow[] }>("/agent/case-lesson"),
+          get<Legacy>("/agent/doctor-legacy/d-001"),
         ]);
         if (!cancelled) {
           setList(r.results);

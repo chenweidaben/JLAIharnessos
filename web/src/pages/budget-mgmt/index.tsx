@@ -24,7 +24,7 @@ export default function BudgetMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/budget-mgmt");
+        const resp = await get<Resp>("/budget-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

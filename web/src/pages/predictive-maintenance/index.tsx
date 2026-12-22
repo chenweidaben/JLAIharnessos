@@ -25,7 +25,7 @@ export default function PredictiveMaintenancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/predictive-maintenance");
+        const resp = await get<Result>("/predictive-maintenance");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

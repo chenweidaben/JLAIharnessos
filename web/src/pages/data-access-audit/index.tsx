@@ -33,7 +33,7 @@ export default function DataAccessAuditPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/data-access-audit?userId=u1");
+        const resp = await get<Resp>("/data-access-audit?userId=u1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

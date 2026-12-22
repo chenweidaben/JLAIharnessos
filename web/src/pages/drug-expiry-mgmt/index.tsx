@@ -24,7 +24,7 @@ export default function DrugExpiryMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-expiry-mgmt");
+        const resp = await get<Resp>("/drug-expiry-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

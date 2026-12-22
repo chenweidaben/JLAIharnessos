@@ -23,7 +23,7 @@ export default function CompetencyProfilePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/competency-profile");
+        const resp = await get<Result>("/competency-profile");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

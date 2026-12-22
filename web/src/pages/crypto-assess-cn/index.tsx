@@ -116,8 +116,8 @@ export default function CryptoAssessCnPage() {
     setLoading(true);
     try {
       const [itemsResp, sumResp] = await Promise.all([
-        get<{ items: AssessItem[]; total: number }>('/api/v1/crypto-assess/items'),
-        get<Summary>('/api/v1/crypto-assess/summary'),
+        get<{ items: AssessItem[]; total: number }>('/crypto-assess/items'),
+        get<Summary>('/crypto-assess/summary'),
       ]);
       setItems(itemsResp.items ?? []);
       setSummary(sumResp);
@@ -144,7 +144,7 @@ export default function CryptoAssessCnPage() {
     setSavingId(itemId);
     try {
       const resp = await post<{ item: AssessItem; summary: Summary }>(
-        `/api/v1/crypto-assess/items/${itemId}/status`,
+        `/crypto-assess/items/${itemId}/status`,
         { status: d.status, evidence: d.evidence },
       );
       setItems((prev) => prev.map((p) => (p.itemId === itemId ? resp.item : p)));
@@ -161,7 +161,7 @@ export default function CryptoAssessCnPage() {
     setExporting(true);
     try {
       const resp = await post<{ demo: boolean; reportId: string; generatedAt: string }>(
-        '/api/v1/crypto-assess/export',
+        '/crypto-assess/export',
         {},
       );
       message.success(`自评报告已生成（DEMO）：${resp.reportId}`);

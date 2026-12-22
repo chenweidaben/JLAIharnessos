@@ -24,7 +24,7 @@ export default function InsuranceClaimPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/insurance-claim");
+        const resp = await get<Resp>("/insurance-claim");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

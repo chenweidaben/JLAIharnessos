@@ -24,7 +24,7 @@ export default function BedOccupancyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/bed-occupancy");
+        const resp = await get<Resp>("/bed-occupancy");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

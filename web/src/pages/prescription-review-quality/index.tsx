@@ -24,7 +24,7 @@ export default function PrescriptionReviewQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/prescription-review-quality");
+        const resp = await get<Resp>("/prescription-review-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

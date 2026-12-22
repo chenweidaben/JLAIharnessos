@@ -24,7 +24,7 @@ export default function IcuMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/icu-mgmt");
+        const resp = await get<Resp>("/icu-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

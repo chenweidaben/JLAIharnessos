@@ -43,7 +43,7 @@ export default function SmartHospitalReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/smart-hospital/report');
+        const resp = await get<Result>('/smart-hospital/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

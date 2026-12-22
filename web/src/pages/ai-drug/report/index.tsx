@@ -42,7 +42,7 @@ export default function AIDrugDiscoveryPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/ai-drug/report");
+        const resp = await get<Result>("/ai-drug/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

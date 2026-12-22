@@ -43,7 +43,7 @@ export default function HealthMediaPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/health-media/report");
+        const resp = await get<Result>("/health-media/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

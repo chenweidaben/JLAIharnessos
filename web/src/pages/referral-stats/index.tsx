@@ -24,7 +24,7 @@ export default function ReferralStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/referral-stats");
+        const resp = await get<Resp>("/referral-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

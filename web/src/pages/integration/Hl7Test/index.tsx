@@ -108,7 +108,7 @@ export default function Hl7TestPage() {
     try {
       const raw = rawMessage.replace(/\n/g, '\r');
       const data = await post<{ parsed: ParsedResult; logged: boolean }>(
-        '/api/v1/integration/hl7/parse',
+        '/integration/hl7/parse',
         { rawMessage: raw, direction: 'inbound' },
       );
       setParsed(data.parsed);
@@ -170,7 +170,7 @@ export default function Hl7TestPage() {
   const onBuild = async () => {
     setBuilding(true);
     try {
-      const data = await post<BuildResult>('/api/v1/integration/fhir/build', buildPayload());
+      const data = await post<BuildResult>('/integration/fhir/build', buildPayload());
       setBuilt(data);
       if (data.validation?.valid) message.success('FHIR R4 资源装配并通过校验');
       else message.warning('FHIR 资源已装配，但校验未通过');

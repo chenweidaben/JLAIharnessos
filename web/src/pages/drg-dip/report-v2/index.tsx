@@ -46,7 +46,7 @@ export default function DRGDIPV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/drg-dip/report-v2');
+        const resp = await get<Result>('/drg-dip/report-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

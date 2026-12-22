@@ -46,7 +46,7 @@ export default function DisciplineAssessmentV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/discipline-assessment/report-v3');
+        const resp = await get<Result>('/discipline-assessment/report-v3');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

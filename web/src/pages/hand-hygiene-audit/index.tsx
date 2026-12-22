@@ -24,7 +24,7 @@ export default function HandHygieneAuditPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/hand-hygiene-audit");
+        const resp = await get<Resp>("/hand-hygiene-audit");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

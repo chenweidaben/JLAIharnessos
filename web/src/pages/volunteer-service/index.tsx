@@ -24,7 +24,7 @@ export default function VolunteerServicePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/volunteer-service");
+        const resp = await get<Resp>("/volunteer-service");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

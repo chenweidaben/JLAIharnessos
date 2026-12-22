@@ -46,7 +46,7 @@ export default function PatientSafetyV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/patient-safety-v3/report");
+        const resp = await get<Result>("/patient-safety-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

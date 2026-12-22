@@ -24,7 +24,7 @@ export default function BirthDefectMonitoringPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/birth-defect-monitoring");
+        const resp = await get<Resp>("/birth-defect-monitoring");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

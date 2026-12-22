@@ -24,7 +24,7 @@ export default function ContinuingEducationQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/continuing-education-quality-mgmt");
+        const resp = await get<Resp>("/continuing-education-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

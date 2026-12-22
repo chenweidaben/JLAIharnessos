@@ -28,7 +28,7 @@ export default function DiffusionOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Overview>("/api/v1/diffusion-overview");
+        const resp = await get<Overview>("/diffusion-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

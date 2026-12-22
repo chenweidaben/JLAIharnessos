@@ -24,7 +24,7 @@ export default function SocialWorkServiceMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/social-work-service-mgmt");
+        const resp = await get<Resp>("/social-work-service-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

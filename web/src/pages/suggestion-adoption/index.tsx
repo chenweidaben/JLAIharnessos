@@ -31,7 +31,7 @@ export default function SuggestionAdoptionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/suggestion-adoption?dept=cardio");
+        const resp = await get<Resp>("/suggestion-adoption?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

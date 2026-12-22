@@ -23,7 +23,7 @@ export default function PriceComplianceV5Page() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/price-compliance-v5/report");
+        const resp = await get<Result>("/price-compliance-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function EndoscopyVolumePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/endoscopy-volume");
+        const resp = await get<Resp>("/endoscopy-volume");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

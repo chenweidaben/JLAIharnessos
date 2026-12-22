@@ -62,7 +62,7 @@ export default function BackupStrategyPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Resp>('/api/v1/admin/backup/strategy');
+        const resp = await get<Resp>('/admin/backup/strategy');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -47,7 +47,7 @@ export default function LaborUnionPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/labor-union/report');
+        const resp = await get<Result>('/admin/labor-union/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

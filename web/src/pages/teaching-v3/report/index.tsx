@@ -42,7 +42,7 @@ export default function TeachingV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/teaching-v3/report");
+        const resp = await get<Result>("/teaching-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

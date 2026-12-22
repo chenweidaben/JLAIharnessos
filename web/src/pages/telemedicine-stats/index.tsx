@@ -24,7 +24,7 @@ export default function TelemedicineStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/telemedicine-stats");
+        const resp = await get<Resp>("/telemedicine-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

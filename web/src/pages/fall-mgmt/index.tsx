@@ -24,7 +24,7 @@ export default function FallMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/fall-mgmt");
+        const resp = await get<Resp>("/fall-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

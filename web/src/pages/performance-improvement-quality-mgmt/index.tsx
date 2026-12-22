@@ -24,7 +24,7 @@ export default function PerformanceImprovementQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/performance-improvement-quality-mgmt");
+        const resp = await get<Resp>("/performance-improvement-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

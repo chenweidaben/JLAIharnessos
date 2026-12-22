@@ -32,7 +32,7 @@ export default function CrossDeptBroadcastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/cross-dept-broadcast?experienceId=e-1");
+        const resp = await get<Resp>("/cross-dept-broadcast?experienceId=e-1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

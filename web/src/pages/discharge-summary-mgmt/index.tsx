@@ -24,7 +24,7 @@ export default function DischargeSummaryMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/discharge-summary-mgmt");
+        const resp = await get<Resp>("/discharge-summary-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

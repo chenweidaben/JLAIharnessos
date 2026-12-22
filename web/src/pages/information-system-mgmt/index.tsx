@@ -24,7 +24,7 @@ export default function InformationSystemMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/information-system-mgmt");
+        const resp = await get<Resp>("/information-system-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

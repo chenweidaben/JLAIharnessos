@@ -24,7 +24,7 @@ export default function TrainingMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/training-mgmt");
+        const resp = await get<Resp>("/training-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

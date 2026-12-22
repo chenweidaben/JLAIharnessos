@@ -53,7 +53,7 @@ export default function ClinicalResearchPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<ResearchReport>('/api/v1/admin/research/report');
+        const resp = await get<ResearchReport>('/admin/research/report');
         if (!cancelled) setData(resp);
       } catch {
         // 错误已由全局拦截器提示；保持 loading=false 以展示空态

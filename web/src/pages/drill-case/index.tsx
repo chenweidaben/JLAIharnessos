@@ -24,7 +24,7 @@ export default function DrillCasePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/drill-case");
+        const resp = await get<Result>("/drill-case");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

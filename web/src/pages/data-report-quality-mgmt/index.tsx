@@ -24,7 +24,7 @@ export default function DataReportQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/data-report-quality-mgmt");
+        const resp = await get<Resp>("/data-report-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

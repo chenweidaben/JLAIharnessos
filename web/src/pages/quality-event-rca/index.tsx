@@ -37,7 +37,7 @@ export default function QualityEventRcaPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/quality-event-rca?eventType=fall");
+        const resp = await get<Resp>("/quality-event-rca?eventType=fall");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

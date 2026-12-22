@@ -24,7 +24,7 @@ export default function EssentialDrugPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/essential-drug");
+        const resp = await get<Resp>("/essential-drug");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

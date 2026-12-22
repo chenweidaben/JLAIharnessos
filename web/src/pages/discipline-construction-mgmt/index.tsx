@@ -24,7 +24,7 @@ export default function DisciplineConstructionMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/discipline-construction-mgmt");
+        const resp = await get<Resp>("/discipline-construction-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

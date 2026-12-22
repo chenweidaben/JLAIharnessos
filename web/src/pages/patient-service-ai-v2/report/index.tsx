@@ -46,7 +46,7 @@ export default function PatientServiceAIV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/patient-service-ai-v2/report");
+        const resp = await get<Result>("/patient-service-ai-v2/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

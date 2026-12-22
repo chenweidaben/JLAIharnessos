@@ -29,7 +29,7 @@ export default function AverageLengthOfStayPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/average-length-of-stay");
+        const resp = await get<Resp>("/average-length-of-stay");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

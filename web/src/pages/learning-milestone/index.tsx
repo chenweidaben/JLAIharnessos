@@ -36,7 +36,7 @@ export default function LearningMilestonePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/learning-milestone?doctorId=d1");
+        const resp = await get<Resp>("/learning-milestone?doctorId=d1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

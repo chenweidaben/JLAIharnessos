@@ -24,7 +24,7 @@ export default function DrugShortagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-shortage");
+        const resp = await get<Resp>("/drug-shortage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

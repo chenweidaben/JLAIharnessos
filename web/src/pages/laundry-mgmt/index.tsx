@@ -24,7 +24,7 @@ export default function LaundryMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/laundry-mgmt");
+        const resp = await get<Resp>("/laundry-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

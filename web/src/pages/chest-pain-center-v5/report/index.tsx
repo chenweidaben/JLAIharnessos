@@ -46,7 +46,7 @@ export default function ChestPainCenterV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/chest-pain-center-v5/report");
+        const resp = await get<Result>("/chest-pain-center-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

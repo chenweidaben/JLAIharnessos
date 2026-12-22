@@ -43,7 +43,7 @@ export default function BCINeuroRehabPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/bci-neuro-rehab/report");
+        const resp = await get<Result>("/bci-neuro-rehab/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

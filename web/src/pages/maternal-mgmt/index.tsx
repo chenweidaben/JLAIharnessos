@@ -24,7 +24,7 @@ export default function MaternalMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/maternal-mgmt");
+        const resp = await get<Resp>("/maternal-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

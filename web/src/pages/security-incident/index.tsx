@@ -24,7 +24,7 @@ export default function SecurityIncidentPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/security-incident");
+        const resp = await get<Resp>("/security-incident");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

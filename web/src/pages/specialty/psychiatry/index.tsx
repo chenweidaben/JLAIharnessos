@@ -45,7 +45,7 @@ export default function PsychiatryPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/specialty/psychiatry/report');
+        const resp = await get<Result>('/specialty/psychiatry/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

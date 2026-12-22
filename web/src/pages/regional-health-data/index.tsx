@@ -37,7 +37,7 @@ export default function RegionalHealthDataPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/regional-health-data");
+        const resp = await get<Resp>("/regional-health-data");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

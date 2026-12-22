@@ -24,7 +24,7 @@ export default function ThreeLevelWardRoundPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/three-level-ward-round");
+        const resp = await get<Resp>("/three-level-ward-round");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

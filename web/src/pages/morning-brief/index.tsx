@@ -36,7 +36,7 @@ export default function MorningBriefPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<BriefResult>("/api/v1/morning-brief?doctorId=d-001");
+        const resp = await get<BriefResult>("/morning-brief?doctorId=d-001");
         if (!cancelled) setBrief(resp);
       } finally {
         if (!cancelled) setLoading(false);

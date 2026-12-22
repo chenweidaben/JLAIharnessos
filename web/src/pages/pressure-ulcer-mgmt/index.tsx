@@ -24,7 +24,7 @@ export default function PressureUlcerMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pressure-ulcer-mgmt");
+        const resp = await get<Resp>("/pressure-ulcer-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -36,7 +36,7 @@ export default function ShiftBriefPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<ShiftResult>("/api/v1/shift-brief?nurseId=n-001");
+        const resp = await get<ShiftResult>("/shift-brief?nurseId=n-001");
         if (!cancelled) setBrief(resp);
       } finally {
         if (!cancelled) setLoading(false);

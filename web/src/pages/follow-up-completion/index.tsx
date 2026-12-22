@@ -24,7 +24,7 @@ export default function FollowUpCompletionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/follow-up-completion");
+        const resp = await get<Resp>("/follow-up-completion");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

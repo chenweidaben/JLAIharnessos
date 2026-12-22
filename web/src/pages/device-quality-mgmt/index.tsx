@@ -24,7 +24,7 @@ export default function DeviceQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/device-quality-mgmt");
+        const resp = await get<Resp>("/device-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -45,7 +45,7 @@ export default function AIDiagnosisV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/ai-diagnosis-v3/report");
+        const resp = await get<Result>("/ai-diagnosis-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

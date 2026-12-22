@@ -39,7 +39,7 @@ export default function BestPracticePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/best-practice");
+        const resp = await get<Result>("/best-practice");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

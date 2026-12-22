@@ -34,7 +34,7 @@ export default function MUSEExperiencePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-experience");
+        const resp = await get<Result>("/muse-experience");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

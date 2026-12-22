@@ -46,7 +46,7 @@ export default function SREPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/sre/report');
+        const resp = await get<Result>('/admin/sre/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

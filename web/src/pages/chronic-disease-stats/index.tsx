@@ -23,7 +23,7 @@ export default function ChronicDiseaseStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/chronic-disease-stats");
+        const resp = await get<Resp>("/chronic-disease-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

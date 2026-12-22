@@ -24,7 +24,7 @@ export default function StrategicKpiPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/strategic-kpi");
+        const resp = await get<Resp>("/strategic-kpi");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

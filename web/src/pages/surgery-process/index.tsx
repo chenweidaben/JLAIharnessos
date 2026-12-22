@@ -24,7 +24,7 @@ export default function SurgeryProcessPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/surgery-process");
+        const resp = await get<Resp>("/surgery-process");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

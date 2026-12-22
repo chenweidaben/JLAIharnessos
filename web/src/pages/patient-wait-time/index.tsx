@@ -28,7 +28,7 @@ export default function PatientWaitTimePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-wait-time");
+        const resp = await get<Resp>("/patient-wait-time");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -37,7 +37,7 @@ export default function AgentHealthPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Dashboard>("/api/v1/agent-health");
+        const resp = await get<Dashboard>("/agent-health");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function OpsMonitoringPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/ops-monitoring");
+        const resp = await get<Result>("/ops-monitoring");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

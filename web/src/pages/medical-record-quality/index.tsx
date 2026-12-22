@@ -24,7 +24,7 @@ export default function MedicalRecordQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-record-quality");
+        const resp = await get<Resp>("/medical-record-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

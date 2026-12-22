@@ -22,7 +22,7 @@ export default function ElevatorWaitTimePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/elevator-wait-time");
+        const resp = await get<Resp>("/elevator-wait-time");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

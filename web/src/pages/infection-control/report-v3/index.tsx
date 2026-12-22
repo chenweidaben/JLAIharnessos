@@ -46,7 +46,7 @@ export default function InfectionControlV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/infection-control/report-v3');
+        const resp = await get<Result>('/infection-control/report-v3');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

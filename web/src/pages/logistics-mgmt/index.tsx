@@ -24,7 +24,7 @@ export default function LogisticsMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/logistics-mgmt");
+        const resp = await get<Resp>("/logistics-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

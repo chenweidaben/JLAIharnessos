@@ -23,7 +23,7 @@ export default function PatientSatisfactionStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-satisfaction-stats");
+        const resp = await get<Resp>("/patient-satisfaction-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

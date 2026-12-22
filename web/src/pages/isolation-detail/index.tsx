@@ -24,7 +24,7 @@ export default function IsolationDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/isolation-detail");
+        const resp = await get<Resp>("/isolation-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

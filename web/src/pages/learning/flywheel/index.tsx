@@ -52,7 +52,7 @@ export default function LearningFlywheelPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<FlywheelData>('/api/v1/learning/flywheel');
+        const resp = await get<FlywheelData>('/learning/flywheel');
         if (!cancelled) setData(resp);
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : '加载失败');

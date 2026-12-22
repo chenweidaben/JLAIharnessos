@@ -28,7 +28,7 @@ export default function WardOccupancyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ward-occupancy");
+        const resp = await get<Resp>("/ward-occupancy");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

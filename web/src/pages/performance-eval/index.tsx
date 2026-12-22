@@ -24,7 +24,7 @@ export default function PerformanceEvalPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/performance-eval");
+        const resp = await get<Resp>("/performance-eval");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

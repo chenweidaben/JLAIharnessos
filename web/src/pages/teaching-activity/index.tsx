@@ -24,7 +24,7 @@ export default function TeachingActivityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/teaching-activity");
+        const resp = await get<Resp>("/teaching-activity");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

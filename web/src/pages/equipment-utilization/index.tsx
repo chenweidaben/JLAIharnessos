@@ -24,7 +24,7 @@ export default function EquipmentUtilizationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/equipment-utilization");
+        const resp = await get<Resp>("/equipment-utilization");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

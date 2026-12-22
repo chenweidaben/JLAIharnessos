@@ -24,7 +24,7 @@ export default function SystemAvailabilityDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/system-availability-detail");
+        const resp = await get<Resp>("/system-availability-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

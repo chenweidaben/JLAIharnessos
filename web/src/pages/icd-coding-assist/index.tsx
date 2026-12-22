@@ -30,7 +30,7 @@ export default function IcdCodingAssistPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/icd-coding-assist?diagnosis=急性心肌梗死合并高血压");
+        const resp = await get<Resp>("/icd-coding-assist?diagnosis=急性心肌梗死合并高血压");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

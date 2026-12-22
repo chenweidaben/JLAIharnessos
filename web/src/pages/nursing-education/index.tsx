@@ -24,7 +24,7 @@ export default function NursingEducationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-education");
+        const resp = await get<Resp>("/nursing-education");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

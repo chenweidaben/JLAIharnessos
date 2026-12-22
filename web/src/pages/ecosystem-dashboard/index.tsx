@@ -27,7 +27,7 @@ export default function EcosystemDashboardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Dashboard>("/api/v1/ecosystem-dashboard");
+        const resp = await get<Dashboard>("/ecosystem-dashboard");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

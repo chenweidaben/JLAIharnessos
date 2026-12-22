@@ -31,7 +31,7 @@ export default function StaffTurnoverPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/staff-turnover?month=2026-09");
+        const resp = await get<Resp>("/staff-turnover?month=2026-09");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

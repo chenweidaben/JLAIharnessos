@@ -25,7 +25,7 @@ export default function DataSharingPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/data-sharing/audit");
+        const resp = await get<Result>("/data-sharing/audit");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -64,7 +64,7 @@ export default function SmartFollowupPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<SmartFollowupResp>('/api/v1/followup/smart', {
+        const resp = await get<SmartFollowupResp>('/followup/smart', {
           query: { patientId: 'demo-patient', condition },
         });
         if (!cancelled) setData(resp);

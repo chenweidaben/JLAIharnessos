@@ -24,7 +24,7 @@ export default function MedicalRecordPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-record");
+        const resp = await get<Resp>("/medical-record");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

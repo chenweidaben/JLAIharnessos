@@ -36,7 +36,7 @@ export default function AgentAdoptionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Board>("/api/v1/agent-adoption-board");
+        const resp = await get<Board>("/agent-adoption-board");
         if (!cancelled) setBoard(resp);
       } finally {
         if (!cancelled) setLoading(false);

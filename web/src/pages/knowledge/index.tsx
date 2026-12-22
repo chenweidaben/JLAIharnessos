@@ -28,7 +28,7 @@ export default function KnowledgePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<GraphRow[]>("/api/v1/knowledge/handover-priority");
+        const resp = await get<GraphRow[]>("/knowledge/handover-priority");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

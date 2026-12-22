@@ -24,7 +24,7 @@ export default function InfusionDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/infusion-detail");
+        const resp = await get<Resp>("/infusion-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

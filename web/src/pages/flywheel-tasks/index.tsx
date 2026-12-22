@@ -30,7 +30,7 @@ export default function FlywheelTasksPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Task[]>("/api/v1/flywheel-tasks");
+        const resp = await get<Task[]>("/flywheel-tasks");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

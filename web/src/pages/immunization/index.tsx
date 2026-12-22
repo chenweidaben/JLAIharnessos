@@ -24,7 +24,7 @@ export default function ImmunizationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/immunization");
+        const resp = await get<Resp>("/immunization");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

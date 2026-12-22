@@ -24,7 +24,7 @@ export default function PatientPrivacyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-privacy");
+        const resp = await get<Resp>("/patient-privacy");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function SecurityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/security-mgmt");
+        const resp = await get<Resp>("/security-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

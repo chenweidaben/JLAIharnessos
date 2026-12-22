@@ -24,7 +24,7 @@ export default function ReadmissionAnalysisMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/readmission-analysis-mgmt");
+        const resp = await get<Resp>("/readmission-analysis-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

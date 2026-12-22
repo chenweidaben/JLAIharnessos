@@ -24,7 +24,7 @@ export default function HandHygieneDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/hand-hygiene-detail");
+        const resp = await get<Resp>("/hand-hygiene-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

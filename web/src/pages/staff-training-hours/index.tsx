@@ -23,7 +23,7 @@ export default function StaffTrainingHoursPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/staff-training-hours");
+        const resp = await get<Resp>("/staff-training-hours");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

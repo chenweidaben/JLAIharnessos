@@ -24,7 +24,7 @@ export default function MedicalSocialWorkMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-social-work-mgmt");
+        const resp = await get<Resp>("/medical-social-work-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

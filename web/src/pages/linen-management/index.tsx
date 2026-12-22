@@ -25,7 +25,7 @@ export default function LinenManagementPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/linen-management");
+        const resp = await get<Result>("/linen-management");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

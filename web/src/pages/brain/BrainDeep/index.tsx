@@ -168,7 +168,7 @@ export default function AIBrainDeepExpandPage() {
 
   const fetchExpand = useCallback(async () => {
     try {
-      const res = await get<ExpandResponse>('/api/v1/ai-brain/expand');
+      const res = await get<ExpandResponse>('/ai-brain/expand');
       setData(res);
       setError('');
     } catch (e) {

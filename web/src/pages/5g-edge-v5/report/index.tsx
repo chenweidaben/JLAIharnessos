@@ -46,7 +46,7 @@ export default function EdgeV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/5g-edge-v5/report");
+        const resp = await get<Result>("/5g-edge-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

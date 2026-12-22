@@ -42,7 +42,7 @@ export default function InformatizationV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/informatization-v3/report");
+        const resp = await get<Result>("/informatization-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

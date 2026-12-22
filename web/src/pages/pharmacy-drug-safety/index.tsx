@@ -24,7 +24,7 @@ export default function PharmacyDrugSafetyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pharmacy-drug-safety");
+        const resp = await get<Resp>("/pharmacy-drug-safety");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

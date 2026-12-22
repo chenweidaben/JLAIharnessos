@@ -31,7 +31,7 @@ export default function OtSchedulingConflictPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ot-scheduling-conflict?date=2026-10-17");
+        const resp = await get<Resp>("/ot-scheduling-conflict?date=2026-10-17");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -96,7 +96,7 @@ export default function OutpatientAssistantPanel(props: OutpatientAssistantPanel
     setLoading(true);
     setError(null);
     try {
-      const view = await get<AssistantOutpatientView>('/api/v1/assistant/outpatient', {
+      const view = await get<AssistantOutpatientView>('/assistant/outpatient', {
         patientId,
         ...(deptCode ? { deptCode } : {}),
       });

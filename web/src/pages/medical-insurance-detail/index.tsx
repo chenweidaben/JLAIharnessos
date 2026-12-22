@@ -24,7 +24,7 @@ export default function MedicalInsuranceDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-insurance-detail");
+        const resp = await get<Resp>("/medical-insurance-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

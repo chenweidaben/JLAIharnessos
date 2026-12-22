@@ -27,7 +27,7 @@ export default function FeedbackLoopPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Dashboard>("/api/v1/feedback-loop-dashboard");
+        const resp = await get<Dashboard>("/feedback-loop-dashboard");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

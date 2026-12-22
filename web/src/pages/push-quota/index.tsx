@@ -36,7 +36,7 @@ export default function PushQuotaPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/push-quota?doctorLoad=45");
+        const resp = await get<Resp>("/push-quota?doctorLoad=45");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

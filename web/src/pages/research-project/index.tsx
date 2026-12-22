@@ -24,7 +24,7 @@ export default function ResearchProjectPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/research-project");
+        const resp = await get<Resp>("/research-project");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

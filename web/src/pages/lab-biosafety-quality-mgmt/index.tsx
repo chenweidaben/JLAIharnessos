@@ -24,7 +24,7 @@ export default function LabBiosafetyQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/lab-biosafety-quality-mgmt");
+        const resp = await get<Resp>("/lab-biosafety-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

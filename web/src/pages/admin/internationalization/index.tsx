@@ -47,7 +47,7 @@ export default function InternationalizationPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/internationalization/report');
+        const resp = await get<Result>('/admin/internationalization/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

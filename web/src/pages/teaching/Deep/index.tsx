@@ -125,7 +125,7 @@ export default function TeachingDeepPage() {
 
   const fetchPlan = useCallback(async () => {
     try {
-      const res = await get<PlanResponse>('/api/v1/teaching/courses?dept=internal');
+      const res = await get<PlanResponse>('/teaching/courses?dept=internal');
       setPlan(res);
       setError('');
     } catch (e) {
@@ -140,7 +140,7 @@ export default function TeachingDeepPage() {
   const runExam = useCallback(async () => {
     setLoadingExam(true);
     try {
-      const res = await post<ExamResult>('/api/v1/teaching/exam', { studentId, courseId });
+      const res = await post<ExamResult>('/teaching/exam', { studentId, courseId });
       setExam(res);
       setError('');
     } catch (e) {

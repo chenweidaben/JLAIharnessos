@@ -47,7 +47,7 @@ export default function DeptTaskBoardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/dept-task-board?dept=cardio");
+        const resp = await get<Resp>("/dept-task-board?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

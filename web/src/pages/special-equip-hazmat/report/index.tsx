@@ -46,7 +46,7 @@ export default function SpecialEquipHazmatReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/special-equip-hazmat/report');
+        const resp = await get<Result>('/special-equip-hazmat/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

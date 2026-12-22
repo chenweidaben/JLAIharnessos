@@ -38,7 +38,7 @@ export default function DeptTaskCollabPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/dept-task-collab");
+        const resp = await get<Resp>("/dept-task-collab");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -36,7 +36,7 @@ export default function DoctorMuseUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/doctor-muse-usage?dept=cardio");
+        const resp = await get<Resp>("/doctor-muse-usage?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

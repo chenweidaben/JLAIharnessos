@@ -58,7 +58,7 @@ export default function EMRGrade5V2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/emr/grade5/assessment-v2');
+        const resp = await get<Result>('/emr/grade5/assessment-v2');
         if (!cancelled) setData(resp);
       } catch {
         // 全局拦截器已提示；空态由下方空数组兜底

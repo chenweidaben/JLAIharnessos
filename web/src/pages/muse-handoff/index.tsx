@@ -24,7 +24,7 @@ export default function MuseHandoffPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-handoff/pending");
+        const resp = await get<Result>("/muse-handoff/pending");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

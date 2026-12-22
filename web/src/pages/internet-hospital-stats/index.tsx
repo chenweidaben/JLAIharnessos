@@ -24,7 +24,7 @@ export default function InternetHospitalStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/internet-hospital-stats");
+        const resp = await get<Resp>("/internet-hospital-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

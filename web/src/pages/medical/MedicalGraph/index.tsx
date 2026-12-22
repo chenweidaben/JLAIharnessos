@@ -209,8 +209,8 @@ export default function MedicalGraphDeepPage() {
     setError('');
     try {
       const [deep, rel] = await Promise.all([
-        get<DeepGraphView>('/api/v1/medical-graph', { disease: disease.trim(), depth: String(depth) }),
-        get<{ items: RelatedDiseaseView[] }>('/api/v1/medical-graph', {
+        get<DeepGraphView>('/medical-graph', { disease: disease.trim(), depth: String(depth) }),
+        get<{ items: RelatedDiseaseView[] }>('/medical-graph', {
           mode: 'related',
           disease: disease.trim(),
           topK: '5',
@@ -236,7 +236,7 @@ export default function MedicalGraphDeepPage() {
       '脑梗死': '阿司匹林,氯吡格雷,阿托伐他汀',
     };
     const drugs = drugsMap[disease.trim()] ?? '阿司匹林,华法林';
-    get<InteractionsView>('/api/v1/medical-graph', { mode: 'interactions', drugs })
+    get<InteractionsView>('/medical-graph', { mode: 'interactions', drugs })
       .then(setInteractions)
       .catch(() => setInteractions(null));
   }, [disease]);

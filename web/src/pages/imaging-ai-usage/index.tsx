@@ -29,7 +29,7 @@ export default function ImagingAiUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/imaging-ai-usage");
+        const resp = await get<Resp>("/imaging-ai-usage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

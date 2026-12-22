@@ -29,7 +29,7 @@ export default function TelemedicineOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/telemedicine-overview");
+        const resp = await get<Resp>("/telemedicine-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

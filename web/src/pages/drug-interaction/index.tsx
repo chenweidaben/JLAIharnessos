@@ -24,7 +24,7 @@ export default function DrugInteractionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-interaction");
+        const resp = await get<Resp>("/drug-interaction");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

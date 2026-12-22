@@ -23,7 +23,7 @@ export default function PsychEAPV5Page() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/psych-eap-v5/report");
+        const resp = await get<Result>("/psych-eap-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

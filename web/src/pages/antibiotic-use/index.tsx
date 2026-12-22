@@ -23,7 +23,7 @@ export default function AntibioticUsePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/antibiotic-use");
+        const resp = await get<Resp>("/antibiotic-use");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

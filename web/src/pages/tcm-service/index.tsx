@@ -24,7 +24,7 @@ export default function TcmServicePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/tcm-service");
+        const resp = await get<Resp>("/tcm-service");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

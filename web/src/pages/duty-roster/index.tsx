@@ -24,7 +24,7 @@ export default function DutyRosterPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/duty-roster");
+        const resp = await get<Resp>("/duty-roster");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

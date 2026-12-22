@@ -46,7 +46,7 @@ export default function PulmonologyV5Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/pulmonology-v5/report");
+        const resp = await get<Result>("/pulmonology-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

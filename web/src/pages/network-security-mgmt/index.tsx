@@ -24,7 +24,7 @@ export default function NetworkSecurityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/network-security-mgmt");
+        const resp = await get<Resp>("/network-security-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

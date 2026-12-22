@@ -24,7 +24,7 @@ export default function HospitalInfectionSurveillancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/hospital-infection-surveillance");
+        const resp = await get<Resp>("/hospital-infection-surveillance");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

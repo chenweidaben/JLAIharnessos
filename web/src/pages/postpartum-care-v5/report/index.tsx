@@ -23,7 +23,7 @@ export default function PostpartumCareV5Page() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/postpartum-care-v5/report");
+        const resp = await get<Result>("/postpartum-care-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

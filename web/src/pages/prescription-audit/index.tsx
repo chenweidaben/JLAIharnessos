@@ -37,7 +37,7 @@ export default function PrescriptionAuditPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/prescription-audit?dept=cardio");
+        const resp = await get<Resp>("/prescription-audit?dept=cardio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function RationalDrugUseStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/rational-drug-use-stats");
+        const resp = await get<Resp>("/rational-drug-use-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

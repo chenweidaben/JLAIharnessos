@@ -28,7 +28,7 @@ export default function FeedbackPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Signal>("/api/v1/feedback-signal?experienceId=e-1");
+        const resp = await get<Signal>("/feedback-signal?experienceId=e-1");
         if (!cancelled) setSignal(resp);
       } finally {
         if (!cancelled) setLoading(false);

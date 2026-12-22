@@ -40,7 +40,7 @@ export default function EquipmentMaintenancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/equipment-maintenance?today=2026-10-17");
+        const resp = await get<Resp>("/equipment-maintenance?today=2026-10-17");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

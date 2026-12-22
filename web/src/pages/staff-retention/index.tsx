@@ -24,7 +24,7 @@ export default function StaffRetentionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/staff-retention");
+        const resp = await get<Resp>("/staff-retention");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

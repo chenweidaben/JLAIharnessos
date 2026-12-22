@@ -39,7 +39,7 @@ export default function PharmacyInventoryAlertPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pharmacy-inventory-alert?days=7");
+        const resp = await get<Resp>("/pharmacy-inventory-alert?days=7");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function OxygenSupplyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/oxygen-supply");
+        const resp = await get<Resp>("/oxygen-supply");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

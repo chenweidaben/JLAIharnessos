@@ -46,7 +46,7 @@ export default function TransfusionReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/transfusion/report');
+        const resp = await get<Result>('/transfusion/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

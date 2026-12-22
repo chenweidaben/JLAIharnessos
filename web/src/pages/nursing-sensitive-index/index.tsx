@@ -24,7 +24,7 @@ export default function NursingSensitiveIndexPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-sensitive-index");
+        const resp = await get<Resp>("/nursing-sensitive-index");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

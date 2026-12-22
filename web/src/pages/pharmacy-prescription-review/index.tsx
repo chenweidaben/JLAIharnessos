@@ -24,7 +24,7 @@ export default function PharmacyPrescriptionReviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pharmacy-prescription-review");
+        const resp = await get<Resp>("/pharmacy-prescription-review");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

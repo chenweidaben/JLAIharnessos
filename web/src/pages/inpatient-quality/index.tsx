@@ -24,7 +24,7 @@ export default function InpatientQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/inpatient-quality");
+        const resp = await get<Resp>("/inpatient-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

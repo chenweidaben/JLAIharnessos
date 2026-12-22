@@ -22,7 +22,7 @@ export default function IsolationOrderPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/isolation-order");
+        const resp = await get<Resp>("/isolation-order");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

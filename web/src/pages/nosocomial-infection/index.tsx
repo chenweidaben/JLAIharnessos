@@ -22,7 +22,7 @@ export default function NosocomialInfectionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nosocomial-infection");
+        const resp = await get<Resp>("/nosocomial-infection");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

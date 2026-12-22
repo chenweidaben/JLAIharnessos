@@ -24,7 +24,7 @@ export default function PatientIdentificationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-identification");
+        const resp = await get<Resp>("/patient-identification");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

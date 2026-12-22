@@ -24,7 +24,7 @@ export default function MedicalImagingDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-imaging-detail");
+        const resp = await get<Resp>("/medical-imaging-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

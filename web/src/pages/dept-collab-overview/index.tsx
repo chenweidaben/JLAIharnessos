@@ -31,7 +31,7 @@ export default function DeptCollabOverviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/dept-collab-overview");
+        const resp = await get<Resp>("/dept-collab-overview");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

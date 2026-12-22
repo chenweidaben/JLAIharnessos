@@ -24,7 +24,7 @@ export default function AntibioticMgmtDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/antibiotic-mgmt-detail");
+        const resp = await get<Resp>("/antibiotic-mgmt-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

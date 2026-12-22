@@ -24,7 +24,7 @@ export default function OperationDashboardPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/operation-dashboard");
+        const resp = await get<Resp>("/operation-dashboard");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

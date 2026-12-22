@@ -29,7 +29,7 @@ export default function LookAlikePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/look-alike?doctorId=dr-wang");
+        const resp = await get<Resp>("/look-alike?doctorId=dr-wang");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

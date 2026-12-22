@@ -24,7 +24,7 @@ export default function NursingTrainingMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-training-mgmt");
+        const resp = await get<Resp>("/nursing-training-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

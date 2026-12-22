@@ -104,7 +104,7 @@ export default function GuideDxPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await post<GuideDiagnosisResult>('/api/v1/ai/diagnose/guide', {
+      const resp = await post<GuideDiagnosisResult>('/ai/diagnose/guide', {
         mode: 'diagnose',
         symptoms: symptoms.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean).map((name) => ({ name })),
         history: {
@@ -135,12 +135,12 @@ export default function GuideDxPage() {
     try {
       const drugList = drugs.split(/[,，、\n]/).map((s) => s.trim()).filter(Boolean);
       const [ck, dv] = await Promise.all([
-        post<TreatmentCheck>('/api/v1/ai/diagnose/guide', {
+        post<TreatmentCheck>('/ai/diagnose/guide', {
           mode: 'treatment',
           diagnosis: checkDiag,
           treatment: { drugs: drugList },
         }),
-        post<DeviationAnalysis>('/api/v1/ai/diagnose/guide', {
+        post<DeviationAnalysis>('/ai/diagnose/guide', {
           mode: 'deviation',
           diagnosis: checkDiag,
           actualTreatment: drugList,

@@ -24,7 +24,7 @@ export default function FixedAssetQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/fixed-asset-quality-mgmt");
+        const resp = await get<Resp>("/fixed-asset-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function IntegrityQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/integrity-quality-mgmt");
+        const resp = await get<Resp>("/integrity-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -1,0 +1,7937 @@
+{
+  "schema": "legacy-api-prefix-codemod@1",
+  "generatedAt": "2026-12-22T11:44:43.708Z",
+  "mode": "check",
+  "root": "web/src",
+  "scannedFiles": 4582,
+  "requestLayerFiles": 1177,
+  "candidateLiterals": 1162,
+  "rewrittenLiterals": 0,
+  "residualLiterals": 0,
+  "absoluteFetchLiterals": 1783,
+  "otherAbsoluteLiterals": 9,
+  "files": [
+    {
+      "file": "web/src/pages/ai/DiseaseExpand/index.tsx",
+      "hits": 4,
+      "samples": [
+        "/api/v1/ai/diagnose/expand",
+        "/api/v1/ai/diagnose/expand",
+        "/api/v1/ai/diagnose/expand"
+      ]
+    },
+    {
+      "file": "web/src/pages/crypto-assess-cn/index.tsx",
+      "hits": 4,
+      "samples": [
+        "/api/v1/crypto-assess/items",
+        "/api/v1/crypto-assess/summary",
+        "/api/v1/crypto-assess/items/${itemId}/status"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-case-graph/index.tsx",
+      "hits": 4,
+      "samples": [
+        "/api/v1/medical-case-graph/nodes",
+        "/api/v1/medical-case-graph/edges",
+        "/api/v1/medical-case-graph/entity/${encodeURIComponent(name)}"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai/GuideDx/index.tsx",
+      "hits": 3,
+      "samples": [
+        "/api/v1/ai/diagnose/guide",
+        "/api/v1/ai/diagnose/guide",
+        "/api/v1/ai/diagnose/guide"
+      ]
+    },
+    {
+      "file": "web/src/pages/exec-dashboard/index.tsx",
+      "hits": 3,
+      "samples": [
+        "/api/v1/exec-dashboard",
+        "/api/v1/exec-dashboard/kpis",
+        "/api/v1/exec-dashboard/rank"
+      ]
+    },
+    {
+      "file": "web/src/pages/im/Messages/index.tsx",
+      "hits": 3,
+      "samples": [
+        "/api/v1/im/conversation/${contactId}",
+        "/api/v1/im/unread-count",
+        "/api/v1/im/send"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-dashboard/index.tsx",
+      "hits": 3,
+      "samples": [
+        "/api/v1/knowledge/asset-dashboard",
+        "/api/v1/knowledge/growth?period=week",
+        "/api/v1/knowledge/gap"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical/MedicalGraph/index.tsx",
+      "hits": 3,
+      "samples": [
+        "/api/v1/medical-graph",
+        "/api/v1/medical-graph",
+        "/api/v1/medical-graph"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-doctor/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/agent/doctor/todos",
+        "/api/v1/agent/doctor/digest"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-manager/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/agent/manager/todos",
+        "/api/v1/agent/manager/digest"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-nurse/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/agent/nurse/todos",
+        "/api/v1/agent/nurse/digest"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-pharma/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/agent/pharma/todos",
+        "/api/v1/agent/pharma/digest"
+      ]
+    },
+    {
+      "file": "web/src/pages/brain/Decision/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/ai-brain/decision",
+        "/api/v1/ai-brain/decision"
+      ]
+    },
+    {
+      "file": "web/src/pages/case-lesson/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/agent/case-lesson",
+        "/api/v1/agent/doctor-legacy/d-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/cds/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/cds/rules",
+        "/api/v1/cds/hits"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical/Pathway/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/clinical-pathway/recommend",
+        "/api/v1/clinical-pathway/deviation"
+      ]
+    },
+    {
+      "file": "web/src/pages/form-engine/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/form/templates",
+        "/api/v1/form/submissions"
+      ]
+    },
+    {
+      "file": "web/src/pages/graph/Visualizer/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/graph/disease/${encodeURIComponent(id)}",
+        "/api/v1/graph/differential"
+      ]
+    },
+    {
+      "file": "web/src/pages/integration/Hl7Test/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/integration/hl7/parse",
+        "/api/v1/integration/fhir/build"
+      ]
+    },
+    {
+      "file": "web/src/pages/learning-flywheel/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/agent/lessons?targetRole=nurse",
+        "/api/v1/agent/flywheel"
+      ]
+    },
+    {
+      "file": "web/src/pages/review/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/review/prescriptions",
+        "/api/v1/review/ranking"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching/Deep/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/teaching/courses?dept=internal",
+        "/api/v1/teaching/exam"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching/TeachingOnline/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/teaching/courses?${qs.toString()}",
+        "/api/v1/teaching/quiz/submit"
+      ]
+    },
+    {
+      "file": "web/src/pages/workflow/index.tsx",
+      "hits": 2,
+      "samples": [
+        "/api/v1/workflow/definitions",
+        "/api/v1/workflow/instances"
+      ]
+    },
+    {
+      "file": "web/src/pages/5g-edge-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/5g-edge-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/academic-exchange/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/academic-exchange"
+      ]
+    },
+    {
+      "file": "web/src/pages/academic-exchange-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/academic-exchange-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/academic-exchange-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/academic-exchange-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/academic-level/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/academic-level"
+      ]
+    },
+    {
+      "file": "web/src/pages/accreditation/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/accreditation/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/acceptance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/acceptance/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/accessibility/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/accessibility/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/accreditation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/accreditation/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/ai-platform/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/ai-platform/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/audit/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/audit-log/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/audit-log"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/backup-strategy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/backup/strategy"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/big-data/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/big-data/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/blockchain/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/blockchain/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/clinical-research/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/research/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/cloud-native/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/cloud-native/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/compliance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/compliance/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/cost-accounting/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/cost-accounting/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/data-security/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/data-security/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/deployment-readiness/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/deployment/readiness"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/devops/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/devops/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/discipline/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/discipline/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/documentation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/documentation/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/elderly-friendly/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/elderly-friendly/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/equipment-material/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/equipment-material/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/finance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/finance/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/hr/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/hr/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/insurance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/insurance/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/internationalization/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/internationalization/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/iot-platform/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/iot-platform/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/labor-union/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/labor-union/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/llm/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/llm/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/logistics-report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/logistics/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/microservices/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/microservices/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/multi-agent/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/multi-agent/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/operations-analytics/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/operations-analytics/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/party-building/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/party-building/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/patient-safety/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/patient-safety/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/performance-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/performance-management/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/performance-stress/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/performance/stress-test"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/performance-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/performance/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/production-ops/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/production-ops/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/public-health/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/public-health/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/publicity/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/publicity/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/quality-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/quality-management/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/quality-system/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/quality-system/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/release-m200/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/release/m200"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/research/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/research/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/risk-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/risk-management/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/security-pen/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/security/pen-test"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/security-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/security/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/sre/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/sre/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/teaching/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/teaching/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin/user-experience/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin/user-experience/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/admin-muse-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/admin-muse-usage?adminId=a1"
+      ]
+    },
+    {
+      "file": "web/src/pages/administration/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/administration/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/administration-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/administration-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/adr-reporting/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/adr-reporting"
+      ]
+    },
+    {
+      "file": "web/src/pages/adverse-drug-event/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/adverse-drug-event"
+      ]
+    },
+    {
+      "file": "web/src/pages/adverse-event-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/adverse-event-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/adverse-event-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/adverse-event-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/adverse-event-reporting/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/adverse-event-reporting"
+      ]
+    },
+    {
+      "file": "web/src/pages/aesthetic-dental-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/aesthetic-dental-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-adoption/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/agent-adoption-board"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-health/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/agent-health"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-learning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/agent/learning-summary?role=doctor"
+      ]
+    },
+    {
+      "file": "web/src/pages/agent-rules/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/agent/rules"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai/DeepDiagnose/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai/diagnose/deep"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai/DiagnoseDeep/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai/diagnose/expand-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai/DiagnoseV2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai/diagnose/expand-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai/MedicalQa/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai/ask"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai/TreatmentPlan/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai/treatment/plan"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-advice-trace/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-advice-trace"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-assist/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-assist/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-brain/v2/inpatient/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain/v2/inpatient"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-brain-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-brain-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-diagnosis-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-diagnosis-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-diagnosis-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-diagnosis-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-drug/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-drug/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-drug-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-drug-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-education/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-education"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-governance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-governance"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-management"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-model-drift/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-model-drift"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-platform/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-platform/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/ai-treatment/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-treatment"
+      ]
+    },
+    {
+      "file": "web/src/pages/anesthesia/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/anesthesia/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/anesthesia/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/anesthesia/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/anesthesia-complication/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/anesthesia-complication"
+      ]
+    },
+    {
+      "file": "web/src/pages/anesthesia-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/anesthesia-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/anesthesia-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/anesthesia-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/anesthesia-record-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/anesthesia-record-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-mgmt-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-mgmt-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-rx/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-rx"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-usage"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-usage-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-usage-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-use/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-use"
+      ]
+    },
+    {
+      "file": "web/src/pages/antibiotic-use-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/antibiotic-use-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/api-call/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/api-call"
+      ]
+    },
+    {
+      "file": "web/src/pages/app-store/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/app-store"
+      ]
+    },
+    {
+      "file": "web/src/pages/appointment/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/appointment"
+      ]
+    },
+    {
+      "file": "web/src/pages/appointment-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/appointment-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/appointment-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/appointment-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/archive-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/archive-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/archived-experience/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/archived-experience?q=${encodeURIComponent(q)}"
+      ]
+    },
+    {
+      "file": "web/src/pages/asset-audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/asset-audit"
+      ]
+    },
+    {
+      "file": "web/src/pages/asset-lifecycle-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/asset-lifecycle-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/assistant/Emergency/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/assistant/emergency"
+      ]
+    },
+    {
+      "file": "web/src/pages/assistant/Outpatient/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/assistant/outpatient"
+      ]
+    },
+    {
+      "file": "web/src/pages/attendance-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/attendance-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/audit/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/audit/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/average-length-of-stay/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/average-length-of-stay"
+      ]
+    },
+    {
+      "file": "web/src/pages/backup-dr/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/backup-dr"
+      ]
+    },
+    {
+      "file": "web/src/pages/backup-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/backup-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/bci-neuro-rehab/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bci-neuro-rehab/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/bci-neuro-rehab-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bci-neuro-rehab-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/bed-forecast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bed-forecast?ward=心内科"
+      ]
+    },
+    {
+      "file": "web/src/pages/bed-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bed-management"
+      ]
+    },
+    {
+      "file": "web/src/pages/bed-occupancy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bed-occupancy"
+      ]
+    },
+    {
+      "file": "web/src/pages/bed-occupancy-forecast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bed-occupancy-forecast?days=7"
+      ]
+    },
+    {
+      "file": "web/src/pages/bed-utilization/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bed-utilization"
+      ]
+    },
+    {
+      "file": "web/src/pages/best-practice/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/best-practice"
+      ]
+    },
+    {
+      "file": "web/src/pages/big-data/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/big-data/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/billing-reconciliation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/billing-reconciliation"
+      ]
+    },
+    {
+      "file": "web/src/pages/biobank-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/biobank-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/birth-defect-monitoring/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/birth-defect-monitoring"
+      ]
+    },
+    {
+      "file": "web/src/pages/blockchain/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blockchain/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood/transfusion/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood/transfusion/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-glucose-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-glucose-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-inventory/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-inventory"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-transfusion/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-transfusion"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-transfusion-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-transfusion-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-transfusion-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-transfusion-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-transfusion-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-transfusion-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/blood-use/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/blood-use"
+      ]
+    },
+    {
+      "file": "web/src/pages/bonus-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/bonus-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/brain/BrainDeep/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain/expand"
+      ]
+    },
+    {
+      "file": "web/src/pages/brain/Deep/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain/deep"
+      ]
+    },
+    {
+      "file": "web/src/pages/brain/DeepAIAlert/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain/deep-alert"
+      ]
+    },
+    {
+      "file": "web/src/pages/brain/Realtime/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ai-brain/realtime"
+      ]
+    },
+    {
+      "file": "web/src/pages/budget-execution-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/budget-execution-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/budget-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/budget-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/cardiology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cardiology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/case-discussion/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/case-discussion"
+      ]
+    },
+    {
+      "file": "web/src/pages/catering-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/catering-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/cdc-notification/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cdc-notification"
+      ]
+    },
+    {
+      "file": "web/src/pages/cds-learning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cds/suggestions"
+      ]
+    },
+    {
+      "file": "web/src/pages/cdss-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cdss-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/cdss-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cdss-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/chest-pain-center/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/chest-pain-center"
+      ]
+    },
+    {
+      "file": "web/src/pages/chest-pain-center-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/chest-pain-center-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/child-health-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/child-health-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/chronic-disease-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/chronic-disease-mgmt?disease=hypertension"
+      ]
+    },
+    {
+      "file": "web/src/pages/chronic-disease-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/chronic-disease-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/circuit-breaker/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/circuit-breaker"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical/pathway-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical/pathway/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-nutrition-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-nutrition-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pathway-coverage-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pathway-coverage-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pathway-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pathway-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pathway-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pathway-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pathway-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pathway-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pathway-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pathway-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pharmacy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pharmacy"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-pharmacy-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-pharmacy-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-quality-dashboard/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-quality-dashboard"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-research-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-research-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-research-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-research-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-research-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-research-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-research-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-research-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinical-rule-engine-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinical-rule-engine-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/clinician-work-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/clinician-work-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/closed-loop-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/closed-loop-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/cloud-native/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cloud-native/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/cloud-native-sre-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cloud-native-sre-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/coding-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/coding-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/commercial-bribery-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/commercial-bribery-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/commercial-insurance-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/commercial-insurance-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/competency-profile/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/competency-profile"
+      ]
+    },
+    {
+      "file": "web/src/pages/complaint-handling/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/complaint-handling"
+      ]
+    },
+    {
+      "file": "web/src/pages/complaint-handling-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/complaint-handling-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/complaint-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/complaint-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/complaint-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/complaint-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/complaint-mgmt-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/complaint-mgmt-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/complaint-rate/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/complaint-rate"
+      ]
+    },
+    {
+      "file": "web/src/pages/compliance/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/compliance/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/consent-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/consent-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/consultation-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/consultation-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/consumable-inventory/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/consumable-inventory"
+      ]
+    },
+    {
+      "file": "web/src/pages/consumable-supply/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/consumable-supply"
+      ]
+    },
+    {
+      "file": "web/src/pages/contextual-push/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/contextual-push?dept=cardio&disease=afib"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-edu/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-edu"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-edu-coverage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-edu-coverage"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-education/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-education"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-education-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-education-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-education-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-education-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-education-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-education-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/continuing-education-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/continuing-education-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/contribution-leaderboard/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/contribution-leaderboard?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/convenience-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/convenience-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/core-system/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/core-system"
+      ]
+    },
+    {
+      "file": "web/src/pages/core-system-compliance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/core-system-compliance"
+      ]
+    },
+    {
+      "file": "web/src/pages/cost-accounting-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cost-accounting-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/cost-accounting-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cost-accounting-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/cost-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cost-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/cost-control-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cost-control-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/cost-per-patient/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cost-per-patient"
+      ]
+    },
+    {
+      "file": "web/src/pages/credit-treatment-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/credit-treatment-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/critical-care-center-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/critical-care-center-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/critical-value-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/critical-value-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/critical-value-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/critical-value-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/critical-value-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/critical-value-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/cross-dept-broadcast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cross-dept-broadcast?experienceId=e-1"
+      ]
+    },
+    {
+      "file": "web/src/pages/cross-dept-learning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cross-dept-learning?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/cross-role-experience/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cross-role-experience?targetRole=nurse"
+      ]
+    },
+    {
+      "file": "web/src/pages/cssd/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cssd"
+      ]
+    },
+    {
+      "file": "web/src/pages/culture-brand/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/culture-brand/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/culture-brand/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/culture-brand/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/culture-brand-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/culture-brand-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/cybersecurity/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cybersecurity/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/cybersecurity-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cybersecurity-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/cybersecurity-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/cybersecurity-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-access-audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-access-audit?userId=u1"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-asset/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-asset/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-asset-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-asset-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-classification/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-classification"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-flywheel-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-flywheel-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-governance/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-governance/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-governance-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-governance-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-governance-maturity/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-governance-maturity"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-governance-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-governance-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-governance-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-governance-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-mesh-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-mesh-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-platform-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-platform-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-quality-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-quality-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-quality-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-quality-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-report-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-report-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-security/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-security/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-security-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-security-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/data-sharing/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/data-sharing/audit"
+      ]
+    },
+    {
+      "file": "web/src/pages/day-surgery-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/day-surgery-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/dean-command-center/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dean-command-center"
+      ]
+    },
+    {
+      "file": "web/src/pages/death-case-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/death-case-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/death-report-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/death-report-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/department-kpi/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/department-kpi"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-benchmark/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-benchmark"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-collab-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-collab-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-kpi-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-kpi-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-profile/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-profile"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-sop/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-sop?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-task-board/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-task-board?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-task-collab/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-task-collab"
+      ]
+    },
+    {
+      "file": "web/src/pages/dept-task-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dept-task-detail/t1"
+      ]
+    },
+    {
+      "file": "web/src/pages/derm-infectious-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/derm-infectious-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/dev-platform-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dev-platform-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/device-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/device-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/devops/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/devops/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/dialysis-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dialysis-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/dialysis-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dialysis-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/diffusion-adoption/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/diffusion-adoption?experienceId=e-1"
+      ]
+    },
+    {
+      "file": "web/src/pages/diffusion-graph/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/diffusion-graph"
+      ]
+    },
+    {
+      "file": "web/src/pages/diffusion-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/diffusion-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/digital-twin/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/digital-twin/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/digital-twin-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/digital-twin-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/dip-score/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dip-score"
+      ]
+    },
+    {
+      "file": "web/src/pages/discharge-followup/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discharge-followup"
+      ]
+    },
+    {
+      "file": "web/src/pages/discharge-summary-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discharge-summary-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/discharge-summary-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discharge-summary-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/discharge-summary-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discharge-summary-quality?patientId=p1"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline-assessment/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline-assessment/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline-competition/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline-competition"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline-construction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline-construction"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline-construction-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline-construction-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline-construction-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline-construction-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/discipline-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/discipline-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/disinfection-sterilization/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/disinfection-sterilization"
+      ]
+    },
+    {
+      "file": "web/src/pages/dispute/warning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dispute/warning/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/dlp/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/dlp"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-growth-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-growth-report?doctorId=d1&month=2026-10"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-muse-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-muse-usage?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-patient-communication-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-patient-communication-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-preference/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-preference?doctorId=dr-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-satisfaction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-satisfaction"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-title-structure/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-title-structure"
+      ]
+    },
+    {
+      "file": "web/src/pages/doctor-workload/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/doctor-workload"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg/audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg/audit/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-analysis/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-analysis"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-cost-overrun/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-cost-overrun?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-dip/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-dip/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-dip-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-dip-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-group-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-group-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-grouping/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-grouping"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-management"
+      ]
+    },
+    {
+      "file": "web/src/pages/drg-performance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drg-performance"
+      ]
+    },
+    {
+      "file": "web/src/pages/drill-case/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drill-case"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug/rational/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug/rational/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-adverse-reaction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-adverse-reaction"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-allergy-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-allergy-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-consumable-ratio/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-consumable-ratio"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-expiry-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-expiry-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-interaction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-interaction"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-inventory-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-inventory-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-inventory-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-inventory-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-preparation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-preparation"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-purchase-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-purchase-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-shortage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-shortage"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-storage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-storage"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-supply/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-supply/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/drug-supply-chain-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/drug-supply-chain-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/duty-roster/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/duty-roster"
+      ]
+    },
+    {
+      "file": "web/src/pages/e-invoice-payment-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/e-invoice-payment-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ecosystem-dashboard/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ecosystem-dashboard"
+      ]
+    },
+    {
+      "file": "web/src/pages/ecosystem-open/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ecosystem-open/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/education/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/education/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/efficiency-indicator/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/efficiency-indicator"
+      ]
+    },
+    {
+      "file": "web/src/pages/elderly-accessible-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/elderly-accessible-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/elevator-wait-time/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/elevator-wait-time"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-capacity/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-capacity"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-care-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-care-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-drill-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-drill-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-drug-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-drug-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-green-channel-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-green-channel-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-greenway/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-greenway"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-mgmt/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-mgmt/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-mgmt-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-mgmt-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-response-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-response-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-severity/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-severity"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-triage-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-triage-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/emergency-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emergency-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/employee-experience/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/employee-experience/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr/grade5/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr/grade5/assessment-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr/SmartScore/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr/score"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr-grade-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr-grade-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr-intelligent-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr-intelligent-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr-intelligent-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr-intelligent-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr-rating/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr-rating/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr-rating-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr-rating-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/emr5-level/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/emr5-level"
+      ]
+    },
+    {
+      "file": "web/src/pages/endocrinology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/endocrinology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/endoscopy-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/endoscopy-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/endoscopy-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/endoscopy-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/endoscopy-volume/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/endoscopy-volume"
+      ]
+    },
+    {
+      "file": "web/src/pages/energy-carbon/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/energy-carbon"
+      ]
+    },
+    {
+      "file": "web/src/pages/energy-consumption/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/energy-consumption"
+      ]
+    },
+    {
+      "file": "web/src/pages/energy-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/energy-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/energy-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/energy-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/energy-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/energy-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/ent-eye-dental-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ent-eye-dental-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/env-disinfection/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/env-disinfection"
+      ]
+    },
+    {
+      "file": "web/src/pages/environment/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/environment/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/environment-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/environment-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/environmental-hygiene/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/environmental-hygiene"
+      ]
+    },
+    {
+      "file": "web/src/pages/environmental-hygiene-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/environmental-hygiene-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/epidemic-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/epidemic-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment/predictive/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment/predictive"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-calibration-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-calibration-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-disposal-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-disposal-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-maintenance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-maintenance?today=2026-10-17"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-maintenance-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-maintenance-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-maintenance-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-maintenance-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-ops-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-ops-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-supply-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-supply-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/equipment-utilization/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/equipment-utilization"
+      ]
+    },
+    {
+      "file": "web/src/pages/er-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/er-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/esg-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/esg-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/essential-drug/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/essential-drug"
+      ]
+    },
+    {
+      "file": "web/src/pages/evidence-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/evidence-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/evidence-rules/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/evidence-rules"
+      ]
+    },
+    {
+      "file": "web/src/pages/examination-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/examination-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/expense-audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/expense-audit"
+      ]
+    },
+    {
+      "file": "web/src/pages/expense-structure/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/expense-structure"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-asset/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-asset?doctorId=dr-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-freshness/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-freshness?role=doctor"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-graph/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-graph"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-outcome/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-outcome?experienceId=e-1"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-patches/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-patches?experienceId=e-1"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-push/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-push?targetRole=nurse"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-review/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-review"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-share/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-share"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-versions/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience/e-1/versions"
+      ]
+    },
+    {
+      "file": "web/src/pages/experience-wait-time/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/experience-wait-time"
+      ]
+    },
+    {
+      "file": "web/src/pages/failure-flywheel/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/failure-flywheel"
+      ]
+    },
+    {
+      "file": "web/src/pages/failure-postmortem/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/failure/postmortem"
+      ]
+    },
+    {
+      "file": "web/src/pages/fall-incident/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fall-incident"
+      ]
+    },
+    {
+      "file": "web/src/pages/fall-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fall-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/fall-prevention/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fall-prevention"
+      ]
+    },
+    {
+      "file": "web/src/pages/family-doctor-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/family-doctor-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/family-planning-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/family-planning-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/federated-learning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/federated-learning/metrics"
+      ]
+    },
+    {
+      "file": "web/src/pages/feedback/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/feedback-signal?experienceId=e-1"
+      ]
+    },
+    {
+      "file": "web/src/pages/feedback-loop/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/feedback-loop-dashboard"
+      ]
+    },
+    {
+      "file": "web/src/pages/feedback-loop-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/feedback-loop-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/feedback-trend/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/feedback-trend?role=doctor"
+      ]
+    },
+    {
+      "file": "web/src/pages/fhir-gateway/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fhir-gateway"
+      ]
+    },
+    {
+      "file": "web/src/pages/finance/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/finance/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/finance-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/finance-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/finance-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/finance-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/finetune-loop/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/finetune-loop/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/fire-safety/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fire-safety"
+      ]
+    },
+    {
+      "file": "web/src/pages/fire-safety-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fire-safety-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/fire-safety-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fire-safety-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/fire-safety-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fire-safety-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/fire-security/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fire-security/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/fixed-asset-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/fixed-asset-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/flywheel-drilldown/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/flywheel-drilldown?dimension=qualityScore"
+      ]
+    },
+    {
+      "file": "web/src/pages/flywheel-health/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/flywheel-health"
+      ]
+    },
+    {
+      "file": "web/src/pages/flywheel-recommendation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/flywheel-recommendation"
+      ]
+    },
+    {
+      "file": "web/src/pages/flywheel-score/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/flywheel-score"
+      ]
+    },
+    {
+      "file": "web/src/pages/flywheel-tasks/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/flywheel-tasks"
+      ]
+    },
+    {
+      "file": "web/src/pages/flywheel-trend/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/flywheel-trend"
+      ]
+    },
+    {
+      "file": "web/src/pages/follow-up-adherence/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/follow-up-adherence?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/follow-up-completion/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/follow-up-completion"
+      ]
+    },
+    {
+      "file": "web/src/pages/follow-up-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/follow-up-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/followUp/smart/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/followup/smart"
+      ]
+    },
+    {
+      "file": "web/src/pages/functional/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/functional/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/gastroenterology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/gastroenterology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/gcp-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/gcp-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/genomic-precision/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/genomic-precision/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/genomic-precision-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/genomic-precision-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/geriatric-comprehensive/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/geriatric-comprehensive"
+      ]
+    },
+    {
+      "file": "web/src/pages/geriatrics/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/geriatrics/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/geriatrics-lifecycle-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/geriatrics-lifecycle-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/geriatrics-lifecycle-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/geriatrics-lifecycle-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/grade-nursing/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/grade-nursing"
+      ]
+    },
+    {
+      "file": "web/src/pages/grade-review/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/grade-review"
+      ]
+    },
+    {
+      "file": "web/src/pages/grassroots-medical/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/grassroots-medical"
+      ]
+    },
+    {
+      "file": "web/src/pages/green-channel/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/green-channel"
+      ]
+    },
+    {
+      "file": "web/src/pages/green-hospital/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/green-hospital/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/green-hospital-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/green-hospital-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/group-frh-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/group-frh-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/group-qa-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/group-qa-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/group-referral-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/group-referral-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/guide-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/guide-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/guideline-compliance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/guideline-compliance"
+      ]
+    },
+    {
+      "file": "web/src/pages/hand-hygiene/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hand-hygiene"
+      ]
+    },
+    {
+      "file": "web/src/pages/hand-hygiene-audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hand-hygiene-audit"
+      ]
+    },
+    {
+      "file": "web/src/pages/hand-hygiene-compliance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hand-hygiene-compliance?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/hand-hygiene-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hand-hygiene-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/hand-hygiene-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hand-hygiene-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/handover/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/handover?toDoctorId=li"
+      ]
+    },
+    {
+      "file": "web/src/pages/handover-communication-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/handover-communication-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/handover-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/handover-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/handover-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/handover-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-checkup/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-checkup"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-checkup-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-checkup-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-checkup-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-checkup-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-education-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-education-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-education-push/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-education-push?disease=all"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-education-stats-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-education-stats-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-management/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-management/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-management/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-management/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-management-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-management-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-media/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-media/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-media-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-media-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-record/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-record"
+      ]
+    },
+    {
+      "file": "web/src/pages/health-vip-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/health-vip-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/high-alert-med-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/high-alert-med-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/high-quality-development/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/high-quality-development/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/hl7-integration/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hl7-integration/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/honor-wall/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/honor-wall"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospice/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospice/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospice-palliative-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospice-palliative-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-accreditation-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-accreditation-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-culture-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-culture-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-efficiency/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-efficiency"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-infection-surveillance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-infection-surveillance"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-kpi/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-kpi/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-operations-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-operations-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-os-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-os-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/hospital-robot-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hospital-robot-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/hqms/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hqms"
+      ]
+    },
+    {
+      "file": "web/src/pages/hr/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hr/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/hrp/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hrp/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/hrp-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hrp-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/hrp-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/hrp-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/icd-coding-accuracy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icd-coding-accuracy"
+      ]
+    },
+    {
+      "file": "web/src/pages/icd-coding-assist/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icd-coding-assist?diagnosis=急性心肌梗死合并高血压"
+      ]
+    },
+    {
+      "file": "web/src/pages/icu/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icu/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/icu-care-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icu-care-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/icu-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icu-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/icu-occupancy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icu-occupancy"
+      ]
+    },
+    {
+      "file": "web/src/pages/icu-stats-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/icu-stats-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-ai-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-ai-usage"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-ai-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-ai-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-ai-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-ai-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-quality-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-quality-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/imaging-turnaround/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/imaging-turnaround"
+      ]
+    },
+    {
+      "file": "web/src/pages/immunization/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/immunization"
+      ]
+    },
+    {
+      "file": "web/src/pages/individual-kpi/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/individual-kpi"
+      ]
+    },
+    {
+      "file": "web/src/pages/indoor-navigation-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/indoor-navigation-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/industry-style-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/industry-style-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection/control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection/control/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-control/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-control/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-control/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-control/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-control-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-control-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-control-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-control-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-outbreak/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-outbreak?threshold=3"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-report-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-report-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-surveillance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-surveillance"
+      ]
+    },
+    {
+      "file": "web/src/pages/infection-surveillance-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infection-surveillance-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/infectious-disease/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infectious-disease/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/info-security/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/info-security"
+      ]
+    },
+    {
+      "file": "web/src/pages/info-security-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/info-security-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/information-security-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/information-security-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/information-system-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/information-system-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/information-system-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/information-system-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/informatization/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/informatization/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/informatization/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/informatization/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/informatization-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/informatization-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/informed-consent/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/informed-consent"
+      ]
+    },
+    {
+      "file": "web/src/pages/informed-consent-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/informed-consent-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/informed-consent-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/informed-consent-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/infusion-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infusion-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/infusion-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/infusion-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-ai-loop-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-ai-loop-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-bed-day-cost/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-bed-day-cost?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-billing-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-billing-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-onestop-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-onestop-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/inpatient-transfer-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/inpatient-transfer-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/instrument-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/instrument-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-audit-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-audit-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-claim/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-claim"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-cost-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-cost-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-settlement/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-settlement"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-settlement-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-settlement-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-settlement-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-settlement-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/insurance-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/insurance-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/integrity-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/integrity-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/intelligent-alert-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/intelligent-alert-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/intercon4-level/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/intercon4-level"
+      ]
+    },
+    {
+      "file": "web/src/pages/international-health-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/international-health-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/international-health-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/international-health-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/internet-hospital-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/internet-hospital-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/interop-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/interop-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/interop-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/interop-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/interop-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/interop-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/interoperability/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/interoperability/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/interoperability-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/interoperability-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/intraop-frozen-section/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/intraop-frozen-section"
+      ]
+    },
+    {
+      "file": "web/src/pages/invoice-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/invoice-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/iot/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/iot/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/isolation-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/isolation-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/isolation-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/isolation-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/isolation-order/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/isolation-order"
+      ]
+    },
+    {
+      "file": "web/src/pages/it-service-desk-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/it-service-desk-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/iv-fluid/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/iv-fluid"
+      ]
+    },
+    {
+      "file": "web/src/pages/key-specialty-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/key-specialty-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge/handover-priority"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-graph/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge-graph/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-graph-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge-graph-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-graph-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge-graph-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-intake/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge-intake"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-lifecycle/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge-lifecycle"
+      ]
+    },
+    {
+      "file": "web/src/pages/knowledge-link/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/knowledge-link?caseId=c1"
+      ]
+    },
+    {
+      "file": "web/src/pages/kpi-dashboard/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/kpi-dashboard"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-ai-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-ai-usage"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-biosafety-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-biosafety-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-error/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-error"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-imaging/audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-imaging/audit/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-imaging/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-imaging/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-quality-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-quality-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/lab-turnaround/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/lab-turnaround"
+      ]
+    },
+    {
+      "file": "web/src/pages/laboratory/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/laboratory/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/laboratory-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/laboratory-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/laundry-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/laundry-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/learning/flywheel/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/learning/flywheel"
+      ]
+    },
+    {
+      "file": "web/src/pages/learning/self-loop/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/learning/self-loop"
+      ]
+    },
+    {
+      "file": "web/src/pages/learning-curve/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/learning-curve?doctorId=dr-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/learning-milestone/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/learning-milestone?doctorId=d1"
+      ]
+    },
+    {
+      "file": "web/src/pages/learning-plan/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/learning-plan?handoverId=pkg-zhang-li"
+      ]
+    },
+    {
+      "file": "web/src/pages/linen-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/linen-management"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics-equipment-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics-equipment-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics-safety/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics-safety/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics-support/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics-support"
+      ]
+    },
+    {
+      "file": "web/src/pages/logistics-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/logistics-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/look-alike/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/look-alike?doctorId=dr-wang"
+      ]
+    },
+    {
+      "file": "web/src/pages/management-ai-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/management-ai-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/manager-brief/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/manager-brief?managerId=m-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternal-care-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternal-care-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternal-child/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternal-child/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternal-child-lifecycle-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternal-child-lifecycle-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternal-child-lifecycle-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternal-child-lifecycle-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternal-health-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternal-health-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternal-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternal-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/maternity-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/maternity-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/mdt-consultation-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mdt-consultation-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/med-adherence/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/med-adherence"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical/Graph/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical/graph/query"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-affairs/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-affairs/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-alliance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-alliance"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-alliance-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-alliance-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-cost-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-cost-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-device-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-device-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-dispute/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-dispute"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-dispute-mediation-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-dispute-mediation-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-equipment-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-equipment-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-equipment-purchase-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-equipment-purchase-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-ethics/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-ethics"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-ethics-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-ethics-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-ethics-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-ethics-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-imaging-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-imaging-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-insurance-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-insurance-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-literature/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-literature"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-quality-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-quality-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-archive-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-archive-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-integrity/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-integrity"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-timeliness/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-timeliness?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-record-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-record-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-safety/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-safety"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-social-work-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-social-work-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-waste/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-waste"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-waste-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-waste-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-waste-mgmt-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-waste-mgmt-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-waste-traceability-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-waste-traceability-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medical-waste-tracking/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medical-waste-tracking"
+      ]
+    },
+    {
+      "file": "web/src/pages/medication-error-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medication-error-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/medication-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medication-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/medication-reconciliation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medication-reconciliation?patientId=p1"
+      ]
+    },
+    {
+      "file": "web/src/pages/medication-safety/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/medication-safety"
+      ]
+    },
+    {
+      "file": "web/src/pages/meeting-room-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/meeting-room-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/mentor-match/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mentor-match?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/metaverse-hospital/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/metaverse-hospital/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/metaverse-hospital-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/metaverse-hospital-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/microservice/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/microservice/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/mlops-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mlops-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/mobile-health/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mobile-health/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/mobile-health/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mobile-health/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/mobile-health-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mobile-health-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/model-router/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/model-router"
+      ]
+    },
+    {
+      "file": "web/src/pages/morning-brief/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/morning-brief?doctorId=d-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/mr-quality/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mr-quality/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/mrq-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/mrq-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/multi-campus-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/multi-campus-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse/LessonNew/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse/lesson"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-ab/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-ab"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-cross-role-learning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-cross-role-learning"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-doctor/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-doctor"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-experience/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-experience"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-feedback/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-feedback?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-flywheel-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-flywheel-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-handoff/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-handoff/pending"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-interception/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-interception"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-manager/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-manager"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-model-version/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-model-version"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-nurse/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-nurse"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-patient/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-patient"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-pharmacist/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-pharmacist"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-reminder/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-reminder/logs"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-roi/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-roi"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-roi-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-roi-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-skills/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-skills"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-training-data/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-training-data?doctorId=D01"
+      ]
+    },
+    {
+      "file": "web/src/pages/muse-value/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/muse-value"
+      ]
+    },
+    {
+      "file": "web/src/pages/national-exam-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/national-exam-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/neonatal-care-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/neonatal-care-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/nephrology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nephrology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/network-security/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/network-security"
+      ]
+    },
+    {
+      "file": "web/src/pages/network-security-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/network-security-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/network-security-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/network-security-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/neuro-psych-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/neuro-psych-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/newborn-care/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/newborn-care"
+      ]
+    },
+    {
+      "file": "web/src/pages/newborn-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/newborn-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/no-show-rate/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/no-show-rate?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/nosocomial-infection/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nosocomial-infection"
+      ]
+    },
+    {
+      "file": "web/src/pages/nurse-muse-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nurse-muse-usage?nurseId=n1"
+      ]
+    },
+    {
+      "file": "web/src/pages/nurse-patient-ratio/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nurse-patient-ratio"
+      ]
+    },
+    {
+      "file": "web/src/pages/nurse-satisfaction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nurse-satisfaction"
+      ]
+    },
+    {
+      "file": "web/src/pages/nurse-workload/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nurse-workload"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-care-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-care-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-communication/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-communication"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-document/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-document"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-document-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-document-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-education/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-education"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-handover/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-handover?patientId=p1"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-infection-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-infection-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-management"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-management-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-management-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-quality-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-quality-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-quality-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-quality-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-record-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-record-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-safety/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-safety"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-sensitive-index/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-sensitive-index"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-service-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-service-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-service-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-service-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-staff/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-staff"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-staffing/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-staffing"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-staffing-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-staffing-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-staffing-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-staffing-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-training/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-training"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-training-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-training-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/nursing-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nursing-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/nutrition/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nutrition/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/nutrition-kitchen/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nutrition-kitchen"
+      ]
+    },
+    {
+      "file": "web/src/pages/nutrition-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nutrition-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/nutrition-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/nutrition-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/ob-gyn-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ob-gyn-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/occupational-environmental-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/occupational-environmental-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/occupational-environmental-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/occupational-environmental-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/occupational-health/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/occupational-health/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/omnichannel-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/omnichannel-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/oncology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/oncology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/online-payment/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/online-payment"
+      ]
+    },
+    {
+      "file": "web/src/pages/online-payment-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/online-payment-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/operating-cost-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operating-cost-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/operating-room/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operating-room"
+      ]
+    },
+    {
+      "file": "web/src/pages/operating-room-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operating-room-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/operation-dashboard/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operation-dashboard"
+      ]
+    },
+    {
+      "file": "web/src/pages/operation-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operation-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/operation-room-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operation-room-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/operations/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operations/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/operations-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operations-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/operations-analysis-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/operations-analysis-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-dashboard-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-dashboard-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-dashboard-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-dashboard-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-dr/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-dr"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-monitoring/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-monitoring"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-perf/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-perf"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-release/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-release"
+      ]
+    },
+    {
+      "file": "web/src/pages/ops-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ops-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/order-set-compliance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/order-set-compliance?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/ot-scheduling-conflict/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ot-scheduling-conflict?date=2026-10-17"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-ai-loop-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-ai-loop-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-avg-cost/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-avg-cost?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-billing-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-billing-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-dressing-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-dressing-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-flow-forecast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-flow-forecast?days=7"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-inpatient-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-inpatient-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-minor-surgery-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-minor-surgery-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-pharmacy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-pharmacy"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-process-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-process-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-record/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-record"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-treatment-room-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-treatment-room-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/outpatient-wait/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/outpatient-wait"
+      ]
+    },
+    {
+      "file": "web/src/pages/oxygen-supply/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/oxygen-supply"
+      ]
+    },
+    {
+      "file": "web/src/pages/pain/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pain/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/palliative-care/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/palliative-care"
+      ]
+    },
+    {
+      "file": "web/src/pages/parking/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/parking"
+      ]
+    },
+    {
+      "file": "web/src/pages/parking-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/parking-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/party-admin/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/party-admin/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/party-building/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/party-building/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/party-building-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/party-building-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/party-building-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/party-building-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patent/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patent"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology-quality-control/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology-quality-control"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/pathology-turnaround/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pathology-turnaround"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient/LabExplain/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient/lab-explain"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-companion-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-companion-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-complaint/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-complaint"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-education-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-education-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-education-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-education-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-experience/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-experience"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-experience/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-experience/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-experience-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-experience-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-experience-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-experience-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-experience-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-experience-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-experience-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-experience-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-flow/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-flow"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-flow-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-flow-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-follow-up/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-follow-up"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-identification/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-identification"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-muse-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-muse-usage"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-portal-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-portal-usage"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-privacy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-privacy"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-safety/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-safety/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-safety-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-safety-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-safety-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-safety-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-safety-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-safety-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-safety-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-safety-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-satisfaction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-satisfaction"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-satisfaction-score/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-satisfaction-score"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-satisfaction-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-satisfaction-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-satisfaction-survey/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-satisfaction-survey"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-service/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-service/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-service-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-service-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-service-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-service-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-tips/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-tips?patientId=p-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/patient-wait-time/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/patient-wait-time"
+      ]
+    },
+    {
+      "file": "web/src/pages/pediatric-care/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pediatric-care"
+      ]
+    },
+    {
+      "file": "web/src/pages/pediatrics-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pediatrics-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-appraisal-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-appraisal-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-bonus/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-bonus"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-eval/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-eval"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-eval-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-eval-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-improvement/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-improvement"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-improvement-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-improvement-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/performance-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/performance-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/perioperative-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/perioperative-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent/admin-muse/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent/admin-muse-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent/adoption/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent/adoption-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent/nurse-muse/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent/nurse-muse-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent/patient-muse/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent/patient-muse-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent/pharma-muse/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent/pharma-muse-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/personal-agent-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personal-agent-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/personalized-learning-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/personalized-learning-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharma-brief/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharma-brief?pharmacistId=ph-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacist-muse-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacist-muse-usage?pharmacistId=p1"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-ai-loop-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-ai-loop-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-drug-catalog/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-drug-catalog"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-drug-delivery/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-drug-delivery"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-drug-safety/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-drug-safety"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-inventory/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-inventory"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-inventory-alert/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-inventory-alert?days=7"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-prescription-review/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-prescription-review"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/pharmacy-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pharmacy-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/postpartum-care-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/postpartum-care-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/pre-hospital-care/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pre-hospital-care"
+      ]
+    },
+    {
+      "file": "web/src/pages/predictive-maintenance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/predictive-maintenance"
+      ]
+    },
+    {
+      "file": "web/src/pages/prescription-audit/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/prescription-audit?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/prescription-review-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/prescription-review-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/prescription-review-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/prescription-review-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/pressure-ulcer/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pressure-ulcer"
+      ]
+    },
+    {
+      "file": "web/src/pages/pressure-ulcer-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pressure-ulcer-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/pressure-ulcer-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pressure-ulcer-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/preventive-medicine-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/preventive-medicine-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/preventive-medicine-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/preventive-medicine-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/price-compliance-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/price-compliance-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/price-management/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/price-management"
+      ]
+    },
+    {
+      "file": "web/src/pages/price-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/price-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/price-monitor/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/price-monitor"
+      ]
+    },
+    {
+      "file": "web/src/pages/pricing/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pricing/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/privacy-compute-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/privacy-compute-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/privacy-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/privacy-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/process-optimization/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/process-optimization/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/procurement-lead-time/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/procurement-lead-time"
+      ]
+    },
+    {
+      "file": "web/src/pages/procurement-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/procurement-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/profit-analysis/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/profit-analysis"
+      ]
+    },
+    {
+      "file": "web/src/pages/prompt-governance/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/prompt-governance"
+      ]
+    },
+    {
+      "file": "web/src/pages/psych-eap-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/psych-eap-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/public-health-emergency/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/public-health-emergency"
+      ]
+    },
+    {
+      "file": "web/src/pages/public-knowledge/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/public-knowledge"
+      ]
+    },
+    {
+      "file": "web/src/pages/public-relation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/public-relation"
+      ]
+    },
+    {
+      "file": "web/src/pages/publicity-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/publicity-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/pulmonology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/pulmonology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/push-effect-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/push-effect-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/push-quota/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/push-quota?doctorLoad=45"
+      ]
+    },
+    {
+      "file": "web/src/pages/push-scene/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/push-scene?scene=order_write"
+      ]
+    },
+    {
+      "file": "web/src/pages/quality-control-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/quality-control-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/quality-event-rca/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/quality-event-rca?eventType=fall"
+      ]
+    },
+    {
+      "file": "web/src/pages/quality-gate/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/quality-gate"
+      ]
+    },
+    {
+      "file": "web/src/pages/quality-mgmt-system/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/quality-mgmt-system"
+      ]
+    },
+    {
+      "file": "web/src/pages/quality-safety-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/quality-safety-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/quarterly-review/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/quarterly-review?quarter=2026-Q3"
+      ]
+    },
+    {
+      "file": "web/src/pages/radiation-safety-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/radiation-safety-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/radiology-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/radiology-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/rag-tuning/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rag-tuning/hit-rate"
+      ]
+    },
+    {
+      "file": "web/src/pages/rational-drug-use-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rational-drug-use-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/readmission-analysis-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/readmission-analysis-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/readmission-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/readmission-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/readmission-risk/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/readmission-risk"
+      ]
+    },
+    {
+      "file": "web/src/pages/readmission-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/readmission-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/reconciliation-fund-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/reconciliation-fund-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/record-quality-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/record-quality-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/recruitment-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/recruitment-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/referral-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/referral-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/regional/collaboration-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/regional/collaboration"
+      ]
+    },
+    {
+      "file": "web/src/pages/regional/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/regional/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/regional-alliance-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/regional-alliance-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/regional-brain/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/regional-brain/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/regional-health-data/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/regional-health-data"
+      ]
+    },
+    {
+      "file": "web/src/pages/rehabilitation/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rehabilitation/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/rehabilitation-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rehabilitation-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/rehabilitation-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rehabilitation-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/reporting-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/reporting-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/rescue-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rescue-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/rescue-record-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rescue-record-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/research/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/research/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-achievement-transform-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-achievement-transform-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-ai-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-ai-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-management-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-management-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-platform-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-platform-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-project/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-project"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-project-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-project-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-project-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-project-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/research-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/research-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/residency-edu-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/residency-edu-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/residency-training-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/residency-training-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/resident-training/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/resident-training"
+      ]
+    },
+    {
+      "file": "web/src/pages/resident-training-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/resident-training-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/resource-util/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/resource-util"
+      ]
+    },
+    {
+      "file": "web/src/pages/resource-util-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/resource-util-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/restraint-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/restraint-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/retrain-tasks/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/retrain-tasks"
+      ]
+    },
+    {
+      "file": "web/src/pages/reuse-roi/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/reuse-roi"
+      ]
+    },
+    {
+      "file": "web/src/pages/revenue-growth/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/revenue-growth"
+      ]
+    },
+    {
+      "file": "web/src/pages/revenue-structure/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/revenue-structure"
+      ]
+    },
+    {
+      "file": "web/src/pages/revenue-structure-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/revenue-structure-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/revenue-structure-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/revenue-structure-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/review-queue/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/review-queue?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/reviewer-roster/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/reviewer-roster"
+      ]
+    },
+    {
+      "file": "web/src/pages/rheumatology-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rheumatology-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/risk/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/risk/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/rollback/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rollback-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/rwd-platform-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/rwd-platform-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/safety-check-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/safety-check-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/safety-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/safety-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/safety-production/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/safety-production"
+      ]
+    },
+    {
+      "file": "web/src/pages/safety-production-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/safety-production-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/salary-distribution-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/salary-distribution-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/satisfaction-survey-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/satisfaction-survey-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/satisfaction-survey-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/satisfaction-survey-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/scheduling/optimize/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/scheduling/optimize"
+      ]
+    },
+    {
+      "file": "web/src/pages/scheduling-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/scheduling-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-emergency/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-emergency"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-incident/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-incident"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-incident-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-incident-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-ops-ai-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-ops-ai-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/security-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/security-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/service-attitude/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/service-attitude"
+      ]
+    },
+    {
+      "file": "web/src/pages/service-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/service-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/sewage-treatment-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/sewage-treatment-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/shift-brief/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/shift-brief?nurseId=n-001"
+      ]
+    },
+    {
+      "file": "web/src/pages/single-disease-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/single-disease-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-alert/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-alert/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-healthcare/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-healthcare/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-hospital/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-hospital/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-hospital-grade/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-hospital-grade"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-hospital-rating/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-hospital-rating"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-hospital-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-hospital-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-hospital-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-hospital-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-pharmacy/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-pharmacy/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-service/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-service/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/smart-ward-iot-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/smart-ward-iot-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/social-work-service-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/social-work-service-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/sop-usage/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/sop-usage"
+      ]
+    },
+    {
+      "file": "web/src/pages/special-drug-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/special-drug-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/special-equip-hazmat/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/special-equip-hazmat/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/ai-diagnosis/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/ai-diagnosis/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/icu/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/icu/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/report?dept=妇幼肿瘤"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/interventional/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/interventional/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/psychiatry/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/psychiatry/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/rehabilitation/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/rehabilitation/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/tcm/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/tcm/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty/transplant/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty/transplant/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/specialty-development/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specialty-development"
+      ]
+    },
+    {
+      "file": "web/src/pages/specimen-reject/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/specimen-reject"
+      ]
+    },
+    {
+      "file": "web/src/pages/sre/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/sre/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/ssi-rate/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ssi-rate"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-kpi-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-kpi-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-recruitment/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-recruitment"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-retention/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-retention"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-satisfaction/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-satisfaction"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-satisfaction-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-satisfaction-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-schedule/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-schedule"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-training-development-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-training-development-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-training-hours/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-training-hours"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-turnover/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-turnover?month=2026-09"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-turnover-net/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-turnover-net"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-turnover-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-turnover-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/staff-workload/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/staff-workload"
+      ]
+    },
+    {
+      "file": "web/src/pages/statistics-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/statistics-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/statistics-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/statistics-report"
+      ]
+    },
+    {
+      "file": "web/src/pages/sterilization-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/sterilization-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/strategic-kpi/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/strategic-kpi"
+      ]
+    },
+    {
+      "file": "web/src/pages/stroke-center/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/stroke-center"
+      ]
+    },
+    {
+      "file": "web/src/pages/stroke-center-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/stroke-center-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/succession-report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/succession-report?handoverId=pkg-zhang-li"
+      ]
+    },
+    {
+      "file": "web/src/pages/suggestion-adoption/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/suggestion-adoption?dept=cardio"
+      ]
+    },
+    {
+      "file": "web/src/pages/supply-chain-v2/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/supply-chain-v2/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/supply-chain-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/supply-chain-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/supply-forecast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/supply-forecast?leadTimeDays=7"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery/report-v3/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery/report-v3"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery-ai-loop-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery-ai-loop-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery-anesthesia-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery-anesthesia-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery-anesthesia-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery-anesthesia-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery-process/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery-process"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery-quality/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery-quality"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgery-volume/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgery-volume"
+      ]
+    },
+    {
+      "file": "web/src/pages/surgical-infection/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/surgical-infection"
+      ]
+    },
+    {
+      "file": "web/src/pages/system-availability/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/system-availability"
+      ]
+    },
+    {
+      "file": "web/src/pages/system-availability-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/system-availability-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/system-availability-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/system-availability-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/system-availability-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/system-availability-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/talent/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/talent/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/talent-development/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/talent-development"
+      ]
+    },
+    {
+      "file": "web/src/pages/talent-team-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/talent-team-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/talent-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/talent-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/task-funnel/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/task-funnel"
+      ]
+    },
+    {
+      "file": "web/src/pages/task-verification/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/task-verification"
+      ]
+    },
+    {
+      "file": "web/src/pages/tcm-pharmacy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/tcm-pharmacy"
+      ]
+    },
+    {
+      "file": "web/src/pages/tcm-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/tcm-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-activity/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-activity"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-ai-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-ai-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-hospital/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-hospital"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-quality-mgmt-assessment/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-quality-mgmt-assessment"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-training-v4/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-training-v4/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/teaching-workload/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/teaching-workload"
+      ]
+    },
+    {
+      "file": "web/src/pages/telemedicine/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/telemedicine/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/telemedicine/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/telemedicine/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/telemedicine-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/telemedicine-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/telemedicine-overview/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/telemedicine-overview"
+      ]
+    },
+    {
+      "file": "web/src/pages/telemedicine-stats/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/telemedicine-stats"
+      ]
+    },
+    {
+      "file": "web/src/pages/telemedicine-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/telemedicine-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/three-level-ward-round/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/three-level-ward-round"
+      ]
+    },
+    {
+      "file": "web/src/pages/training-hours/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/training-hours"
+      ]
+    },
+    {
+      "file": "web/src/pages/training-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/training-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/training-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/training-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/training-plan/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/training-plan"
+      ]
+    },
+    {
+      "file": "web/src/pages/transfer-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/transfer-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/transfer-summary-completeness/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/transfer-summary-completeness?patientId=p1"
+      ]
+    },
+    {
+      "file": "web/src/pages/transfusion/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/transfusion/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/trauma-center-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/trauma-center-v5/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/trend-forecast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/trend-forecast"
+      ]
+    },
+    {
+      "file": "web/src/pages/triage-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/triage-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/tube-dislodgement/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/tube-dislodgement"
+      ]
+    },
+    {
+      "file": "web/src/pages/twin3d/or/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/twin3d/or"
+      ]
+    },
+    {
+      "file": "web/src/pages/ultrasound-volume/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ultrasound-volume"
+      ]
+    },
+    {
+      "file": "web/src/pages/union/report-v2/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/union/report-v2"
+      ]
+    },
+    {
+      "file": "web/src/pages/union-v3/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/union-v3/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/v4-milestone/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/v4-milestone/report"
+      ]
+    },
+    {
+      "file": "web/src/pages/vaccination-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/vaccination-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/volume-forecast/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/volume-forecast?department=内科&horizon=7"
+      ]
+    },
+    {
+      "file": "web/src/pages/volunteer-service/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/volunteer-service"
+      ]
+    },
+    {
+      "file": "web/src/pages/volunteer-service-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/volunteer-service-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/vte-prevention-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/vte-prevention-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/vte-prevention-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/vte-prevention-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/ward-environment-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ward-environment-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/ward-mgmt-detail/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ward-mgmt-detail"
+      ]
+    },
+    {
+      "file": "web/src/pages/ward-occupancy/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ward-occupancy"
+      ]
+    },
+    {
+      "file": "web/src/pages/ward-quality-mgmt/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/ward-quality-mgmt"
+      ]
+    },
+    {
+      "file": "web/src/pages/workflow-monitor/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/workflow/monitor"
+      ]
+    },
+    {
+      "file": "web/src/pages/zero-trust/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/zero-trust"
+      ]
+    },
+    {
+      "file": "web/src/pages/zero-trust-v5/report/index.tsx",
+      "hits": 1,
+      "samples": [
+        "/api/v1/zero-trust-v5/report"
+      ]
+    }
+  ],
+  "residuals": []
+}

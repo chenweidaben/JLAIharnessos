@@ -24,7 +24,7 @@ export default function OutpatientBillingMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/outpatient-billing-mgmt");
+        const resp = await get<Resp>("/outpatient-billing-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

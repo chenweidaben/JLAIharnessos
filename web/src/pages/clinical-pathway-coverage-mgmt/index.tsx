@@ -24,7 +24,7 @@ export default function ClinicalPathwayCoverageMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/clinical-pathway-coverage-mgmt");
+        const resp = await get<Resp>("/clinical-pathway-coverage-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

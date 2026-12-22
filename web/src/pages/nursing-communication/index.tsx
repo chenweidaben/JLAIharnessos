@@ -24,7 +24,7 @@ export default function NursingCommunicationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-communication");
+        const resp = await get<Resp>("/nursing-communication");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

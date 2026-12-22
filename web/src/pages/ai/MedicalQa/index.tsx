@@ -76,7 +76,7 @@ export default function MedicalQaPage() {
     setError('');
     setResult(null);
     try {
-      const data = await post<{ result: AnswerResult }>('/api/v1/ai/ask', { question: text });
+      const data = await post<{ result: AnswerResult }>('/ai/ask', { question: text });
       setResult(data.result);
     } catch (e) {
       setError(e instanceof Error ? e.message : '问答失败，请稍后重试');

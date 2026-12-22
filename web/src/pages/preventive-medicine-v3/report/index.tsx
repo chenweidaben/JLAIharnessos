@@ -43,7 +43,7 @@ export default function PreventiveMedicineV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/preventive-medicine-v3/report");
+        const resp = await get<Result>("/preventive-medicine-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

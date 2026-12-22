@@ -48,7 +48,7 @@ export default function ClinicalPathwayV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/clinical/pathway/report-v2');
+        const resp = await get<Result>('/clinical/pathway/report-v2');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

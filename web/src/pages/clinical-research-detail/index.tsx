@@ -24,7 +24,7 @@ export default function ClinicalResearchDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/clinical-research-detail");
+        const resp = await get<Resp>("/clinical-research-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

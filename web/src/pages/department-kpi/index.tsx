@@ -24,7 +24,7 @@ export default function DepartmentKpiPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/department-kpi");
+        const resp = await get<Resp>("/department-kpi");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

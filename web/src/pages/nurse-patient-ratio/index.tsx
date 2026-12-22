@@ -24,7 +24,7 @@ export default function NursePatientRatioPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nurse-patient-ratio");
+        const resp = await get<Resp>("/nurse-patient-ratio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

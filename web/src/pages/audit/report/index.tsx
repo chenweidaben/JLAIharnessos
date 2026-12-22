@@ -46,7 +46,7 @@ export default function AuditReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/audit/report');
+        const resp = await get<Result>('/audit/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

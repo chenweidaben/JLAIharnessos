@@ -24,7 +24,7 @@ export default function EnvironmentalHygieneQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/environmental-hygiene-quality-mgmt");
+        const resp = await get<Resp>("/environmental-hygiene-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

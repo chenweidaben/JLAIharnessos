@@ -28,7 +28,7 @@ export default function KnowledgeLifecyclePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Overview>("/api/v1/knowledge-lifecycle");
+        const resp = await get<Overview>("/knowledge-lifecycle");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function EquipmentMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/equipment-mgmt");
+        const resp = await get<Resp>("/equipment-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

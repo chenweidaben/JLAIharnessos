@@ -32,7 +32,7 @@ export default function ExperiencePushPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<PushResult>("/api/v1/experience-push?targetRole=nurse");
+        const resp = await get<PushResult>("/experience-push?targetRole=nurse");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

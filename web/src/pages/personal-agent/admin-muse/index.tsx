@@ -45,7 +45,7 @@ export default function AdminMUSEV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/personal-agent/admin-muse-v2', { query: { role } });
+        const resp = await get<Result>('/personal-agent/admin-muse-v2', { query: { role } });
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

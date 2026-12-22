@@ -24,7 +24,7 @@ export default function PediatricCarePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pediatric-care");
+        const resp = await get<Resp>("/pediatric-care");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

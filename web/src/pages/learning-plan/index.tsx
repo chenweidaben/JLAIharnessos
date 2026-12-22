@@ -33,7 +33,7 @@ export default function LearningPlanPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Plan>("/api/v1/learning-plan?handoverId=pkg-zhang-li");
+        const resp = await get<Plan>("/learning-plan?handoverId=pkg-zhang-li");
         if (!cancelled) setPlan(resp);
       } finally {
         if (!cancelled) setLoading(false);

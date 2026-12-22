@@ -34,7 +34,7 @@ export default function DrgAnalysisPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/drg-analysis");
+        const resp = await get<Result>("/drg-analysis");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

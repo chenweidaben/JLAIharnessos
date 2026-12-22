@@ -23,7 +23,7 @@ export default function ClinicalNutritionV5Page() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/clinical-nutrition-v5/report");
+        const resp = await get<Result>("/clinical-nutrition-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -105,7 +105,7 @@ export default function EmergencyAssistantPanel(props: EmergencyAssistantPanelPr
     setLoading(true);
     setError(null);
     try {
-      const view = await get<EmergencyTriageAssistantView>('/api/v1/assistant/emergency', {
+      const view = await get<EmergencyTriageAssistantView>('/assistant/emergency', {
         patientId,
         level: String(level),
       });

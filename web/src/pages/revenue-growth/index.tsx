@@ -24,7 +24,7 @@ export default function RevenueGrowthPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/revenue-growth");
+        const resp = await get<Resp>("/revenue-growth");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

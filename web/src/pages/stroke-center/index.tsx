@@ -24,7 +24,7 @@ export default function StrokeCenterPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/stroke-center");
+        const resp = await get<Resp>("/stroke-center");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

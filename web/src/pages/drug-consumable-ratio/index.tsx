@@ -24,7 +24,7 @@ export default function DrugConsumableRatioPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/drug-consumable-ratio");
+        const resp = await get<Resp>("/drug-consumable-ratio");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

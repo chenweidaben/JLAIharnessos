@@ -26,7 +26,7 @@ export default function ExperienceGraphPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/experience-graph");
+        const resp = await get<Result>("/experience-graph");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

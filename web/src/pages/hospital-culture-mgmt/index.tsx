@@ -24,7 +24,7 @@ export default function HospitalCultureMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/hospital-culture-mgmt");
+        const resp = await get<Resp>("/hospital-culture-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

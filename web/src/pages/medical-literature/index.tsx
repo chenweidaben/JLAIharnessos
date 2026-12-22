@@ -29,7 +29,7 @@ export default function MedicalLiteraturePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-literature");
+        const resp = await get<Resp>("/medical-literature");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

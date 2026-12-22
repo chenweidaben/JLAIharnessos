@@ -24,7 +24,7 @@ export default function DataGovernanceStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/data-governance-stats");
+        const resp = await get<Resp>("/data-governance-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

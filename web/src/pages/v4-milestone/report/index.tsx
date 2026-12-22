@@ -44,7 +44,7 @@ export default function V4MilestonePage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/v4-milestone/report");
+        const resp = await get<Result>("/v4-milestone/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

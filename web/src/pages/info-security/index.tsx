@@ -24,7 +24,7 @@ export default function InfoSecurityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/info-security");
+        const resp = await get<Resp>("/info-security");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

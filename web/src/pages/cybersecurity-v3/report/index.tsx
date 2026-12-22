@@ -42,7 +42,7 @@ export default function CybersecurityV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/cybersecurity-v3/report");
+        const resp = await get<Result>("/cybersecurity-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

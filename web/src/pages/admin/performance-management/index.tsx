@@ -43,7 +43,7 @@ export default function PerformanceManagementPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/performance-management/report');
+        const resp = await get<Result>('/admin/performance-management/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

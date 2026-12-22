@@ -24,7 +24,7 @@ export default function NursingSafetyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-safety");
+        const resp = await get<Resp>("/nursing-safety");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -99,8 +99,8 @@ export default function MedicalCaseGraphPage() {
     void (async () => {
       try {
         const [nodesResp, edgesResp] = await Promise.all([
-          get<{ nodes: GraphNode[] }>('/api/v1/medical-case-graph/nodes'),
-          get<{ edges: GraphEdge[] }>('/api/v1/medical-case-graph/edges'),
+          get<{ nodes: GraphNode[] }>('/medical-case-graph/nodes'),
+          get<{ edges: GraphEdge[] }>('/medical-case-graph/edges'),
         ]);
         if (!cancelled) {
           setNodes(nodesResp.nodes ?? []);
@@ -132,7 +132,7 @@ export default function MedicalCaseGraphPage() {
     const name = searchName.trim();
     if (!name) return;
     try {
-      const resp = await get<EntityDetail>(`/api/v1/medical-case-graph/entity/${encodeURIComponent(name)}`);
+      const resp = await get<EntityDetail>(`/medical-case-graph/entity/${encodeURIComponent(name)}`);
       setEntityDetail(resp);
       if (!resp.found) message.warning(resp.message ?? '未找到该实体');
     } catch {
@@ -151,7 +151,7 @@ export default function MedicalCaseGraphPage() {
     }
     setPathsLoading(true);
     try {
-      const resp = await get<{ paths: PathSegment[][] }>('/api/v1/medical-case-graph/paths', {
+      const resp = await get<{ paths: PathSegment[][] }>('/medical-case-graph/paths', {
         from: fromId,
         to: toId,
       });

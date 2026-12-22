@@ -28,7 +28,7 @@ export default function QualityGatePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Dashboard>("/api/v1/quality-gate");
+        const resp = await get<Dashboard>("/quality-gate");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

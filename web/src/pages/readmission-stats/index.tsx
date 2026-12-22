@@ -28,7 +28,7 @@ export default function ReadmissionStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/readmission-stats");
+        const resp = await get<Resp>("/readmission-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

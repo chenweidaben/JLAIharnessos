@@ -25,7 +25,7 @@ export default function InsuranceReportPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/insurance-report");
+        const resp = await get<Result>("/insurance-report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

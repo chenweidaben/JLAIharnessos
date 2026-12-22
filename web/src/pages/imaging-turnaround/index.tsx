@@ -24,7 +24,7 @@ export default function ImagingTurnaroundPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/imaging-turnaround");
+        const resp = await get<Resp>("/imaging-turnaround");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

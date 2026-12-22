@@ -24,7 +24,7 @@ export default function ClinicalPathwayStatsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/clinical-pathway-stats");
+        const resp = await get<Resp>("/clinical-pathway-stats");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

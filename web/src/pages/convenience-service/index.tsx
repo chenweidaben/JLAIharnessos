@@ -24,7 +24,7 @@ export default function ConvenienceServicePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/convenience-service");
+        const resp = await get<Resp>("/convenience-service");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

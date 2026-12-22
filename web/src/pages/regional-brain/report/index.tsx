@@ -42,7 +42,7 @@ export default function RegionalBrainPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/regional-brain/report");
+        const resp = await get<Result>("/regional-brain/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

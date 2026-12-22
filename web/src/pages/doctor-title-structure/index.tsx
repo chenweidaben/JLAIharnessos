@@ -25,7 +25,7 @@ export default function DoctorTitleStructurePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/doctor-title-structure");
+        const resp = await get<Resp>("/doctor-title-structure");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

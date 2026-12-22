@@ -24,7 +24,7 @@ export default function ResearchPlatformMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/research-platform-mgmt");
+        const resp = await get<Resp>("/research-platform-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

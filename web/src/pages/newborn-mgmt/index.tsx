@@ -24,7 +24,7 @@ export default function NewbornMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/newborn-mgmt");
+        const resp = await get<Resp>("/newborn-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

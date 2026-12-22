@@ -24,7 +24,7 @@ export default function LabQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/lab-quality");
+        const resp = await get<Resp>("/lab-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

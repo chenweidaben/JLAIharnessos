@@ -118,7 +118,7 @@ export default function AIBrainRealtimePage() {
 
   const fetchBrain = useCallback(async () => {
     try {
-      const res = await get<BrainResponse>('/api/v1/ai-brain/realtime');
+      const res = await get<BrainResponse>('/ai-brain/realtime');
       setData(res);
       setError('');
     } catch (e) {

@@ -25,7 +25,7 @@ export default function MuseValuePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-value");
+        const resp = await get<Result>("/muse-value");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

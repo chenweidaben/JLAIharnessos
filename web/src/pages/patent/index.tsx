@@ -24,7 +24,7 @@ export default function PatentPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patent");
+        const resp = await get<Resp>("/patent");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

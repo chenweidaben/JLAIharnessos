@@ -24,7 +24,7 @@ export default function MedicalWasteMgmtQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/medical-waste-mgmt-quality");
+        const resp = await get<Resp>("/medical-waste-mgmt-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

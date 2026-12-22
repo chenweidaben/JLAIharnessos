@@ -31,7 +31,7 @@ export default function AdminMuseUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/admin-muse-usage?adminId=a1");
+        const resp = await get<Resp>("/admin-muse-usage?adminId=a1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -33,7 +33,7 @@ export default function ReviewQueuePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Exp[]>("/api/v1/review-queue?dept=cardio");
+        const resp = await get<Exp[]>("/review-queue?dept=cardio");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

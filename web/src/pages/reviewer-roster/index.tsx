@@ -25,7 +25,7 @@ export default function ReviewerRosterPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Entry[]>("/api/v1/reviewer-roster");
+        const resp = await get<Entry[]>("/reviewer-roster");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -23,7 +23,7 @@ export default function GroupQAV5Page() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/group-qa-v5/report");
+        const resp = await get<Result>("/group-qa-v5/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

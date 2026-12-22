@@ -24,7 +24,7 @@ export default function EnergyConsumptionPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/energy-consumption");
+        const resp = await get<Resp>("/energy-consumption");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

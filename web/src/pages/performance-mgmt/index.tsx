@@ -24,7 +24,7 @@ export default function PerformanceMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/performance-mgmt");
+        const resp = await get<Resp>("/performance-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

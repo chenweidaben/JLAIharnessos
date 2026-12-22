@@ -26,7 +26,7 @@ export default function TrendForecastPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<TrendReport[]>("/api/v1/trend-forecast");
+        const resp = await get<TrendReport[]>("/trend-forecast");
         if (!cancelled) setList(resp);
       } finally {
         if (!cancelled) setLoading(false);

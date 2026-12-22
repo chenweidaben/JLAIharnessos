@@ -47,7 +47,7 @@ export default function DataSecurityPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/data-security/report');
+        const resp = await get<Result>('/admin/data-security/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function PriceMonitorPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/price-monitor");
+        const resp = await get<Resp>("/price-monitor");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function BloodTransfusionDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/blood-transfusion-detail");
+        const resp = await get<Resp>("/blood-transfusion-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

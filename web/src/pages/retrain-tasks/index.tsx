@@ -38,7 +38,7 @@ export default function RetrainTasksPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<RetrainResp>("/api/v1/retrain-tasks");
+        const resp = await get<RetrainResp>("/retrain-tasks");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

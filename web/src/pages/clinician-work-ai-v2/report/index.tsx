@@ -42,7 +42,7 @@ export default function ClinicianWorkAIV2Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/clinician-work-ai-v2/report");
+        const resp = await get<Result>("/clinician-work-ai-v2/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

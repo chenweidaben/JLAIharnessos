@@ -24,7 +24,7 @@ export default function RagTuningPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/rag-tuning/hit-rate");
+        const resp = await get<Result>("/rag-tuning/hit-rate");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -67,7 +67,7 @@ export default function NurseScheduleOptimizePage() {
           staffName: name,
           consecutiveNights: i % 4 === 3 ? 3 : 0,
         }));
-      const resp = await post<Plan>('/api/v1/scheduling/optimize', {
+      const resp = await post<Plan>('/scheduling/optimize', {
         body: { dept, date, staffList, patientCount },
       });
       setPlan(resp);

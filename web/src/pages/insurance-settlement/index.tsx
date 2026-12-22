@@ -24,7 +24,7 @@ export default function InsuranceSettlementPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/insurance-settlement");
+        const resp = await get<Resp>("/insurance-settlement");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

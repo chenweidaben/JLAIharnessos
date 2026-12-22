@@ -30,7 +30,7 @@ export default function SopUsagePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/sop-usage");
+        const resp = await get<Resp>("/sop-usage");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

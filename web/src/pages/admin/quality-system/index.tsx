@@ -48,7 +48,7 @@ export default function QualitySystemPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/quality-system/report');
+        const resp = await get<Result>('/admin/quality-system/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

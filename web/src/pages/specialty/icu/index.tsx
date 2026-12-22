@@ -44,7 +44,7 @@ export default function ICUPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/specialty/icu/report');
+        const resp = await get<Result>('/specialty/icu/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

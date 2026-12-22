@@ -24,7 +24,7 @@ export default function MrqQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/mrq-quality");
+        const resp = await get<Resp>("/mrq-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

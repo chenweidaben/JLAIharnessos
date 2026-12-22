@@ -43,7 +43,7 @@ export default function EmergencyV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/emergency/report-v3');
+        const resp = await get<Result>('/emergency/report-v3');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -48,7 +48,7 @@ export default function RationalDrugUsePage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/drug/rational/report');
+        const resp = await get<Result>('/drug/rational/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

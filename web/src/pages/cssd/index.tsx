@@ -24,7 +24,7 @@ export default function CssdPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/cssd");
+        const resp = await get<Resp>("/cssd");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

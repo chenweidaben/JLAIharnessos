@@ -24,7 +24,7 @@ export default function EmergencySeverityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/emergency-severity");
+        const resp = await get<Resp>("/emergency-severity");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

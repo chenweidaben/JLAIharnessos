@@ -24,7 +24,7 @@ export default function TrainingPlanPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/training-plan");
+        const resp = await get<Resp>("/training-plan");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

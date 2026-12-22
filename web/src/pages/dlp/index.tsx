@@ -25,7 +25,7 @@ export default function DlpPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/dlp");
+        const resp = await get<Result>("/dlp");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

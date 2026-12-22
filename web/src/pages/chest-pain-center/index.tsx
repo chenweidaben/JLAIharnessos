@@ -24,7 +24,7 @@ export default function ChestPainCenterPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/chest-pain-center");
+        const resp = await get<Resp>("/chest-pain-center");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

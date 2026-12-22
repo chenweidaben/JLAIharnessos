@@ -24,7 +24,7 @@ export default function HospitalAccreditationMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/hospital-accreditation-mgmt");
+        const resp = await get<Resp>("/hospital-accreditation-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

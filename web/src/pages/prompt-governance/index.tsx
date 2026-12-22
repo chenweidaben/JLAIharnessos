@@ -25,7 +25,7 @@ export default function PromptGovernancePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/prompt-governance");
+        const resp = await get<Result>("/prompt-governance");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

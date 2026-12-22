@@ -28,7 +28,7 @@ export default function NursingHandoverPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-handover?patientId=p1");
+        const resp = await get<Resp>("/nursing-handover?patientId=p1");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

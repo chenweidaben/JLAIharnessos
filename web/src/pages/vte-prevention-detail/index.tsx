@@ -24,7 +24,7 @@ export default function VtePreventionDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/vte-prevention-detail");
+        const resp = await get<Resp>("/vte-prevention-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

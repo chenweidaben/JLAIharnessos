@@ -30,7 +30,7 @@ export default function BloodInventoryPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/blood-inventory");
+        const resp = await get<Resp>("/blood-inventory");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

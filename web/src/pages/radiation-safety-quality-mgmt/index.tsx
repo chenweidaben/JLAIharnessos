@@ -24,7 +24,7 @@ export default function RadiationSafetyQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/radiation-safety-quality-mgmt");
+        const resp = await get<Resp>("/radiation-safety-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

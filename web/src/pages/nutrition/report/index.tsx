@@ -44,7 +44,7 @@ export default function NutritionReportPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/nutrition/report');
+        const resp = await get<Result>('/nutrition/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

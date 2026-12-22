@@ -24,7 +24,7 @@ export default function EndoscopyQualityMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/endoscopy-quality-mgmt");
+        const resp = await get<Resp>("/endoscopy-quality-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

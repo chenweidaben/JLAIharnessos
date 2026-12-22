@@ -24,7 +24,7 @@ export default function NursingServiceDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-service-detail");
+        const resp = await get<Resp>("/nursing-service-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

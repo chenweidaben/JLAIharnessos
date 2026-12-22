@@ -24,7 +24,7 @@ export default function PatientFlowPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-flow");
+        const resp = await get<Resp>("/patient-flow");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

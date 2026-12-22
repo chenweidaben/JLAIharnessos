@@ -30,7 +30,7 @@ export default function QuarterlyReviewPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/quarterly-review?quarter=2026-Q3");
+        const resp = await get<Resp>("/quarterly-review?quarter=2026-Q3");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

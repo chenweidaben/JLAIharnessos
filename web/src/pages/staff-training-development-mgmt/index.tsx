@@ -24,7 +24,7 @@ export default function StaffTrainingDevelopmentMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/staff-training-development-mgmt");
+        const resp = await get<Resp>("/staff-training-development-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

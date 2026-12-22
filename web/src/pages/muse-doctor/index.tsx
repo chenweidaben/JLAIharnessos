@@ -26,7 +26,7 @@ export default function MuseDoctorPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-doctor");
+        const resp = await get<Result>("/muse-doctor");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

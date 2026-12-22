@@ -34,7 +34,7 @@ export default function PatientSatisfactionSurveyPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-satisfaction-survey");
+        const resp = await get<Resp>("/patient-satisfaction-survey");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

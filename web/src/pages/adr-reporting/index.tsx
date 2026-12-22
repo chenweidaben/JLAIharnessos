@@ -24,7 +24,7 @@ export default function AdrReportingPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/adr-reporting");
+        const resp = await get<Resp>("/adr-reporting");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

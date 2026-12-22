@@ -24,7 +24,7 @@ export default function NursingRecordQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/nursing-record-quality");
+        const resp = await get<Resp>("/nursing-record-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

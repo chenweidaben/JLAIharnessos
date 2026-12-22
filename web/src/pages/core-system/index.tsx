@@ -24,7 +24,7 @@ export default function CoreSystemPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/core-system");
+        const resp = await get<Resp>("/core-system");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

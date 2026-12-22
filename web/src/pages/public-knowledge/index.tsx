@@ -33,7 +33,7 @@ export default function PublicKnowledgePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<DeptGroup[]>("/api/v1/public-knowledge");
+        const resp = await get<DeptGroup[]>("/public-knowledge");
         if (!cancelled) setGroups(resp);
       } finally {
         if (!cancelled) setLoading(false);

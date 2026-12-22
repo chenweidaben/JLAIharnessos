@@ -45,7 +45,7 @@ export default function PerformanceStressPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/admin/performance/stress-test');
+        const resp = await get<Result>('/admin/performance/stress-test');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

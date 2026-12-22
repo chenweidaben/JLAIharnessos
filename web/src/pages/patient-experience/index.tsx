@@ -24,7 +24,7 @@ export default function PatientExperiencePage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-experience");
+        const resp = await get<Resp>("/patient-experience");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

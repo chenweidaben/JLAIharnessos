@@ -41,7 +41,7 @@ export default function DiffusionGraphPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/diffusion-graph");
+        const resp = await get<Resp>("/diffusion-graph");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

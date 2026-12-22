@@ -24,7 +24,7 @@ export default function EmergencyDrillMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/emergency-drill-mgmt");
+        const resp = await get<Resp>("/emergency-drill-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

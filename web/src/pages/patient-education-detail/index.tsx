@@ -24,7 +24,7 @@ export default function PatientEducationDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/patient-education-detail");
+        const resp = await get<Resp>("/patient-education-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

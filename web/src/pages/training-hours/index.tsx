@@ -23,7 +23,7 @@ export default function TrainingHoursPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/training-hours");
+        const resp = await get<Resp>("/training-hours");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

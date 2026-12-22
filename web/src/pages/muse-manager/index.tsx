@@ -24,7 +24,7 @@ export default function MuseManagerPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Result>("/api/v1/muse-manager");
+        const resp = await get<Result>("/muse-manager");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

@@ -24,7 +24,7 @@ export default function ResearchAchievementTransformMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/research-achievement-transform-mgmt");
+        const resp = await get<Resp>("/research-achievement-transform-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

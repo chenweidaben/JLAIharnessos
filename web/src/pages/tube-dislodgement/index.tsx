@@ -24,7 +24,7 @@ export default function TubeDislodgementPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/tube-dislodgement");
+        const resp = await get<Resp>("/tube-dislodgement");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

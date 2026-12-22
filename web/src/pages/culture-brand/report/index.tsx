@@ -46,7 +46,7 @@ export default function CultureBrandPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/culture-brand/report');
+        const resp = await get<Result>('/culture-brand/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

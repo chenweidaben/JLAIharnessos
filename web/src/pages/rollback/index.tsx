@@ -25,7 +25,7 @@ export default function RollbackPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Report>("/api/v1/rollback-report");
+        const resp = await get<Report>("/rollback-report");
         if (!cancelled) setReport(resp);
       } finally {
         if (!cancelled) setLoading(false);

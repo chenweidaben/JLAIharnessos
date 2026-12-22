@@ -24,7 +24,7 @@ export default function ChildHealthMgmtPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/child-health-mgmt");
+        const resp = await get<Resp>("/child-health-mgmt");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

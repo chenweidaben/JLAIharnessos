@@ -46,7 +46,7 @@ export default function AnesthesiaPage() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>('/api/v1/anesthesia/report');
+        const resp = await get<Result>('/anesthesia/report');
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

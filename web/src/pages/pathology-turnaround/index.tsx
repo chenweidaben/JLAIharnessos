@@ -24,7 +24,7 @@ export default function PathologyTurnaroundPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/pathology-turnaround");
+        const resp = await get<Resp>("/pathology-turnaround");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

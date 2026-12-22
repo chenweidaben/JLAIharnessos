@@ -39,7 +39,7 @@ export default function DeanCommandCenterPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/dean-command-center");
+        const resp = await get<Resp>("/dean-command-center");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

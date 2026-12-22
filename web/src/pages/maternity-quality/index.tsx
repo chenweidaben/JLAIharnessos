@@ -24,7 +24,7 @@ export default function MaternityQualityPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/maternity-quality");
+        const resp = await get<Resp>("/maternity-quality");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

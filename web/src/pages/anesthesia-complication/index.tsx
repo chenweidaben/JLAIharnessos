@@ -23,7 +23,7 @@ export default function AnesthesiaComplicationPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/anesthesia-complication");
+        const resp = await get<Resp>("/anesthesia-complication");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

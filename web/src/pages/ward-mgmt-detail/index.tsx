@@ -24,7 +24,7 @@ export default function WardMgmtDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/ward-mgmt-detail");
+        const resp = await get<Resp>("/ward-mgmt-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

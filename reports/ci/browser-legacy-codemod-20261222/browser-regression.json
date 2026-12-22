@@ -1,0 +1,68 @@
+{
+  "schema": "jianlan.browser-legacy-codemod-regression/v1",
+  "generatedAt": "2026-12-22T20:0x+08:00",
+  "purpose": "证明历史前缀字面量收敛（legacyApiPrefixCodemod）后，抽样页面经单一实现 apiPath/请求层仍能真实访问 BFF 既有 /api/v1 端点",
+  "environment": {
+    "build": "vite build（bun x vite build）退出码 0，产物 dist/，构建耗时 3m20s",
+    "serving": "vite preview --port 5173 --strictPort（生产构建静态产物，非 dev server）",
+    "bff": "bun BFF @ http://127.0.0.1:8080（DEMO_MODE=1、DATABASE_URL 空、AUDIT_STORE=memory、上游 HIS/EMR/LIS/PACS/LLM/REDIS 全空）",
+    "proxy": "preview 继承 server.proxy：/api -> 127.0.0.1:8080 路径透传",
+    "auth": "登录页『演示角色 → 管理员』走真实 POST /api/v1/auth/demo-login（200），landing /dashboard",
+    "browser": "内置浏览器（browser-operator / gcu.createBrowserTab）"
+  },
+  "devServerAbandoned": {
+    "reason": "dev 5173 下 #root innerHTML 恒 0、window.$RefreshReg$ undefined、tab.dev.logs() 恒空；已排除 Service Worker（getRegistrations 为空）、CacheStorage（keys 为空）、模块可达性（/@react-refresh 200 且 117548B、/src/main.tsx 200）",
+    "decision": "改走生产构建 + preview 取证，dev 路径不再作为证据来源"
+  },
+  "pages": [
+    {
+      "route": "/academic-exchange",
+      "source": "web/src/pages/academic-exchange/index.tsx（改后写法 get<Resp>(\"/academic-exchange\")）",
+      "pathnameActual": "/academic-exchange",
+      "mainContent": "学术交流 主办学术会议次数 5 发表论文数 30 学术任职人数 20",
+      "mainTextLen": 34,
+      "errorAlerts": 0,
+      "bffCalls": [
+        "GET /api/v1/academic-exchange 200 3ms [trc_mxyni634_axjao1]",
+        "GET /api/v1/academic-exchange 200 2ms [trc_mxyni654_cnxyos]"
+      ]
+    },
+    {
+      "route": "/exec-dashboard",
+      "source": "web/src/pages/exec-dashboard/index.tsx（改后写法 get<Summary>(\"/exec-dashboard\")、get<KpiRow[]>(\"/exec-dashboard/kpis\")、get(\"/exec-dashboard/rank\")）",
+      "pathnameActual": "/exec-dashboard",
+      "mainContent": "院长驾驶舱 八宫格·达成率·科室排名 KPI总数 8 达标数 4 平均达成率 100.4% … 科室排名 #1 心内科 绩效 92 #2 骨科 绩效 88 #3 消化内科 绩效 85 #4 妇产科 绩效 79",
+      "mainTextLen": 231,
+      "errorAlerts": 0,
+      "bffCalls": [
+        "GET /api/v1/exec-dashboard 200 2ms [trc_mxynkavn_6mnnzw]",
+        "GET /api/v1/exec-dashboard/kpis 200 3ms [trc_mxynkay6_yxrek3]",
+        "GET /api/v1/exec-dashboard/rank 200 5ms [trc_mxynkay9_imzhd5]",
+        "（StrictMode 二次挂载同三路径各再来一轮 200 6/2/2ms）"
+      ]
+    },
+    {
+      "route": "/medical-case-graph",
+      "source": "web/src/pages/medical-case-graph/index.tsx（改后写法 get<{nodes}>(’/medical-case-graph/nodes’) 与 edges 同理）",
+      "pathnameActual": "/medical-case-graph",
+      "mainContent": "医案智图 · 病历知识图谱 实体关系网络 · 路径推理 · 实体详情（脱敏演示数据） 知识图谱画布 患者 症状 诊断 检查 药物 … 张** 2型糖尿病 高血压 冠心病 慢性阻塞性肺疾病 二甲双胍 甘精胰岛素 氨氯地平 阿托伐他汀",
+      "mainTextLen": 434,
+      "errorAlerts": 0,
+      "bffCalls": [
+        "GET /api/v1/medical-case-graph/nodes 200 2ms [trc_mxynkg6h_k8n9oc]",
+        "GET /api/v1/medical-case-graph/edges 200 3ms [trc_mxynkg6k_cm6ke2]",
+        "（StrictMode 二次挂载同两路径再来一轮 200 1/2ms）"
+      ]
+    }
+  ],
+  "negativeControl": {
+    "beforeLogin": [
+      "GET /api/v1/exec-dashboard 401 2ms [trc_mxyng5hk_edid6w]",
+      "GET /api/v1/exec-dashboard/kpis 401 3ms [trc_mxyng5jk_sh0vfh]",
+      "GET /api/v1/exec-dashboard/rank 401 2ms [trc_mxyng5jo_sdbiui]"
+    ],
+    "meaning": "同一路径在未登录态被判 401，说明 200 是真实鉴权后取数，而非前端本地兜底数据"
+  },
+  "conclusion": "三页（五个端点路径）均以改后相对路径命中 BFF 既有 /api/v1 端点并返回 200，页面渲染出后端字段值；未出现 ant-alert-error / ant-message-error",
+  "notCovered": "未做全站逐页浏览；本轮抽样为三页，非全量页面回归"
+}

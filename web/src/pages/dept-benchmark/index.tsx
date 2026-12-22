@@ -33,7 +33,7 @@ export default function DeptBenchmarkPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/dept-benchmark");
+        const resp = await get<Resp>("/dept-benchmark");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

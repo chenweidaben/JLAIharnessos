@@ -24,7 +24,7 @@ export default function InpatientMgmtDetailPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/inpatient-mgmt-detail");
+        const resp = await get<Resp>("/inpatient-mgmt-detail");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);

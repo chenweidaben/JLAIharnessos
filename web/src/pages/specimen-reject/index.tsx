@@ -22,7 +22,7 @@ export default function SpecimenRejectPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const resp = await get<Resp>("/api/v1/specimen-reject");
+        const resp = await get<Resp>("/specimen-reject");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);
