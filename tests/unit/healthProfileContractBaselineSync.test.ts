@@ -22,7 +22,7 @@ import { afterAll, describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import {
   ARTIFACT_PATHS,
@@ -205,7 +205,16 @@ describe('S42-C1 契约产物随生成器同批提交（提交图机检）', () 
   it('G) 非 git 目录 → exit 1（不得静默绿）', () => {
     const root = mkdtempSync(join(tmpdir(), 'jl-baseline-sync-nogit-'));
     tempDirs.push(root);
-    const run = runSync(root, ['--range=HEAD~1..HEAD']);
+    // 夹具自证「真的不在任何仓里」：git 会向上发现祖先 .git，若 %TEMP% 之上残留了空仓（历史调试遗留），
+    // 本例会退化成「范围左端解析失败」而非「不是 git 仓库」。用 GIT_CEILING_DIRECTORIES 封顶，
+    // 断言不变（仍要求 fail-closed exit 1 + 该原因），只是不让宿主环境把夹具性质改掉。
+    const run = runSync(root, ['--range=HEAD~1..HEAD'], { GIT_CEILING_DIRECTORIES: dirname(root) });
+    const probe = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...(process.env as Record<string, string>), GIT_CEILING_DIRECTORIES: dirname(root) },
+    });
+    expect(`${probe.stdout}`.trim()).not.toBe('true');
     expect(run.status).toBe(1);
     expect(run.err).toContain('不是 git 仓库');
   });

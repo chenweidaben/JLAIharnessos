@@ -89,7 +89,14 @@ jobs:
     timeout-minutes: 20
     needs: typecheck
     steps:
+      # r81/S62 第 5 批（P2）：本作业内的前置门禁要读**提交图**，默认浅克隆（depth=1）读不到历史：
+      #  - GATE_STEPS 第 9 条 `healthProfileContractBaselineSync.ts` 按 BASE_SHA..HEAD 判「契约产物是否随生成器同批」，
+      #    浅克隆下区间取不全 → fail-closed 直接红（不是真缺陷，是历史缺失造成的假红）；
+      #  - evidence 门禁的 classifyHeadGap 依赖 `git log --name-only` 列差值文件，取不全即退 `unknown` 从严。
+      # 故显式 fetch-depth: 0（全历史）。代价是检出略慢；收益是这些判据在 CI 里判的是代码事实，而不是克隆深度。
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}

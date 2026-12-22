@@ -16,15 +16,17 @@
 
 import { describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   EVIDENCE_SCHEMA,
   classifyHeadGap,
   evaluateFuzzEvidence,
   readEvidenceFile,
+  resolveGapFiles,
   type EvidenceGateContext,
   type FuzzEvidenceReport,
 } from '../../scripts/ci/profileFuzzEvidenceGate.js';
@@ -353,4 +355,74 @@ describe('S62-C3 证据门禁：CLI 入口（临时目录副本，不碰仓内�
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+describe('S62 第 5 批 P2：浅克隆取不全即 unknown（从严语义锁死）', () => {
+  const GIT = process.env.GIT_EXE ?? 'git';
+
+  function git(cwd: string, args: string[]): { status: number | null; out: string } {
+    const res = spawnSync(GIT, args, {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...(process.env as Record<string, string>),
+        GIT_AUTHOR_NAME: 'gate-test',
+        GIT_AUTHOR_EMAIL: 'gate-test@example.invalid',
+        GIT_COMMITTER_NAME: 'gate-test',
+        GIT_COMMITTER_EMAIL: 'gate-test@example.invalid',
+      },
+    });
+    return { status: res.status, out: `${res.stdout ?? ''}${res.stderr ?? ''}` };
+  }
+
+  /**
+   * 为什么必须锁这条：`classifyHeadGap` 只有拿到「差值区间文件清单」才可能降级成 evidence-only（INFO）。
+   * 清单取不到（浅克隆缺历史 / git log 失败）时必须退 `unknown`（从严、照旧告警），
+   * 不能因为「没有文件清单」被误读成「没有代码改动」而静默降级。
+   */
+  it('files 为 null / 空数组一律 unknown（不冒充 evidence-only）', () => {
+    expect(classifyHeadGap(null).kind).toBe('unknown');
+    expect(classifyHeadGap(undefined).kind).toBe('unknown');
+    expect(classifyHeadGap([]).kind).toBe('unknown');
+    expect(classifyHeadGap(null).codePaths).toEqual([]);
+  });
+
+  // 本机进程启动成本高（单次 git ≈ 秒级），本例要连开十余个 git 子进程，超时放宽到 60s；
+  // 断言强度不变，只是不把「机器慢」当成失败。
+  it('浅克隆里 resolveGapFiles 取不到历史 → files=null → classifyHeadGap 判 unknown', () => {
+    const root = mkdtempSync(join(tmpdir(), 'fuzz-gate-shallow-'));
+    try {
+      const origin = join(root, 'origin');
+      const shallow = join(root, 'shallow');
+      mkdirSync(origin, { recursive: true });
+
+      expect(git(origin, ['init', '--quiet']).status).toBe(0);
+      writeFileSync(join(origin, 'a.txt'), 'a', 'utf8');
+      expect(git(origin, ['add', 'a.txt']).status).toBe(0);
+      expect(git(origin, ['commit', '--quiet', '-m', 'first']).status).toBe(0);
+      const firstHead = git(origin, ['rev-parse', 'HEAD']).out.trim();
+      expect(firstHead.length).toBe(40);
+
+      writeFileSync(join(origin, 'b.txt'), 'b', 'utf8');
+      expect(git(origin, ['add', 'b.txt']).status).toBe(0);
+      expect(git(origin, ['commit', '--quiet', '-m', 'second']).status).toBe(0);
+
+      // advance-detect：完整克隆里应能取到「第二个提交改了 b.txt」
+      const fullFiles = resolveGapFiles(origin, firstHead, 'HEAD');
+      expect(fullFiles.files).toEqual(['b.txt']);
+
+      // 浅克隆（depth=1）只有第二个提交，firstHead 不可达 → git log 必须失败（不是空清单）
+      // 注：`--depth` 只对 file:// 传输生效（本地路径直拷会被 git 忽略深度），故用 pathToFileURL 生成 URL。
+      const cloned = git(root, ['clone', '--depth', '1', pathToFileURL(origin).href, shallow]);
+      if (cloned.status !== 0) throw new Error(`浅克隆失败：${cloned.out}`);
+
+      const shallowFiles = resolveGapFiles(shallow, firstHead, 'HEAD');
+      expect(shallowFiles.files).toBeNull();
+      expect(shallowFiles.note).toContain('不可得');
+      // 从严：取不到清单 → unknown，而不是被当成「只动文档」
+      expect(classifyHeadGap(shallowFiles.files).kind).toBe('unknown');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
