@@ -1,0 +1,73 @@
+{
+  "state": "3-timeout-breaker",
+  "title": "超时与熔断四段：单次慢读 503 / 重试换 traceId / 连续失败熔断打开 / 冷却后半开恢复",
+  "rerunOf": "reports/ci/browser-r81/state-3-timeout-breaker.json",
+  "capturedAt": "2026-12-22T15:13:18+08:00",
+  "capturedAtEnd": "2026-12-22T15:14:12+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "browser": {
+    "engine": "built-in browser (bib) / chromium",
+    "url": "http://127.0.0.1:5173/patient-profile/P-SLOW01（3a~3c）→ /patient-profile/P100001（3d）",
+    "viewport": "0x0（不可用，断言走页面内 DOM + 真实 fetch + 日志）"
+  },
+  "topology": {
+    "bff": "bun run src/bff/server.ts @ 8080（DEMO_MODE=1、HEALTH_PROFILE_SOURCE=fhir-gateway、MEDMUSE_PROFILE_PHI_NARROWING=off、PROFILE_READ_BREAKER=on、PROFILE_READ_BREAKER_FAILURES=3、PROFILE_READ_BREAKER_COOLDOWN_MS=8000、PROFILE_READ_TIMEOUT_MS=1200）；进程 bff-c，日志 bff-c.out.log",
+    "mockFhir": "127.0.0.1:18080（P-SLOW01 默认 delay 30000ms，远大于 1200ms 读超时；P100001 delay 0 用于半开探测）",
+    "knobs": "熔断阈值/冷却只通过环境变量覆盖，未改代码常量（FAILURES_DEFAULT=3 与本次显式 3 一致；COOLDOWN_MS_DEFAULT=60000 → 本次显式 8000 仅为缩短演练时长）"
+  },
+  "segments": {
+    "3a_single_slow_read": {
+      "url": "http://127.0.0.1:5173/patient-profile/P-SLOW01",
+      "profileRequest": { "status": 503, "durMs": 1225 },
+      "alertTitle": "画像加载失败",
+      "alertHeadline": "画像服务暂未就绪（503/50300）：请稍后重试，不降级展示缓存或历史数据。",
+      "serverRaw": "画像快照生成失败：画像数据源读取超时",
+      "traceId": "trc_mxyd9qfh_tpg20c",
+      "retryButton": "存在「重 试」",
+      "noCacheFallback": true
+    },
+    "3b_retry_changes_trace": {
+      "action": "页面内真实 DOM 事件点击「重 试」",
+      "profileRequestsBefore": 2,
+      "profileRequestsAfter": 3,
+      "traceIdBefore": "trc_mxyd9qfh_tpg20c",
+      "traceIdAfter": "trc_mxyd9ypc_ciazvw",
+      "statusAfter": 503,
+      "durMsAfter": 1239
+    },
+    "3c_breaker_open": {
+      "trigger": "连续 3 次可用性失败后，冷却窗（8s）内再点「重 试」",
+      "observedRawMessage": "画像快照生成失败：画像读取熔断已打开（连续可用性失败 3 次）：冷却 8s 内不向数据源发起任何请求，冷却结束后半开探测 1 次；请稍后重试",
+      "traceId": "trc_mxydb6ws_bcnl5u",
+      "httpStatusOnScreen": "503（同一 503/50300 壳）",
+      "serverTransportAtThatMoment": { "requests": 4, "timeouts": 4, "responseBytes": 0, "lastErrorCode": "PROFILE_READ_TIMEOUT", "breakerOpen": true, "breakerOpenedAt": "2026-12-22T07:13:18.442Z", "breakerOpenCount": 2, "evidenceBuckets": { "codes": { "timeout": 4 }, "keyCount": 1, "otherCount": 0 } },
+      "serverMetricsAtThatMoment": { "reads": 4, "successes": 0, "failures": 4, "successRate": 0, "lastOutcome": "TIMEOUT", "byReason": { "TIMEOUT": 4, "CONNECTION": 0, "QUERY": 0, "TRUNCATED": 0, "CLOSE": 0, "SOURCE_CLOSED": 0 } }
+    },
+    "3d_half_open_recovery": {
+      "trigger": "冷却 8s 结束后回到正常患者 P100001",
+      "url": "http://127.0.0.1:5173/patient-profile/P100001",
+      "snapshotLine": "患者引用：Patient/P100001 · 快照口径时点：2026-12-22T07:14:11.952Z · 契约版本：v1 · 数据源：fhir-gateway",
+      "dimensionStates": { "人口学": "完整", "诊断": "完整", "用药": "完整", "检验": "完整", "随访": "完整", "风险分层": "完整" },
+      "completeCount": 6,
+      "endpointStatuses": [200, 200, 200, 200],
+      "breakerAfter": { "breakerOpen": false, "breakerOpenedAt": null, "breakerOpenCount": 5, "breakerHalfOpenSuccess": 1 },
+      "domBreakerLines": ["熔断累计打开 5 次", "半开探测成功 1 次"]
+    }
+  },
+  "timingNotes": [
+    "3c 的 8s 冷却窗把「熔断打开」与「半开探测」压得很近：本轮前两次重试恰好落在冷却结束后（表现为又一次 1200ms 读超时，而非 BREAKER_OPEN），第三次在同一页面脚本内连点两次（间隔 2.2s）才稳定捕获到 BREAKER_OPEN 文案；这是演练节奏问题，不是熔断逻辑缺陷——服务端 breakerOpen=true / breakerOpenedAt / breakerOpenCount 与客户端 503 文案同源",
+    "每次 503 都在 transport.timeouts 与 metrics.byReason.TIMEOUT 上各 +1，且 evidenceBuckets.codes.timeout 同步 +1（见 3c 快照 4/4/4）"
+  ],
+  "assertions": {
+    "PASS_3a_503_at_1200ms_budget": true,
+    "PASS_3a_alert_names_timeout_reason": true,
+    "PASS_3a_no_cache_fallback": true,
+    "PASS_3b_retry_issues_new_request_and_new_trace": true,
+    "PASS_3c_breaker_opens_after_3_failures": true,
+    "PASS_3c_message_names_threshold_and_cooldown": true,
+    "PASS_3c_no_provider_call_while_open": true,
+    "PASS_3d_half_open_single_probe_success": true,
+    "PASS_3d_full_recovery_200_and_six_complete": true
+  },
+  "oldBaselineParity": "旧 12-16 基线 3a 为 503/1225ms，本次同为 503/1225ms；3c 文案一致（连续可用性失败 3 次 + 冷却窗内不发起请求 + 半开探测 1 次）；3d 同为半开后四端点 200 且六维完整"
+}

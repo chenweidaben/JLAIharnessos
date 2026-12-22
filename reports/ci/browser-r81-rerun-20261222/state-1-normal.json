@@ -1,0 +1,143 @@
+{
+  "state": "1-normal",
+  "title": "正常有数据：患者标识 / 六维 completeness / 诊断·用药·检验·随访·风险 全部可见（e8e96bbf 重跑）",
+  "rerunOf": "reports/ci/browser-r81/state-1-normal.json（12-16 修复前基线）",
+  "capturedAt": "2026-12-22T15:10:03+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "headNote": "本次为 c0903fe5（fetch 层 /api/v1 版本前缀幂等剥离，12-18 14:43）之后的首次真浏览器复跑，旧 12-16 证据为修复前基线，不可作为当前 HEAD 验收",
+  "browser": {
+    "engine": "built-in browser (bib) / chromium",
+    "url": "http://127.0.0.1:5173/patient-profile/P100001",
+    "viewport": "0x0（BUA 视口不可用：document.body.getBoundingClientRect() 全零，screenshot 报 'BUA page viewport is unavailable'，AX snapshot 报 'AhaBUA snapshot failed: 1'）",
+    "assertBasis": "页面内真实 DOM 文本 + performance.getEntriesByType('resource').responseStatus 真实 HTTP 状态 + 页面内真实 fetch（带真实 Bearer JWT）读同一端点 + BFF/mock 落盘日志；未使用任何 mock 前端数据",
+    "interaction": "登录用页面内真实 DOM 事件（pointerdown/mousedown/pointerup/mouseup/click）触发 AntD「演示角色 → 管理员」按钮，由 app 自身 demoLogin 走 POST /api/v1/auth/demo-login"
+  },
+  "topology": {
+    "web": "vite dev 127.0.0.1:5173（VITE_PROXY_TARGET=http://127.0.0.1:8080，VITE_WS_PROXY_TARGET=ws://127.0.0.1:8080）",
+    "bff": "bun run src/bff/server.ts @ 0.0.0.0:8080（DEMO_MODE=1、AUDIT_STORE=memory、HEALTH_PROFILE_SOURCE=fhir-gateway、MEDMUSE_PROFILE_PHI_NARROWING=off、PROFILE_READ_BREAKER=off、DATABASE_URL=''）",
+    "mockFhir": "scripts/ci/profileBrowserFhirMock.ts @ 127.0.0.1:18080（P100001 正常 Bundle、delay 0）",
+    "auth": "POST /api/v1/auth/demo-login {role:admin} → 真实 HS256 JWT（浏览器实测 status=200，dur=18ms）"
+  },
+  "observations": {
+    "loadError": false,
+    "bodyInnerTextLen": 2703,
+    "mainInnerTextLen": 1868,
+    "authGateBeforeLogin": "未登录访问同一 URL 时 4 端点全部 401（BFF 日志 8 条 401：两次挂载 × 4 端点），登录后同 4 端点 200",
+    "hasSnapshotTitle": true,
+    "snapshotLine": "患者引用：Patient/P100001 · 快照口径时点：2026-12-22T07:09:05.638Z · 契约版本：v1 · 数据源：fhir-gateway",
+    "completeness": {
+      "demographics": "完整",
+      "diagnoses": "完整",
+      "medications": "完整",
+      "labs": "完整",
+      "followups": "完整",
+      "risk": "完整"
+    },
+    "completenessCount": 6,
+    "dimensionsVisible": ["人口学", "诊断", "用药", "检验", "随访", "风险分层"],
+    "content": {
+      "demographics": "出生日期 1977-02-15 / 性别 男 / 年龄 49 岁（服务端按 asOf 计算整年）",
+      "diagnosis": "高血压 / 编码 38341003 / 体系 http://snomed.info/sct / 起病 2024-03-10 / 状态 active",
+      "medication": "氨氯地平 / 编码 387135004 / 状态 active / 开具 2024-03-11",
+      "lab": "肌酐 / 编码 2160-0 / 值 88 umol/L / 时点 2024-03-12T08:30:00Z",
+      "followup": "就诊随访 / 计划时点 2024-03-12T09:00:00Z / 状态 finished",
+      "risk": "分级 中危（medium）/ 分值 —（无定量结果）/ 依据 RiskAssessment:moderate"
+    },
+    "missingReasonCodes": "本快照无缺失原因码。",
+    "transportCard": {
+      "available": true,
+      "domRequests": "请求 4 次",
+      "domHops": "分页跳数 0",
+      "domStatus429": "限流(429) 0",
+      "domStatus5xx": "服务端错误(5xx) 0",
+      "domTimeouts": "超时 0",
+      "domRedirectRejected": "重定向拒绝 0",
+      "domBodyTooLarge": "体积超限 0",
+      "domResponseBytes": "响应字节 5392",
+      "domLastErrorCode": "最近错误码：尚无记录",
+      "evidenceSegmentRendered": false,
+      "reason": "lastOperationOutcomeCode=null 且 evidenceBuckets=null → 证据码段整段不渲染，无 0 占位"
+    },
+    "metricsCard": {
+      "domWindow": "窗口 3/50 次读",
+      "domReads": "近窗读取：3 次（容量 50）",
+      "domSuccessFailure": "成功 3 / 失败 0",
+      "domSuccessRate": "近窗成功率：100.0%",
+      "domLastOutcome": "最近结局：成功",
+      "byReasonAllZero": ["超时 0", "连接失败 0", "查询失败 0", "超限（拒绝截断） 0", "关闭异常 0", "数据源已关闭 0"]
+    },
+    "sourceCard": {
+      "kind": "数据源：FHIR 网关（fhir-gateway）",
+      "configured": "已配置",
+      "servingReads": "正在承载读流量",
+      "writePolicy": "写策略：只读",
+      "limitsLine": "读取护栏：已应用（超时 3000ms / 行数上限 500$）",
+      "baseOrigin": "连接串来源：http://127.0.0.1:18080",
+      "reasonCode": "配置原因码：—（无异常）",
+      "token": "网关令牌：已配置（仅布尔，不回显原文/长度）"
+    },
+    "realDataSourceBanner": "realDataSourceConnected=false 横幅在屏：当前数据源为 fhir-gateway，仅承载结构与契约演示；真实数据源接入方式待拍板",
+    "tagRegistry": "标签目录 registry v1 结构登记 9 条（5 条 reserved 结构预留、1 条 sensitive 敏感待授权），仅结构登记，不做患者级命中计算"
+  },
+  "apiCalls": [
+    { "url": "/api/v1/patient-profile/P100001", "status": 200, "durMs": 25, "transferBytes": 2241, "source": "PerformanceResourceTiming.responseStatus + BFF 日志" },
+    { "url": "/api/v1/patient-profile/metrics", "status": 200, "durMs": 12, "transferBytes": 667 },
+    { "url": "/api/v1/patient-profile/source", "status": 200, "durMs": 14, "transferBytes": 670 },
+    { "url": "/api/v1/patient-profile/transport", "status": 200, "durMs": 16, "transferBytes": 779 }
+  ],
+  "serverCrossCheck": {
+    "method": "页面内真实 fetch（Authorization: Bearer <真实 JWT>）+ AbortSignal.timeout(8000)，与 DOM 同一次采样内完成",
+    "transport": {
+      "httpStatus": 200,
+      "bytes": 479,
+      "window": { "requests": 4, "hops": 0, "status429": 0, "status5xx": 0, "timeouts": 0, "redirectRejected": 0, "bodyTooLarge": 0, "responseBytes": 5392, "lastErrorCode": null, "lastRequestAt": "2026-12-22T07:09:36.869Z" },
+      "breakerOpen": false,
+      "evidenceBuckets": null,
+      "lastOperationOutcomeCode": null
+    },
+    "metrics": {
+      "httpStatus": 200,
+      "bytes": 367,
+      "window": { "windowSize": 50, "reads": 4, "successes": 4, "failures": 0, "successRate": 1, "lastReadAt": "2026-12-22T07:09:36.875Z", "lastOutcome": "OK", "byReasonAllZero": true }
+    },
+    "source": {
+      "httpStatus": 200,
+      "bytes": 370,
+      "data": { "kind": "fhir-gateway", "transport": "http-fhir", "authMode": "bearer-token", "configured": true, "servingReads": true, "timeoutMs": 3000, "maxRows": 500, "limitsEnforced": true, "writePolicy": "read-only", "baseOrigin": "http://127.0.0.1:18080", "tokenPresent": true, "reasonCode": null }
+    },
+    "mockFhirLog": "mock-requests.jsonl 记录 P100001 everything × 2（07:09:05.605Z / 07:09:05.634Z）与 07:09:36 一轮；每请求 1348 字节，4 请求合计 5392 字节与 transport.window.responseBytes 严格相等",
+    "zeroEgress": "全部请求目标为 127.0.0.1（5173/8080/18080），BFF 日志无外部主机"
+  },
+  "lagNote": {
+    "phenomenon": "同一次采样内 transport/metrics 服务端计数（requests=4 / reads=4 / successes=4）比 DOM 卡片（请求 4 次 / 窗口 3/50 / 成功 3）多 1 次读",
+    "explanation": "页面卡片来自本次渲染时点已返回的那一版响应；随后（React 严格模式二次挂载与刷新轮询）发生的在途读已完成，故服务端 JSON 比 DOM 多计 1 次。方向恒为「服务端 ≥ DOM」，非计数器丢失；DOM 与 JSON 各自内部自洽（4 请求 = 5392/1348 字节；3 = 3 成功 + 0 失败；4 = 4 成功 + 0 失败）",
+    "oldBaselineSameShape": "旧 12-16 基线同样是 DOM 3/50 对服务端多计，形态一致"
+  },
+  "assertions": {
+    "PASS_fourEndpoints200": true,
+    "PASS_completenessAllComplete": true,
+    "PASS_contentMatchesContract": true,
+    "PASS_transportNoTimeoutNoHops": true,
+    "PASS_metricsAllSuccess": true,
+    "PASS_noEvidenceSegmentWithoutMissing": true,
+    "PASS_noZeroPlaceholderOnMissingOnes": true,
+    "PASS_authGate401BeforeLogin": true,
+    "PASS_zeroEgressLoopbackOnly": true
+  },
+  "defectsFoundInThisRerun": [
+    {
+      "id": "r81-C1-rerun-F1",
+      "severity": "cosmetic-text",
+      "where": "web/src/components/healthProfile/ProfileSourceTransportCard.tsx:109",
+      "symptom": "页面「读取护栏：已应用（超时 3000ms / 行数上限 500$）」末尾多出一个孤立 `$` 字符",
+      "rootCause": "JSX 文本 `行数上限 {report.maxRows}${report.limitsEnforced ? '' : '；该源零 IO，护栏不落'}` 中 `$` 是模板字面量残留物，被当作普通文本渲染",
+      "impact": "纯文案瑕疵，不影响判定与数据（同一行 3000ms / 500 数值与服务端 source.timeoutMs/maxRows 一致）",
+      "disposition": "本轮登记；按「最严工程规范」应修，但修后 state-1 文案会变，故先完成五态采集（无缺陷干扰的原始证据），再单独小提交修复并补一次 post-fix 复采"
+    }
+  ],
+  "browserCapabilityLimits": [
+    "BUA 视口恒 0x0：screenshot() 不可用；AX 索引 click() 与 tab.url() 报 'AhaBUA snapshot failed: 1'",
+    "可用路径：tab.evaluate 页面内真实 DOM 断言 + 页面内派发真实 DOM 事件（触发 React 真实 handler）+ PerformanceResourceTiming.responseStatus + BFF/mock 落盘日志",
+    "vite 首屏/热更新存在 10–20s 编译期空 innerText，需多次重读并按编译期处理，不判白屏"
+  ]
+}

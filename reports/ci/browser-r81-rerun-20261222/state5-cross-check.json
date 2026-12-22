@@ -1,0 +1,32 @@
+{
+  "state": "5-cross-check",
+  "capturedAt": "2026-12-22T15:17:0x+08:00（与 state-5-evidence.json 同一次采样）",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "bff": "bff-c（PROFILE_READ_BREAKER=on / 3 / 8000ms / PROFILE_READ_TIMEOUT_MS=1200，计数为 state-3 演练累计，未重启）",
+  "threeWay": {
+    "dom": { "requests": 25, "hops": 0, "timeouts": 7, "responseBytes": 24264, "lastErrorCode": "PROFILE_READ_TIMEOUT", "breakerOpenCount": 5, "halfOpenSuccess": 1, "windowReads": 25, "successes": 18, "failures": 7, "successRateText": "72.0%", "evidenceTimeout": 7 },
+    "transport": { "requests": 25, "hops": 0, "timeouts": 7, "responseBytes": 24264, "lastErrorCode": "PROFILE_READ_TIMEOUT", "breakerOpen": false, "breakerOpenCount": 5, "breakerHalfOpenSuccess": 1, "evidenceBucketsTimeout": 7 },
+    "metrics": { "reads": 25, "successes": 18, "failures": 7, "successRate": 0.72, "byReasonTimeout": 7 }
+  },
+  "fieldEqual": {
+    "requests": { "dom": 25, "transport": 25, "equal": true },
+    "hops": { "dom": 0, "transport": 0, "equal": true },
+    "timeouts": { "dom": 7, "transport": 7, "equal": true },
+    "responseBytes": { "dom": 24264, "transport": 24264, "equal": true },
+    "lastErrorCode": { "dom": "PROFILE_READ_TIMEOUT", "transport": "PROFILE_READ_TIMEOUT", "equal": true },
+    "breakerOpenCount": { "dom": 5, "transport": 5, "equal": true },
+    "breakerHalfOpenSuccess": { "dom": 1, "transport": 1, "equal": true },
+    "reads": { "dom": 25, "metrics": 25, "equal": true },
+    "successes": { "dom": 18, "metrics": 18, "equal": true },
+    "failures": { "dom": 7, "metrics": 7, "equal": true },
+    "successRate": { "dom": "72.0%", "metrics": 0.72, "equal": true, "note": "0.72 = 18/25 精确值，DOM 展示 1 位小数" },
+    "timeoutBucket": { "domEvidenceCode": 7, "transportEvidenceBuckets": 7, "metricsByReasonTIMEOUT": 7, "domMetricsTimeout": 7, "equal": true }
+  },
+  "invariants": [
+    "transport.requests === metrics.reads === successes + failures（25 = 18 + 7）",
+    "timeouts === evidenceBuckets.codes.timeout === byReason.TIMEOUT（7 = 7 = 7）",
+    "evidenceBuckets.keyCount = 1（只有 timeout 一个码），otherCount = 0（无未归类溢出）"
+  ],
+  "method": "页面内真实 fetch（Bearer JWT、AbortSignal.timeout 8s）与 DOM 读取在同一次 evaluate 内完成；该挂载路由无 patientRef，不发起画像读 → 采样时无在途读，等号成立",
+  "note": "本文件替代旧目录的 state5-transport.json / state5-metrics.json 两个纯响应体转储：本轮把两端窗口字段直接内联在 state-5-evidence.json 的 transport/metrics 段与本文件 threeWay 段，避免再存一份可能与快照时刻不一致的转储"
+}

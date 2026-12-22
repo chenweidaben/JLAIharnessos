@@ -1,0 +1,57 @@
+{
+  "state": "2-phi-403",
+  "title": "PHI 收窄 step-up-confirm：四端点 403 / data-reason=PERMISSION_DENIED / Alert 可读可重试 / 无堆栈非白屏",
+  "rerunOf": "reports/ci/browser-r81/state-2-phi-403.json",
+  "capturedAt": "2026-12-22T15:11:55+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "browser": {
+    "engine": "built-in browser (bib) / chromium",
+    "url": "http://127.0.0.1:5173/patient-profile/P100001",
+    "viewport": "0x0（不可用，断言走页面内 DOM + 真实 fetch + 日志）"
+  },
+  "topology": {
+    "bff": "bun run src/bff/server.ts @ 8080（DEMO_MODE=1、HEALTH_PROFILE_SOURCE=fhir-gateway、MEDMUSE_PROFILE_PHI_NARROWING=step-up-confirm、PROFILE_READ_BREAKER=off）；进程 bff-b，日志 bff-b.out.log",
+    "mockFhir": "127.0.0.1:18080（未收到任何请求：403 在读前二次确认处拦下，未触达 FHIR）",
+    "web": "vite dev 127.0.0.1:5173",
+    "session": "同一 admin JWT 会话（JWT_SECRET 来自仓库 .env，跨 BFF 重启不失联，因此本态是「已登录但 PHI 未确认」而不是 401）"
+  },
+  "observations": {
+    "loadError": true,
+    "bodyInnerTextLen": 1433,
+    "blankPage": false,
+    "hasStack": false,
+    "alertCount": 4,
+    "alerts": [
+      { "title": "健康信息不可用", "text": "权限不足或会话已失效（patient_profile:read 未授予）：无权查看该患者画像，请确认权限后重试。（服务端原始信息：PHI 收窄拒绝：缺少读前二次确认（票据面未实现前一律拒绝））", "kind": "source 卡" },
+      { "title": "健康信息不可用", "text": "同上（传输卡同源错误面）", "kind": "transport 卡" },
+      { "title": "读路径健康度不可用", "text": "同上（metrics 卡）", "kind": "metrics 卡" },
+      { "title": "画像加载失败", "text": "权限不足或会话已失效（patient_profile:read 未授予）：无权查看该患者画像，请确认权限后重试。 / 服务端/网关原始信息：PHI 收窄拒绝：缺少读前二次确认（票据面未实现前一律拒绝） / traceId：trc_mxyd8ek0_oavu42 / 重 试", "kind": "载荷错误面" }
+    ],
+    "dataReasonAttr": { "selector": "[data-reason]", "value": "PERMISSION_DENIED", "on": "画像加载失败区块" },
+    "retryAffordance": "存在可点击「重 试」按钮（真实 button 元素，文案含全角空格）",
+    "userFacingTextSanitized": "页面不出现 `[step-up-confirm]`、不出现 `40300`、不出现 `127.0.0.1`/`localhost`；服务端 message 原文（含 `[step-up-confirm]` 与 40300）只存在于 HTTP 响应体，未上屏"
+  },
+  "apiCalls": [
+    { "url": "/api/v1/patient-profile/P100001", "status": 403, "durMs": 14, "source": "PerformanceResourceTiming.responseStatus" },
+    { "url": "/api/v1/patient-profile/metrics", "status": 403, "durMs": 15 },
+    { "url": "/api/v1/patient-profile/source", "status": 403, "durMs": 10 },
+    { "url": "/api/v1/patient-profile/transport", "status": 403, "durMs": 10 }
+  ],
+  "abortedRequestNote": "严格模式首轮 effect 的 source/transport 两条请求被 abort（status=0、durMs≈347），BFF 日志无对应 4xx/5xx，mock 无请求",
+  "serverCrossCheck": {
+    "method": "页面内真实 fetch（Bearer JWT）+ AbortSignal.timeout(8000)",
+    "allFour": { "httpStatus": 403, "bytes": 157, "code": 40300, "message": "PHI 收窄拒绝[step-up-confirm]：缺少读前二次确认（票据面未实现前一律拒绝）", "data": null },
+    "traceIds": ["trc_mxyd8n0j_mrmc8k", "trc_mxyd8n0q_2ch0rp", "trc_mxyd8n0v_tbuf4o", "trc_mxyd8n11_2ho0dk"]
+  },
+  "assertions": {
+    "PASS_fourEndpoints403": true,
+    "PASS_dataReasonPermissionDenied": true,
+    "PASS_alertReadableWithRetry": true,
+    "PASS_noStackNotBlank": true,
+    "PASS_noStepUpTagOnScreen": true,
+    "PASS_noCode40300OnScreen": true,
+    "PASS_noLoopbackOnScreen": true,
+    "PASS_noFhirRequestIssued": true
+  },
+  "oldBaselineParity": "旧 12-16 基线 bodyInnerTextLen=1433，本次同为 1433（逐字同构）"
+}

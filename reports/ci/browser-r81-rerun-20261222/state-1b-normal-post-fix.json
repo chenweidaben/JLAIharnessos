@@ -1,0 +1,37 @@
+{
+  "state": "1b-normal-post-fix",
+  "title": "修复 r81-C1-rerun-F1 后的正常态复采：读取护栏行不再出现孤立 `$`",
+  "capturedAt": "2026-12-22T15:18:37+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31 + 工作区改动（web/src/components/healthProfile/ProfileSourceTransportCard.tsx 单行修复，未提交时采集）",
+  "why": "state-1-normal.json 是本轮五态验收的原始读数（含缺陷证据）。修复该文案瑕疵后必须复采一次，证明页面输出已正确，避免「证据里留着带 `$` 的旧文案又宣布修好」",
+  "fix": {
+    "id": "r81-C1-rerun-F1",
+    "file": "web/src/components/healthProfile/ProfileSourceTransportCard.tsx:108-109",
+    "before": "（超时 {report.timeoutMs}ms / 行数上限 {report.maxRows}${report.limitsEnforced ? '' : '；该源零 IO，护栏不落'}）",
+    "after": "（超时 {report.timeoutMs}ms / 行数上限 {report.maxRows}{report.limitsEnforced ? '' : '；该源零 IO，护栏不落'}）",
+    "note": "`$` 是 JSX 文本里的模板字面量残留物，被当作普通字符渲染；只删该字符，不改任何逻辑、数值来源或条件分支"
+  },
+  "browser": {
+    "url": "http://127.0.0.1:5173/patient-profile/P100001",
+    "viewport": "0x0（不可用）",
+    "bff": "bff-d（DEMO_MODE=1、PHI narrowing=off、PROFILE_READ_BREAKER=off、PROFILE_READ_TIMEOUT_MS 未覆盖=默认 3000），日志 bff-d.out.log"
+  },
+  "observations": {
+    "bodyInnerTextLen": 2546,
+    "limitsLine": "读取护栏：已应用（超时 3000ms / 行数上限 500）",
+    "dollarAfterMaxRows": false,
+    "dimensionStates": { "人口学": "完整", "诊断": "完整", "用药": "完整", "检验": "完整", "随访": "完整", "风险分层": "完整" },
+    "snapshotLine": "患者引用：Patient/P100001 · 快照口径时点：2026-12-22T07:18:37.533Z · 契约版本：v1 · 数据源：fhir-gateway",
+    "fourEndpoints": [ { "path": "/api/v1/patient-profile/P100001", "status": 200, "durMs": 67 }, { "path": "/api/v1/patient-profile/metrics", "status": 200, "durMs": 11 }, { "path": "/api/v1/patient-profile/source", "status": 200, "durMs": 16 }, { "path": "/api/v1/patient-profile/transport", "status": 200, "durMs": 25 } ],
+    "serverTransport": { "requests": 2, "hops": 0, "timeouts": 0, "responseBytes": 2696, "lastErrorCode": null },
+    "serverMetricsReads": 2,
+    "sourceLimits": { "timeoutMs": 3000, "maxRows": 500, "limitsEnforced": true },
+    "numbersStillFromServer": "行内 3000ms / 500 与服务端 /source 的 timeoutMs / maxRows 逐值相等，且 limitsEnforced=true 才显示「已应用」——修复未触碰数据来源"
+  },
+  "assertions": {
+    "PASS_noStrayDollar": true,
+    "PASS_numbersMatchServerSource": true,
+    "PASS_sixDimensionsStillComplete": true,
+    "PASS_fourEndpoints200": true
+  }
+}

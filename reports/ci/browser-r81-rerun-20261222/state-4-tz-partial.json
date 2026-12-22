@@ -1,0 +1,81 @@
+{
+  "state": "4-tz-partial",
+  "title": "无时区时间串：诊断维「部分缺失」显式降级为 INVALID_FIELD（不静默空白维）",
+  "rerunOf": "reports/ci/browser-r81/state-4-tz-partial.json",
+  "capturedAt": "2026-12-22T15:10:54+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "browser": {
+    "engine": "built-in browser (bib) / chromium",
+    "url": "http://127.0.0.1:5173/patient-profile/P-TZ001",
+    "viewport": "0x0（不可用，断言走页面内 DOM + 真实 fetch + 日志）"
+  },
+  "topology": {
+    "bff": "bun run src/bff/server.ts @ 8080（DEMO_MODE=1、HEALTH_PROFILE_SOURCE=fhir-gateway、MEDMUSE_PROFILE_PHI_NARROWING=off、PROFILE_READ_BREAKER=off；与 state-1 同一进程 bff-a，日志 reports/ci/browser-r81-rerun-20261222/bff-a.out.log）",
+    "mockFhir": "127.0.0.1:18080（P-TZ001 = onsetDate 缺时区的变异 Bundle）",
+    "web": "vite dev 127.0.0.1:5173"
+  },
+  "observations": {
+    "loadError": false,
+    "bodyInnerTextLen": 2844,
+    "snapshotLine": "患者引用：Patient/P-TZ001 · 快照口径时点：2026-12-22T07:10:44.707Z · 契约版本：v1 · 数据源：fhir-gateway",
+    "dimensionStates": {
+      "人口学": "完整",
+      "诊断": "部分缺失",
+      "用药": "完整",
+      "检验": "完整",
+      "随访": "完整",
+      "风险分层": "完整"
+    },
+    "diagnosisBlock": "高血压 / 编码 38341003 / 体系 http://snomed.info/sct / 状态 active（起病日期整行不渲染，不补值不占位）/ 缺失原因：字段格式无效（INVALID_FIELD）",
+    "missingReasonCodeRow": "诊断：字段格式无效（INVALID_FIELD） · 明细 datetime-without-timezone:onsetDate",
+    "provenanceBlock": {
+      "heading": "字段来源",
+      "note": "仅标注字段可证明的来源口径；无法判定来源的字段不出现在本表，不补值、不写「未知」占位。",
+      "renderedText": "证据桶 / 诊断 / 原因 INVALID_FIELD",
+      "rowCount": 1,
+      "dataSourceClarification": "该区块由前端 profileEvidenceProvenanceView.ts 从 snapshot.missing 派生（source='evidence-bucket'），不是 /transport 的 evidenceBuckets 字段"
+    },
+    "noSilentEmptyDimension": true,
+    "noUnknownPlaceholder": true
+  },
+  "apiCalls": [
+    { "url": "/api/v1/patient-profile/P-TZ001", "status": 200, "durMs": 33 },
+    { "url": "/api/v1/patient-profile/metrics", "status": 200, "durMs": 15 },
+    { "url": "/api/v1/patient-profile/source", "status": 200, "durMs": 17 },
+    { "url": "/api/v1/patient-profile/transport", "status": 200, "durMs": 16 },
+    { "url": "/api/v1/patient-profile/P-TZ001（严格模式二次挂载）", "status": 200, "durMs": 17 },
+    { "url": "/api/v1/patient-profile/metrics（二次挂载）", "status": 200, "durMs": 8 },
+    { "url": "/api/v1/patient-profile/source（二次挂载）", "status": 200, "durMs": 10 },
+    { "url": "/api/v1/patient-profile/transport（二次挂载）", "status": 200, "durMs": 16 }
+  ],
+  "abortedRequestNote": "PerformanceResourceTiming 另有一条 /api/v1/patient-profile/transport status=0 durMs=350：React 严格模式下首轮 effect 的请求被组件卸载时 abort（客户端主动取消，非服务端错误；BFF 日志无对应 4xx/5xx，mock 无多余请求）",
+  "serverCrossCheck": {
+    "method": "页面内真实 fetch（Bearer JWT）+ AbortSignal.timeout(8000)，与 DOM 同一次采样",
+    "transport": {
+      "httpStatus": 200,
+      "bytes": 479,
+      "window": { "requests": 6, "hops": 0, "status429": 0, "status5xx": 0, "timeouts": 0, "redirectRejected": 0, "bodyTooLarge": 0, "responseBytes": 8106, "lastErrorCode": null, "lastRequestAt": "2026-12-22T07:10:44.699Z" },
+      "breakerOpen": false,
+      "lastOperationOutcomeCode": null,
+      "evidenceBuckets": null,
+      "evidenceBucketsNote": "transport 证据桶为 null 属正确：INVALID_FIELD 是数据质量码，不是传输层失败码；页面「证据桶 / 诊断 / 原因 INVALID_FIELD」来自 snapshot.missing 的前端派生视图"
+    },
+    "metrics": {
+      "httpStatus": 200,
+      "bytes": 367,
+      "window": { "windowSize": 50, "reads": 6, "successes": 6, "failures": 0, "successRate": 1, "lastReadAt": "2026-12-22T07:10:44.707Z", "lastOutcome": "OK", "byReasonAllZero": true }
+    },
+    "countsVsState1": "state-1 采样时 transport.requests=4 / metrics.reads=4；本状态时 6 / 6（本次为第 2 名患者，继续用同一 BFF 进程累加，方向与内容一致）",
+    "byteArithmetic": "8106 = 1348 × 6（P100001 与 P-TZ001 每请求 1348 字节），与 transport.window.responseBytes 严格相等"
+  },
+  "assertions": {
+    "PASS_fourEndpoints200": true,
+    "PASS_diagnosisPartialNotFull": true,
+    "PASS_invalidFieldCodeOnScreen": true,
+    "PASS_detailDatetimeWithoutTimezone": true,
+    "PASS_provenanceEvidenceBucketRow": true,
+    "PASS_noSilentEmptyDimension": true,
+    "PASS_noZeroOrUnknownPlaceholder": true,
+    "PASS_otherFiveDimensionsStillComplete": true
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "state": "5-evidence-consistency",
+  "title": "证据桶码三面严格相等：DOM ↔ /transport（requests/timeouts/responseBytes/evidenceBuckets）↔ /metrics（reads/successes/failures/byReason）",
+  "rerunOf": "reports/ci/browser-r81/state-5-evidence.json + state5-cross-check.json",
+  "capturedAt": "2026-12-22T15:17:0x+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "browser": {
+    "engine": "built-in browser (bib) / chromium",
+    "url": "http://127.0.0.1:5173/patient-profile（无 patientRef 的输入页壳，复用同一 ProfileSourceTransportCard + ProfileReadHealthCard，且不发起任何画像读）",
+    "whyThisRoute": "该页与画像页共用同一对卡片组件，但走 PATIENT_REF_MISSING 分支、不触发画像读。这样挂载时取到的是「无在途读」的计数快照，可做到 DOM 与服务端严格逐字段相等；含读的挂载必然出现「DOM 比服务端少最后一次在途读」的时序差（见 lagEvidence）",
+    "viewport": "0x0（不可用，断言走页面内 DOM + 真实 fetch）"
+  },
+  "topology": {
+    "bff": "同一 bff-c 进程（PROFILE_READ_BREAKER=on / FAILURES=3 / COOLDOWN_MS=8000 / PROFILE_READ_TIMEOUT_MS=1200），计数为 state-3 演练累计，未重启",
+    "mockFhir": "127.0.0.1:18080",
+    "web": "vite dev 127.0.0.1:5173"
+  },
+  "strictEquality": {
+    "dom": {
+      "请求次数": 25,
+      "分页跳数": 0,
+      "超时": 7,
+      "响应字节": 24264,
+      "最近错误码": "PROFILE_READ_TIMEOUT",
+      "熔断累计打开": 5,
+      "半开探测成功": 1,
+      "窗口读": "25/50",
+      "成功": 18,
+      "失败": 7,
+      "近窗成功率": "72.0%",
+      "结局码_超时": 7,
+      "证据码行": "timeout 7 次"
+    },
+    "transport": {
+      "httpStatus": 200,
+      "window": { "requests": 25, "hops": 0, "status429": 0, "status5xx": 0, "timeouts": 7, "redirectRejected": 0, "bodyTooLarge": 0, "responseBytes": 24264, "lastErrorCode": "PROFILE_READ_TIMEOUT", "lastRequestAt": "2026-12-22T07:16:32Z（DOM 侧显示 15:16:32；毫秒位未随本次快照留存，未做还原）" },
+      "breakerOpen": false,
+      "breakerOpenedAt": null,
+      "breakerOpenCount": 5,
+      "breakerHalfOpenSuccess": 1,
+      "lastOperationOutcomeCode": null,
+      "evidenceBuckets": { "codes": { "timeout": 7 }, "keyCount": 1, "otherCount": 0 }
+    },
+    "metrics": {
+      "httpStatus": 200,
+      "window": { "windowSize": 50, "reads": 25, "successes": 18, "failures": 7, "successRate": 0.72, "byReason": { "TIMEOUT": 7, "CONNECTION": 0, "QUERY": 0, "TRUNCATED": 0, "CLOSE": 0, "SOURCE_CLOSED": 0 }, "lastOutcome": "OK" }
+    },
+    "equalPairs": [
+      "DOM 请求 25 = transport.requests 25",
+      "DOM 超时 7 = transport.timeouts 7 = evidenceBuckets.codes.timeout 7 = metrics.byReason.TIMEOUT 7 = DOM 结局码超时 7 = DOM 证据码行 timeout 7",
+      "DOM 响应字节 24264 = transport.responseBytes 24264",
+      "DOM 窗口读 25 = metrics.reads 25",
+      "DOM 失败 7 = metrics.failures 7",
+      "DOM 成功 18 = metrics.successes 18",
+      "DOM 成功率 72.0% = metrics.successRate 0.72（18/25）",
+      "DOM 熔断累计 5 = breakerOpenCount 5；DOM 半开成功 1 = breakerHalfOpenSuccess 1",
+      "DOM 最近错误码 PROFILE_READ_TIMEOUT = transport.lastErrorCode 同值"
+    ],
+    "arithmeticInvariants": [
+      "25 请求 = 18 成功 + 7 超时失败（transport.requests = metrics.reads = successes + failures）",
+      "24264 字节 ÷ 25 请求 = 970.56 字节/请求，其中超时请求 responseBytes 计 0（transport.responseBytes 在超时/失败时不累加体积）",
+      "窗口容量 50 未满（25 < 50），successRate=0.72 为 18/25 精确值（非四舍五入凑整）"
+    ],
+    "evidenceBlock": {
+      "exists": true,
+      "testid": "profile-transport-evidence",
+      "rows": [ { "data-testid": "profile-transport-evidence-entry", "data-code": "timeout", "text": "timeout 7 次" } ],
+      "collapseControlsInside": 0,
+      "note": "证据区块无折叠/展开控件（.ant-collapse 与 [aria-expanded] 均为 0），逐条以 data-testid + data-code 暴露，可被机检直接读取"
+    }
+  },
+  "lagEvidence": {
+    "phenomenon": "含画像读的挂载（/patient-profile/<ref>）中，DOM 会稳定比服务端少「最后一次在途读」：实测三次挂载分别为 DOM 12/11 对服务端 13/13、DOM 24/24 对服务端 25/25、DOM 25/25 对服务端 25/25（最后一次因挂载无读而严格相等）",
+    "mechanism": "web/src/pages/patient-profile/index.tsx:65-92：metrics/source/transport 三个计数端点在挂载 effect 中各取一次，页面明确「不做轮询与重算」；而画像读在子组件 effect 中同时发起，且 React 严格模式会二次挂载再发一次读。计数响应先返回时，最后一次读尚未完成 → 表现为 DOM 落后 1 次读",
+    "directionInvariant": "滞后方向恒为「服务端 ≥ DOM」，且只有 reads/requests/successes 会差 1，失败与桶码（timeouts / byReason.TIMEOUT / evidenceBuckets.timeout）在两种情形下都严格一致——桶码是本态要验的口径，总量滞后属已登记的时序现象",
+    "baseline": "旧 12-16 基线同样是「DOM 与服务端可严格相等（10/6）」，说明该等号只在无在途读时成立；本轮改为主动构造无读挂载取得等号，并把这个时序条件写进证据"
+  },
+  "assertions": {
+    "PASS_domEqualsTransportFieldByField": true,
+    "PASS_domEqualsMetricsFieldByField": true,
+    "PASS_bucketCodeTripleEqual": true,
+    "PASS_evidenceRowHasTestidAndCode": true,
+    "PASS_noCollapseControl": true,
+    "PASS_noZeroPlaceholderForAbsentBuckets": true
+  }
+}

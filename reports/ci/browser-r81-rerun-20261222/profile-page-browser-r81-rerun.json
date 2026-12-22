@@ -1,0 +1,56 @@
+{
+  "suite": "profile-page-browser-suite/v1",
+  "rerun": "r81-C1 browser five-state regression on e8e96bbf (post c0903fe5)",
+  "capturedAt": "2026-12-22T15:06–15:18+08:00",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "supersedes": "reports/ci/browser-r81/（12-16 采集，早于 c0903fe5 的 fetch 层版本前缀幂等剥离 → 仅作修复前基线，见该目录 BASELINE-PRE-FIX.md）",
+  "whyRerun": "旧五态证据 mtime 12-16 19:38–19:39 早于 c0903fe5（12-18 14:43），不能作为当前 HEAD 的 C1 验收；本轮在干净树 e8e96bbf 上按同一判据重跑，全部新时间戳、与新目录同一批入库",
+  "topology": {
+    "web": "vite dev 127.0.0.1:5173（VITE_PROXY_TARGET=http://127.0.0.1:8080、VITE_WS_PROXY_TARGET=ws://127.0.0.1:8080、--host 127.0.0.1 --port 5173 --strictPort）",
+    "bff": "bun run src/bff/server.ts @ 0.0.0.0:8080，四段进程：bff-a（常规）→ bff-b（PHI step-up-confirm）→ bff-c（熔断 on/3/8000ms + 读超时 1200ms）→ bff-d（常规，post-fix 复采）",
+    "mockFhir": "scripts/ci/profileBrowserFhirMock.ts @ 127.0.0.1:18080（P100001 正常 / P-TZ001 无时区 / P-SLOW01 delay 30000 / P-EMPTY1 空 Bundle）",
+    "auth": "POST /api/v1/auth/demo-login {role:admin}（页面 UI「演示角色 → 管理员」，真实 DOM 事件触发，浏览器实测 200/18ms）",
+    "isolation": "DATABASE_URL=''（显式空串防 .env 回填）、AUDIT_STORE=memory、WORM 内存后端、Redis/LLM/HIS/EMR/LIS/PACS 配置全部摘除；全部目标为 127.0.0.1"
+  },
+  "browserCapabilityLimits": [
+    "内置浏览器 BUA 视口恒 0x0：document.body.getBoundingClientRect() 全零；screenshot() 报 'BUA page viewport is unavailable'；按 AX index click() 与 tab.url() 报 'AhaBUA snapshot failed: 1'",
+    "可用路径：tab.evaluate 页面内真实 DOM 断言 + 页面内派发真实 DOM 事件（pointerdown/mousedown/pointerup/mouseup/click，触发 React 真实 handler）+ PerformanceResourceTiming.responseStatus 真实 HTTP 状态 + 页面内真实 fetch（Bearer JWT）+ BFF/mock 落盘日志",
+    "vite 首屏/热更新存在 10–20s 编译期空 innerText，需多次重读，按编译期处理不判白屏"
+  ],
+  "files": [
+    { "file": "state-1-normal.json", "state": "1-normal", "verdict": "PASS" },
+    { "file": "state-2-phi-403.json", "state": "2-phi-403", "verdict": "PASS" },
+    { "file": "state-3-timeout-breaker.json", "state": "3-timeout-breaker", "verdict": "PASS" },
+    { "file": "state-4-tz-partial.json", "state": "4-tz-partial", "verdict": "PASS" },
+    { "file": "state-5-evidence.json", "state": "5-evidence-consistency", "verdict": "PASS" },
+    { "file": "state-1b-normal-post-fix.json", "state": "1b-normal-post-fix", "verdict": "PASS", "note": "修复 r81-C1-rerun-F1（孤立 `$`）后的复采" },
+    { "file": "state5-cross-check.json", "state": "5-cross-check", "verdict": "PASS", "note": "三面逐字段对拍；替代旧目录 state5-transport/state5-metrics 两个响应体转储（字段已内联在 state-5-evidence.json）" },
+    { "file": "mock-requests.jsonl", "note": "mock FHIR 逐请求日志（含 listening 行）" },
+    { "file": "bff-a.out.log / bff-b.out.log / bff-c.out.log / bff-d.out.log", "note": "四段 BFF 请求-响应日志，含 401/403/503 与 traceId" },
+    { "file": "mock.out.log / vite.out.log / vite.err.log", "note": "启动与热更新日志" }
+  ],
+  "baselineComparison": {
+    "method": "同判据、新读数：逐态比较「判据是否成立」与「关键数值是否仍一致」，不要求请求总数相同（计数是进程内累加，重启即清零）",
+    "state1": {
+      "same": ["六维 completeness 全「完整」", "诊断 38341003 / 起病 2024-03-10 / active", "用药 387135004 / 2024-03-11", "检验 2160-0 / 88 umol/L / 2024-03-12T08:30:00Z", "随访 就诊随访 / 2024-03-12T09:00:00Z / finished", "风险 中危 medium / RiskAssessment:moderate", "transport 请求 4 次 / hops 0 / 超时 0 / 响应字节 5392", "metrics 窗口 3/50 / 成功 3 / 失败 0 / 100.0%", "无 missing 时证据段整段不渲染"],
+      "diff": "新增发现一处孤立 `$` 文案瑕疵（已在 1b 修复并复采）；其余读数逐项一致"
+    },
+    "state2": { "same": ["四端点 403", "data-reason=PERMISSION_DENIED", "Alert 可读含「重 试」", "无堆栈非白屏", "bodyInnerTextLen=1433", "`[step-up-confirm]`/40300/loopback 均未上屏"], "diff": "无" },
+    "state3": { "same": ["3a 503 / 1225ms + 「画像数据源读取超时」", "3b 重试后请求 2→3 且 traceId 变更", "3c 熔断文案（连续可用性失败 3 次 + 冷却窗内不发请求 + 半开探测 1 次）", "3d 冷却后半开恢复：四端点 200、六维完整"], "diff": "本轮把 8s 冷却压得更紧，前两次重试落在冷却结束后的半开探测上（表现为再次 1200ms 超时），第三次连点才稳定取到 BREAKER_OPEN 文案；属演练节奏，非逻辑差异（服务端 breakerOpen/openedAt/openCount 与客户端文案同源）" },
+    "state4": { "same": ["诊断维「部分缺失」", "缺项行「诊断：字段格式无效（INVALID_FIELD） · 明细 datetime-without-timezone:onsetDate」", "字段来源卡「证据桶 / 诊断 / 原因 INVALID_FIELD」", "其余五维完整、无静默空白维"], "diff": "本轮额外核实该「证据桶」行来自 snapshot.missing 的前端派生视图，而 /transport 的 evidenceBuckets 为 null 属正确（INVALID_FIELD 是数据质量码，不是传输失败码）" },
+    "state5": { "same": ["DOM ↔ /transport ↔ /metrics 三面同值", "证据区块无折叠控件、逐条 data-testid + data-code", "桶码 timeout 三面相等"], "diff": "旧基线在 10 请求 / 6 超时上相等；本轮在 25 请求 / 7 超时上相等。为拿到严格等号，本轮改在「无 patientRef 的输入页壳」挂载（同一对卡片组件、不发起画像读），把「只在无在途读时等号成立」这一机理写进了证据" }
+  },
+  "defectsFoundThisRound": [
+    {
+      "id": "r81-C1-rerun-F1",
+      "severity": "cosmetic-text",
+      "file": "web/src/components/healthProfile/ProfileSourceTransportCard.tsx:109",
+      "summary": "「行数上限 500$」多一个孤立 `$`（JSX 模板字面量残留）",
+      "status": "已修（只删该字符），并在 state-1b 复采验证 `行数上限 500`"
+    }
+  ],
+  "stillOpen": [
+    "C1 五态验收本轮闭环；C1 剩余同类缺陷（report-v2 / patient-profile-v3 的 `/api/v1` 双前缀）仍登记未修，属其他页面范围",
+    "`profileFailureFromError` 把任意 404 归 NO_ENTRIES 的口径仍待拍板"
+  ]
+}

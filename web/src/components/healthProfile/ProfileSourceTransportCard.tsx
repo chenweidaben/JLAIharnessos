@@ -106,7 +106,8 @@ function SourceSegment({ result }: { result: ProfileSourceLoadResult }) {
           读取护栏：
           <Text strong>{report.limitsEnforced ? '已应用' : '未应用'}</Text>
           <Text type="secondary">
-            （超时 {report.timeoutMs}ms / 行数上限 {report.maxRows}${report.limitsEnforced ? '' : '；该源零 IO，护栏不落'}）
+            （超时 {report.timeoutMs}ms / 行数上限 {report.maxRows}
+            {report.limitsEnforced ? '' : '；该源零 IO，护栏不落'}）
           </Text>
         </Text>
       </Space>
