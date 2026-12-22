@@ -1,0 +1,11 @@
+{
+  "schema": "audit-watch/v1",
+  "generatedAt": "2026-12-18T06:42:28.846Z",
+  "head": "a347eb1092410c5ae716566e8756812bb74674ca",
+  "branch": "consult-agent-m86",
+  "target": "postgres://***@127.0.0.1:5433/jlmedaios",
+  "psqlBin": "C:\\postgres\\pgsql\\bin\\psql.exe",
+  "baselineSeq": null,
+  "baselineOk": false,
+  "baselineDetail": "无法执行 psql：psql: ����: ���ӵ�\"127.0.0.1\"�ϵķ��������˿�5433ʧ�ܣ�Connection refused (0x0000274D/10061)\r\n\tIs the server running on that host and accepting TCP/IP connections?\r\n"
+}
