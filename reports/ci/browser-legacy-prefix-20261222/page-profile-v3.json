@@ -1,0 +1,35 @@
+{
+  "schema": "profile-page-browser-state@1",
+  "state": "normal-after-fix",
+  "routePath": "/patient-profile-v3/report",
+  "componentFile": "web/src/pages/patient-profile-v3/report/index.tsx",
+  "capturedAtCst": "2026-12-22 17:09 CST",
+  "requestLiteralAfterFix": "/patient-profile-v3/report",
+  "requestLiteralBeforeFix": "/api/v1/patient-profile-v3/report",
+  "observations": {
+    "locationPathname": "/patient-profile-v3/report",
+    "heading": "患者画像 V3",
+    "statistics": [
+      { "title": "画像患者数", "value": "100,000" },
+      { "title": "高血压", "value": "20,000" },
+      { "title": "高风险", "value": "5,000" },
+      { "title": "满意度", "value": "90%" }
+    ],
+    "tableRows": 4,
+    "emptyOrErrorText": false
+  },
+  "resourceEntries": [
+    { "name": "http://127.0.0.1:5173/src/pages/patient-profile-v3/report/index.tsx", "startTimeMs": 1919, "durationMs": 19 },
+    { "name": "http://127.0.0.1:5173/api/v1/patient-profile-v3/report", "startTimeMs": 2970, "durationMs": 13 },
+    { "name": "http://127.0.0.1:5173/api/v1/patient-profile-v3/report", "startTimeMs": 3040, "durationMs": 6 }
+  ],
+  "doublePrefixCount": 0,
+  "serverCrossCheck": [
+    { "log": "GET http://127.0.0.1:8080/api/v1/patient-profile-v3/report 200 8ms", "traceId": "trc_mxyhgi6z_6k8mc5" },
+    { "log": "GET http://127.0.0.1:8080/api/v1/patient-profile-v3/report 200 1ms", "traceId": "trc_mxyhgi8y_ohz3en" }
+  ],
+  "notes": [
+    "同一 URL 出现两次是 dev 下 React StrictMode 双挂载，生产构建只发一次",
+    "该页走 axios 层（@/services/request）而非 fetch 层（@/api/client），是本次「两套请求层规则收敛为单一实现」的动因之一"
+  ]
+}

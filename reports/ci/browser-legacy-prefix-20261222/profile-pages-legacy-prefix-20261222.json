@@ -1,0 +1,118 @@
+{
+  "schema": "profile-pages-legacy-prefix-browser@1",
+  "capturedAt": "2026-12-22T09:10:16.880Z",
+  "capturedAtCst": "2026-12-22 17:10 CST",
+  "scope": "S62-C4：report-v2 与 patient-profile-v3 两页的真浏览器回归（修复后）",
+  "repository": {
+    "root": "D:\\jianlan-repos\\JLAIharnessos",
+    "branch": "consult-agent-m86",
+    "head": "02d6887c329d69583e5c2ef847f970dbf0a2cfac",
+    "treeState": "dirty",
+    "dirtyNote": "工作区含本次 P0 修复（api/apiPath.ts 新增、client.ts/request.ts 改引用、两页字面量改资源路径、三份测试新增），HEAD 仍为 02d6887c"
+  },
+  "topology": {
+    "bff": {
+      "cmd": "bun run src/bff/server.ts",
+      "port": 8080,
+      "env": "DATABASE_URL='' NODE_ENV=development DEMO_MODE=1 AUDIT_STORE=memory MEDMUSE_PROFILE_ACCESS_LOG=off，REDIS/LLM/HIS/EMR/LIS/PACS 全部置空",
+      "startupLog": "[jianlan-bff] starting nodeEnv=development DEMO_MODE=ON (内存演示数据，不连 PG)",
+      "state": "内存演示态，零 PG 连接（audit backfill total=0）"
+    },
+    "vite": {
+      "cmd": "bun x vite --host 127.0.0.1 --port 5173 --strictPort",
+      "port": 5173,
+      "proxy": "VITE_PROXY_TARGET=http://127.0.0.1:8080, VITE_WS_PROXY_TARGET=ws://127.0.0.1:8080",
+      "readyMs": 975
+    },
+    "browser": {
+      "browserId": "bib",
+      "viewport": "0x0",
+      "capabilityLimit": "视口 0x0 ⇒ screenshot / AX 点击 / tab.url() 不可用；交互改在页面内派发真实 pointer+mouse 事件，读取改 tab.evaluate",
+      "login": "登录页「演示角色」页签 → 「管理员」按钮（app 自身 demoLogin → POST /api/v1/auth/demo-login），落地 /dashboard，localStorage jianlan:auth_tokens 存在"
+    }
+  },
+  "pages": [
+    {
+      "id": "report-v2",
+      "routePath": "/patient-profile/report-v2",
+      "file": "page-report-v2.json"
+    },
+    {
+      "id": "profile-v3",
+      "routePath": "/patient-profile-v3/report",
+      "file": "page-profile-v3.json"
+    }
+  ],
+  "counterProof": {
+    "note": "同一浏览器会话内对双前缀路径发真实 fetch（不带 Bearer），证明该判据可分辨且双前缀确实不存在对应路由",
+    "results": [
+      {
+        "url": "/api/v1/api/v1/patient-profile/report-v2",
+        "status": 404,
+        "bytes": 116,
+        "body": "{\"code\":40400,\"message\":\"路由不存在：\",\"data\":null,...}",
+        "traceId": "trc_mxyhgmk7_iy9ji5"
+      },
+      {
+        "url": "/api/v1/api/v1/patient-profile-v3/report",
+        "status": 404,
+        "bytes": 116,
+        "body": "{\"code\":40400,\"message\":\"路由不存在：\",\"data\":null,...}",
+        "traceId": "trc_mxyhgmki_u59ec7"
+      }
+    ]
+  },
+  "serverCrossCheck": {
+    "source": "bff.out.log 访问日志（18 行）",
+    "singlePrefixHits": [
+      "GET /api/v1/patient-profile/report-v2 200 3ms [trc_mxyhg4hs_5d36dp]",
+      "GET /api/v1/patient-profile/report-v2 200 1ms [trc_mxyhg4jv_ct2j6g]",
+      "GET /api/v1/patient-profile-v3/report 200 8ms [trc_mxyhgi6z_6k8mc5]",
+      "GET /api/v1/patient-profile-v3/report 200 1ms [trc_mxyhgi8y_ohz3en]"
+    ],
+    "unauthenticatedProbe": "GET /api/v1/patient-profile/report-v2 401 0ms [trc_mxyhg91s_n8hwj7]（页面内裸 fetch 未带 Bearer，证明路由存在且需鉴权）",
+    "doublePrefixHits": 2,
+    "doublePrefixNote": "两条 404 均来自本轮刻意的反证探测，非页面行为"
+  },
+  "assertions": [
+    {
+      "id": "A1",
+      "claim": "两页真实请求路径均为单前缀 /api/v1/<resource>",
+      "evidence": "performance.getEntriesByType('resource') 逐条 URL + BFF 访问日志 200",
+      "pass": true
+    },
+    {
+      "id": "A2",
+      "claim": "两页均无 /api/v1/api/v1 双前缀请求",
+      "evidence": "页面 resource 列表中 doublePrefix 计数为 0；BFF 日志中仅反证探测出现双前缀",
+      "pass": true
+    },
+    {
+      "id": "A3",
+      "claim": "两页在有数据时正常渲染（非白屏、非空态）",
+      "evidence": "report-v2 四张统计卡（500,000 / 3,000 / 100,000 / 500）+ 表格 3 行；v3 四张统计卡（100,000 / 20,000 / 5,000 / 90%）+ 表格 4 行；均无 ant-alert 错误条、无「暂无/加载失败/出错了」",
+      "pass": true
+    },
+    {
+      "id": "A4",
+      "claim": "双前缀路径确实不存在（判据可分辨）",
+      "evidence": "反证 fetch 两条均 404 code=40400「路由不存在」",
+      "pass": true
+    }
+  ],
+  "knownGaps": [
+    "每页在 dev 下观察到同一 URL 两次请求（React StrictMode 双挂载），生产构建只发一次；该现象与双前缀无关，已按事实记录未做美化",
+    "两页为懒加载报表页，本次只取「正常数据态」；空态/异常态不在本次判据内（属既有页面行为，本轮未改动）",
+    "浏览器视口 0x0，无法提供截图证据；替代判据为页面内 DOM 读数 + 资源清单 + 服务端访问日志三方对拍"
+  ],
+  "files": [
+    "profile-pages-legacy-prefix-20261222.json",
+    "page-report-v2.json",
+    "page-profile-v3.json",
+    "RUNLOG.md",
+    "bff.out.log",
+    "bff.err.log",
+    "vite.out.log",
+    "vite.err.log"
+  ]
+}

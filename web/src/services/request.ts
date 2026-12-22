@@ -14,6 +14,7 @@
 import axios, { type AxiosError, type AxiosRequestConfig, type AxiosResponse } from 'axios';
 
 import { ApiErrorCode, type ApiResponse, type RequestOptions } from '@/types/api';
+import { normalizeApiPath } from '@/api/apiPath';
 import { tokenStorage } from '@/utils/auth';
 import { getCsrfToken } from '@/utils/cookie';
 import { env } from '@/utils/config';
@@ -70,11 +71,12 @@ const instance = axios.create({
 });
 
 instance.interceptors.request.use((config) => {
-  // v5.0试点扩展（M188白屏修复）：历史页面误把完整路径 '/api/v1/xxx' 传给 get()，
-  // 与 baseURL '/api/v1' 拼接后变成 '/api/v1/api/v1/xxx' → 404 白屏。
-  // 在此统一剥离重复前缀，避免逐页改动；绝对 URL（http/https）与无 baseURL 场景不动。
-  if (config.url && !/^https?:\/\//i.test(config.url)) {
-    config.url = config.url.replace(/^\/api\/v1(?=\/|$)/, '');
+  // 版本前缀幂等剥离：历史页面把完整路径 '/api/v1/xxx' 传给 get()，与 baseURL（默认
+  // '/api/v1'）拼接后变成 '/api/v1/api/v1/xxx' → 404 白屏。
+  // 规则收敛在唯一实现 web/src/api/apiPath.ts（fetch 层 buildUrl 共用同一函数），
+  // 本层不再自写正则，避免两套请求层规则漂移。
+  if (typeof config.url === 'string') {
+    config.url = normalizeApiPath(config.url);
   }
   const token = tokenStorage.getAccessToken();
   if (token) {

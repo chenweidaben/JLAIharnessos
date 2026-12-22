@@ -16,6 +16,7 @@
 import { API_BASE_URL, API_TIMEOUT_MS } from '@/config';
 import { tokenStorage } from '@/utils/auth';
 import { getCsrfToken } from '@/utils/cookie';
+import { normalizeApiPath } from './apiPath';
 
 /** 统一响应信封 */
 export interface ApiResponse<T = unknown> {
@@ -63,25 +64,16 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-/** 版本前缀字面量：与 `config.API_BASE_URL` 的默认值同源，仅用于兼容历史 path */
-const LEGACY_VERSION_PREFIX = '/api/v1';
-
 /**
- * 把调用方传入的 path 规范成「相对于 API base 的资源路径」。
+ * 路径规范化收敛到唯一实现 `web/src/api/apiPath.ts`（fetch 层与 axios 层共用），
+ * 本模块只透传导出，保持既有 `import { normalizeApiPath } from '@/api/client'` 不破。
  *
  * 历史包袱：仓内有大量页面写成 `get('/api/v1/xxx')`（r81/S62 统计 1137 文件 / 1170 处），
  * 而 `buildUrl` 会再拼一层 `API_BASE_URL`（默认 `/api/v1`），真实请求变成
- * `/api/v1/api/v1/xxx` 恒 404。此处做一次幂等剥离，使两种写法都落到单一正确 URL。
- *
- * 对已按新口径书写（只写资源路径）的调用方零影响。
+ * `/api/v1/api/v1/xxx` 恒 404。`normalizeApiPath` 做一次幂等剥离，
+ * 使两种写法都落到单一正确 URL，对已按新口径书写的调用方零影响。
  */
-export function normalizeApiPath(path: string): string {
-  if (path === LEGACY_VERSION_PREFIX) return '/';
-  if (path.startsWith(`${LEGACY_VERSION_PREFIX}/`)) {
-    return path.slice(LEGACY_VERSION_PREFIX.length);
-  }
-  return path;
-}
+export { normalizeApiPath } from './apiPath';
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
   const base = API_BASE_URL.replace(/\/$/, '');

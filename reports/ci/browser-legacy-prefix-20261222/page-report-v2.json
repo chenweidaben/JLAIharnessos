@@ -1,0 +1,37 @@
+{
+  "schema": "profile-page-browser-state@1",
+  "state": "normal-after-fix",
+  "routePath": "/patient-profile/report-v2",
+  "componentFile": "web/src/pages/patient-profile/report-v2/index.tsx",
+  "capturedAtCst": "2026-12-22 17:09 CST",
+  "requestLiteralAfterFix": "/patient-profile/report-v2",
+  "requestLiteralBeforeFix": "/api/v1/patient-profile/report-v2",
+  "observations": {
+    "locationPathname": "/patient-profile/report-v2",
+    "documentTitle": "健澜AI原生医院操作系统OS",
+    "heading": "患者画像与全病程管理 V2 深化",
+    "statistics": [
+      { "title": "画像总数", "value": "500,000" },
+      { "title": "红组（高风险）", "value": "3,000" },
+      { "title": "签约人数", "value": "100,000" },
+      { "title": "30 天再入院", "value": "500" }
+    ],
+    "tableRows": 3,
+    "alertCount": 0,
+    "emptyOrErrorText": false
+  },
+  "resourceEntries": [
+    { "name": "http://127.0.0.1:5173/src/pages/patient-profile/report-v2/index.tsx", "startTimeMs": 1141, "durationMs": 22 },
+    { "name": "http://127.0.0.1:5173/api/v1/patient-profile/report-v2", "startTimeMs": 2274, "durationMs": 9 },
+    { "name": "http://127.0.0.1:5173/api/v1/patient-profile/report-v2", "startTimeMs": 2347, "durationMs": 10 }
+  ],
+  "doublePrefixCount": 0,
+  "serverCrossCheck": [
+    { "log": "GET http://127.0.0.1:8080/api/v1/patient-profile/report-v2 200 3ms", "traceId": "trc_mxyhg4hs_5d36dp" },
+    { "log": "GET http://127.0.0.1:8080/api/v1/patient-profile/report-v2 200 1ms", "traceId": "trc_mxyhg4jv_ct2j6g" }
+  ],
+  "notes": [
+    "同一 URL 出现两次是 dev 下 React StrictMode 双挂载，生产构建只发一次；与双前缀无关",
+    "页面内裸 fetch（不带 Bearer）对同一路径返回 401 code=40100，证明路由存在且需鉴权（trc_mxyhg91s_n8hwj7）"
+  ]
+}

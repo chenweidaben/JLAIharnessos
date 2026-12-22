@@ -46,7 +46,7 @@ export default function PatientProfileV3Page() {
     async function load(): Promise<void> {
       setLoading(true);
       try {
-        const resp = await get<Result>("/api/v1/patient-profile-v3/report");
+        const resp = await get<Result>("/patient-profile-v3/report");
         if (!cancelled) setData(resp);
       } finally {
         if (!cancelled) setLoading(false);
