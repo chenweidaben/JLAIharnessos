@@ -25,13 +25,14 @@
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import {
   ALLOWED_HTTP_STATUSES,
   assessEvidenceCompleteness,
+  assessOutputTarget,
   buildBaseBundle,
   collectUnregisteredCodes,
   classifyBodyShape,
@@ -51,6 +52,8 @@ import {
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 const BFF_ENTRY = join(REPO_ROOT, 'src', 'bff', 'server.ts');
+/** 默认全量证据位（限量跑未显式 --out 时禁止隐式落到此路径） */
+const DEFAULT_OUT_PATH = join(REPO_ROOT, 'reports', 'ci', 'profile-bundle-fuzz-r81.json');
 const BUN_BIN = process.execPath;
 
 const SEED_DEFAULT = 810127;
@@ -99,31 +102,69 @@ function argOf(name: string, fallback: string): string {
 function parseArgs(): {
   readonly seed: number;
   readonly out: string;
+  readonly outExplicit: boolean;
   readonly only: string | null;
   readonly negate: boolean;
   readonly limit: number | null;
   readonly dimension: string | null;
   readonly workers: number;
   readonly nc2Inner: boolean;
+  readonly allowOverwrite: boolean;
 } {
   const seed = Number(argOf('seed', String(SEED_DEFAULT)));
-  const out = argOf('out', join(REPO_ROOT, 'reports', 'ci', 'profile-bundle-fuzz-r81.json'));
+  const outExplicit = process.argv.some((a) => a.startsWith('--out='));
+  const out = argOf('out', DEFAULT_OUT_PATH);
   const only = argOf('only', '');
   const negate = process.argv.includes('--negate');
   const limitRaw = argOf('limit', '');
   const dimension = argOf('dimension', '');
   const workersRaw = Number(argOf('workers', '6'));
   const nc2Inner = process.argv.includes('--nc2-inner');
+  const allowOverwrite = process.argv.includes('--allow-overwrite-partial');
   return {
     seed: Number.isFinite(seed) && seed > 0 ? seed : SEED_DEFAULT,
     out,
+    outExplicit,
     only: only === '' ? null : only,
     negate,
     limit: limitRaw === '' ? null : Number(limitRaw),
     dimension: dimension === '' ? null : dimension,
     workers: Number.isInteger(workersRaw) && workersRaw >= 1 ? Math.min(workersRaw, 8) : 6,
     nc2Inner,
+    allowOverwrite,
   };
+}
+
+/**
+ * 只读目标路径现有证据的 complete 标记（不修改任何已存在的证据文件）。
+ * 无文件 / 解析失败 / 缺 run 段 / run.complete 非布尔 → existingComplete=null，并给一条 warning。
+ */
+function readExistingComplete(outPath: string): {
+  readonly existingComplete: boolean | null;
+  readonly warning: string | null;
+} {
+  const unreadable = (reason: string) => ({
+    existingComplete: null as boolean | null,
+    warning: reason,
+  });
+  try {
+    if (!existsSync(outPath)) return { existingComplete: null, warning: null };
+    const parsed: unknown = JSON.parse(readFileSync(outPath, 'utf8'));
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return unreadable(`现有证据 ${outPath} 解析失败，按 existingComplete=null 处理`);
+    }
+    const run = (parsed as Record<string, unknown>).run;
+    if (typeof run !== 'object' || run === null || Array.isArray(run)) {
+      return unreadable(`现有证据 ${outPath} 缺 run 段，按 existingComplete=null 处理`);
+    }
+    const complete = (run as Record<string, unknown>).complete;
+    if (typeof complete !== 'boolean') {
+      return unreadable(`现有证据 ${outPath} 的 run.complete 非布尔，按 existingComplete=null 处理`);
+    }
+    return { existingComplete: complete, warning: null };
+  } catch {
+    return unreadable(`现有证据 ${outPath} 读取/解析失败，按 existingComplete=null 处理`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -690,6 +731,31 @@ function assembleEvidence(
 
 async function main(): Promise<void> {
   const args = parseArgs();
+
+  // 前置约束（路径级，写文件之前）：在任何 BFF/子进程启动与证据落盘之前先拒绝危险输出目标。
+  // 事后判据（assessEvidenceCompleteness）只能在证据写完后判红；这里把「限量跑不许覆盖全量
+  // 证据位」变成事前拒绝：有任意一条 blocking → 逐条打印并 exit 2；warning 打到 stdout。
+  const existing = readExistingComplete(args.out);
+  const target = assessOutputTarget({
+    outExplicit: args.outExplicit,
+    outPath: args.out,
+    defaultOutPath: DEFAULT_OUT_PATH,
+    limit: args.limit,
+    dimension: args.dimension,
+    only: args.only,
+    existingComplete: existing.existingComplete,
+    allowOverwrite: args.allowOverwrite,
+  });
+  if (existing.warning !== null) process.stdout.write(`[profile-bundle-fuzz] 警告：${existing.warning}\n`);
+  for (const w of target.warnings) process.stdout.write(`[profile-bundle-fuzz] 警告：${w}\n`);
+  if (!target.safe) {
+    // 逐条打印阻断原因；不直接 process.exit，避免 stderr 异步写入被立即截断。
+    // 置 exitCode=2 后 return：事件循环冲刷完流再退出，且不继续启动 BFF/子进程。
+    for (const b of target.blocking) process.stderr.write(`[profile-bundle-fuzz] 拒绝写入：${b}\n`);
+    process.exitCode = 2;
+    return;
+  }
+
   const rssHelper = ensureRssHelper();
 
   const allCases = generateAllCases(args.seed);

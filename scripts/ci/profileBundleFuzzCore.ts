@@ -825,6 +825,101 @@ export function assessEvidenceCompleteness(input: EvidenceCompletenessInput): Ev
   return { complete: problems.length === 0, declaredTotal, targetTotal, actualTotal, perDimension, problems };
 }
 
+// ---------------------------------------------------------------------------
+// 输出目标前置约束（r81/S62 事故复盘：限量跑隐式覆盖全量证据位 → 事前路径级拒绝）
+//
+// 事后判据（assessEvidenceCompleteness）只能在证据写完之后判红，挡不住覆盖本身；
+// 本模块把「限量跑不许隐式落到全量证据位」前移到写文件之前，纯函数、零 IO、可单测。
+// 路径解析、现有证据读取、开关解析都在 runner（profileBundleFuzz.ts），本函数只按入参判定。
+// ---------------------------------------------------------------------------
+
+/** 输出目标判定输入（existingComplete：null = 无文件 / 读取或解析失败） */
+export interface OutputTargetInput {
+  /** 调用方是否显式传了 `--out` */
+  readonly outExplicit: boolean;
+  /** 本次拟写入的输出路径（runner 已解析） */
+  readonly outPath: string;
+  /** 未显式 `--out` 时脚本默认的全量证据位 */
+  readonly defaultOutPath: string;
+  readonly limit: number | null;
+  readonly dimension: string | null;
+  readonly only: string | null;
+  /** 目标路径现有证据是否 `run.complete === true`（null = 无文件 / 解析失败） */
+  readonly existingComplete: boolean | null;
+  /** 调用方显式 `--allow-overwrite-partial`：限量跑覆盖已有全量证据的人工豁免 */
+  readonly allowOverwrite: boolean;
+}
+
+export interface OutputTargetVerdict {
+  /** 无阻断原因即可写；有任意一条 blocking 即拒绝 */
+  readonly safe: boolean;
+  /** 阻断原因（显式字符串，便于人读；非空时 runner 必须 exit 2） */
+  readonly blocking: string[];
+  /** 告警（不阻断；runner 打到 stdout） */
+  readonly warnings: string[];
+}
+
+/** 是否限量跑（`--limit` / `--dimension` / `--only` 任一命中即视为非全量） */
+export function isLimitedRun(input: {
+  readonly limit: number | null;
+  readonly dimension: string | null;
+  readonly only: string | null;
+}): boolean {
+  return input.limit !== null || input.dimension !== null || input.only !== null;
+}
+
+/** 路径段（反斜杠归一为正斜杠，过滤空段） */
+function pathSegments(p: string): string[] {
+  return p
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((s) => s !== '');
+}
+
+/** 路径是否穿越越出仓库根（含 `..` 穿越段）；纯字符串判定，不访问文件系统 */
+function escapesRepoRoot(outPath: string): boolean {
+  return pathSegments(outPath).some((s) => s === '..');
+}
+
+/**
+ * 输出目标前置判定（纯函数，无 IO）：
+ *  1) 限量跑未显式 `--out` → 阻断：禁止隐式落到默认全量证据位；
+ *  2) 限量跑覆盖已有 `complete=true` 全量证据 → 阻断，除非显式 `--allow-overwrite-partial`；
+ *  3) 全量跑替换旧的限量/不自洽证据 → 安全，给一条告警（旧内容须可从 git 历史取回）；
+ *  4) 路径含 `..` 穿越段、越出仓库根 → 阻断。
+ */
+export function assessOutputTarget(input: OutputTargetInput): OutputTargetVerdict {
+  const blocking: string[] = [];
+  const warnings: string[] = [];
+  const limited = isLimitedRun(input);
+
+  // 判据 1：限量跑必须显式 --out，不许隐式落到默认全量证据位
+  if (limited && !input.outExplicit) {
+    blocking.push(
+      `限量跑必须显式 --out，禁止隐式落到默认全量证据位 ${input.defaultOutPath}`,
+    );
+  }
+
+  // 判据 2：限量跑覆盖已有 complete=true 全量证据，需显式 --allow-overwrite-partial
+  if (limited && input.existingComplete === true && !input.allowOverwrite) {
+    blocking.push(
+      `目标路径 ${input.outPath} 已被一份 complete=true 的全量证据占用；限量跑覆盖全量证据需显式 --allow-overwrite-partial`,
+    );
+  }
+
+  // 判据 3：全量跑替换旧的限量/不自洽证据，安全但告警（旧内容须可从 git 历史取回）
+  if (!limited && input.existingComplete === false) {
+    warnings.push(`旧证据将被全量证据替换，旧内容需可从 git 历史取回：${input.outPath}`);
+  }
+
+  // 判据 4：路径穿越越出仓库根
+  if (escapesRepoRoot(input.outPath)) {
+    blocking.push(`输出路径越出仓库根（含 ".." 穿越段）：${input.outPath}`);
+  }
+
+  return { safe: blocking.length === 0, blocking, warnings };
+}
+
 /**
  * 执行四条恒定断言（A 存活/信封形态、B 枚举口径、C 零出网零库连、D 时长内存有界）。
  */
