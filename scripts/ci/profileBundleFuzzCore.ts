@@ -767,6 +767,64 @@ export interface FuzzPolicy {
   readonly maxRssBytes: number;
 }
 
+// ---------------------------------------------------------------------------
+// 证据自洽性（r81/S62 补齐：防「--limit 小样本覆盖全量证据」与「维度声明 ≠ 实跑」）
+// ---------------------------------------------------------------------------
+
+/** 证据自洽性输入：维度声明、逐例记录、摘要总数、是否带 --limit */
+export interface EvidenceCompletenessInput {
+  readonly dimensions: readonly { readonly id: string; readonly count: number }[];
+  readonly cases: readonly { readonly dimension: string }[];
+  readonly summary: { readonly total: number };
+  readonly limit: number | null;
+}
+
+export interface EvidenceCompletenessVerdict {
+  /** 全量模式：实跑数 = 维度声明总和，且每维实跑数 = 声明数 */
+  readonly complete: boolean;
+  readonly declaredTotal: number;
+  readonly targetTotal: number;
+  readonly actualTotal: number;
+  readonly perDimension: readonly { readonly id: string; readonly declared: number; readonly actual: number }[];
+  readonly problems: string[];
+}
+
+/**
+ * 证据自洽性判定（纯函数，无 IO）：
+ *  - 全量模式（limit=null）：cases 数必须等于维度声明总和，且每维实跑数必须等于声明数；
+ *  - 限量模式（limit!=null）：cases 数必须等于 min(limit, 声明总和)，此时**允许**维度不足，
+ *    但证据里必须写明 limit（调用方负责写入 run.limit），不得把限量跑当全量交付。
+ * 任何 summary.total 与 cases 数不一致、出现未登记维度，一律判不自洽。
+ */
+export function assessEvidenceCompleteness(input: EvidenceCompletenessInput): EvidenceCompletenessVerdict {
+  const declaredTotal = input.dimensions.reduce((sum, d) => sum + d.count, 0);
+  const targetTotal = input.limit === null ? declaredTotal : Math.min(input.limit, declaredTotal);
+  const actualTotal = input.cases.length;
+  const actualByDim = new Map<string, number>();
+  for (const c of input.cases) actualByDim.set(c.dimension, (actualByDim.get(c.dimension) ?? 0) + 1);
+  const perDimension = input.dimensions.map((d) => ({ id: d.id, declared: d.count, actual: actualByDim.get(d.id) ?? 0 }));
+
+  const problems: string[] = [];
+  if (actualTotal !== targetTotal) {
+    problems.push(
+      input.limit === null
+        ? `实跑 ${actualTotal} 例 ≠ 全量 ${targetTotal} 例（--limit 未给时不得少跑，小样本不许覆盖全量证据）`
+        : `实跑 ${actualTotal} 例 ≠ min(--limit=${input.limit}, 全量 ${declaredTotal})`,
+    );
+  }
+  if (input.summary.total !== actualTotal) {
+    problems.push(`summary.total=${input.summary.total} 与 cases 实际条数 ${actualTotal} 不一致`);
+  }
+  const unknownDims = [...actualByDim.keys()].filter((id) => !input.dimensions.some((d) => d.id === id));
+  if (unknownDims.length > 0) problems.push(`出现未登记维度：${unknownDims.join('、')}`);
+  if (input.limit === null) {
+    for (const d of perDimension) {
+      if (d.actual !== d.declared) problems.push(`维度 ${d.id} 实跑 ${d.actual} 例 ≠ 声明 ${d.declared} 例`);
+    }
+  }
+  return { complete: problems.length === 0, declaredTotal, targetTotal, actualTotal, perDimension, problems };
+}
+
 /**
  * 执行四条恒定断言（A 存活/信封形态、B 枚举口径、C 零出网零库连、D 时长内存有界）。
  */

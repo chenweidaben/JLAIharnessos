@@ -31,6 +31,7 @@ import { tmpdir } from 'node:os';
 
 import {
   ALLOWED_HTTP_STATUSES,
+  assessEvidenceCompleteness,
   buildBaseBundle,
   collectUnregisteredCodes,
   classifyBodyShape,
@@ -64,8 +65,27 @@ const LOOPBACK = '127.0.0.1';
 const PORT_MIN = 20_000;
 const PORT_MAX = 29_999;
 
-/** 仓内冻结基线（本轮不执行任何 git 变更；head/branch 来自任务起点核对） */
+/** 仓内冻结基线（仅作 fallback；实际 head 由 runGitState() 只读 rev-parse 取真值） */
 const FROZEN_GIT = { head: 'a347eb1092410c5ae716566e8756812bb74674ca', branch: 'consult-agent-m86' } as const;
+
+/**
+ * 只读捕获运行时 git 状态（rev-parse / symbolic-ref，不 add / 不 commit / 不 push / 不 amend）。
+ * 取不到 git 或非仓目录时回落冻结常量并在证据里标明 source，避免证据 head 滞后被误读为当前 HEAD。
+ */
+function runGitState(): { readonly head: string; readonly branch: string; readonly source: string } {
+  try {
+    const head = Bun.spawnSync({ cmd: ['git', '-C', REPO_ROOT, 'rev-parse', 'HEAD'], stdout: 'pipe', stderr: 'pipe' });
+    const branch = Bun.spawnSync({ cmd: ['git', '-C', REPO_ROOT, 'symbolic-ref', '--short', 'HEAD'], stdout: 'pipe', stderr: 'pipe' });
+    const headSha = head.success ? head.stdout.toString().trim() : '';
+    const branchName = branch.success ? branch.stdout.toString().trim() : '';
+    if (/^[0-9a-f]{40}$/.test(headSha)) {
+      return { head: headSha, branch: branchName === '' ? FROZEN_GIT.branch : branchName, source: 'runtime-git-rev-parse' };
+    }
+  } catch {
+    /* 落回冻结常量 */
+  }
+  return { head: FROZEN_GIT.head, branch: FROZEN_GIT.branch, source: 'frozen-constant（rev-parse 不可用）' };
+}
 
 // ---------------------------------------------------------------------------
 // CLI 参数
@@ -570,8 +590,16 @@ function assembleEvidence(
   const maxDurationMs = done.reduce((m, r) => Math.max(m, r.durationMs), 0);
   const peakRssBytes = done.reduce((m, r) => Math.max(m, r.rssPeakBytes ?? 0), 0);
 
+  // 证据自洽性：全量模式必须跑满维度声明总和；限量跑（--limit）不得冒充全量
+  const completeness = assessEvidenceCompleteness({
+    dimensions: DIMENSIONS.map((d) => ({ id: d.id, count: d.count })),
+    cases: done.map((r) => ({ dimension: r.dimension })),
+    summary: { total: done.length },
+    limit: args.limit,
+  });
+
   return {
-    schema: 'profile-bundle-fuzz-r81@1',
+    schema: 'profile-bundle-fuzz-r81@2',
     generatedAt: new Date().toISOString(),
     runner: {
       script: 'scripts/ci/profileBundleFuzz.ts',
@@ -580,7 +608,18 @@ function assembleEvidence(
       repoRoot: REPO_ROOT,
       workers: args.workers,
     },
-    git: { ...FROZEN_GIT, note: '本轮未执行任何 git add/commit/push/amend；head/branch 为任务起点核对值' },
+    run: {
+      limit: args.limit,
+      only: args.only,
+      dimension: args.dimension,
+      declaredTotal: completeness.declaredTotal,
+      targetTotal: completeness.targetTotal,
+      actualTotal: completeness.actualTotal,
+      complete: completeness.complete,
+      perDimension: completeness.perDimension,
+      problems: completeness.problems,
+    },
+    git: { ...runGitState(), note: '本轮未执行任何 git add/commit/push/amend；head/branch 为运行时只读 rev-parse 取值' },
     seed: args.seed,
     policy: {
       maxDurationMs: MAX_DURATION_MS,
@@ -751,12 +790,26 @@ async function main(): Promise<void> {
     readonly crashes: string[];
     readonly startupFailures: unknown[];
   };
+  const run = evidence.run as {
+    readonly complete: boolean;
+    readonly declaredTotal: number;
+    readonly targetTotal: number;
+    readonly actualTotal: number;
+    readonly problems: readonly string[];
+  };
   const allGreen =
     summary.failed === 0 && summary.crashes.length === 0 && summary.startupFailures.length === 0 && nc1.observedRed && nc2.observedRed;
+  // 全量模式（未给 --limit/--only/--dimension）下证据不自洽 = 红：杜绝小样本覆盖全量证据
+  const completenessRed = args.limit === null && args.only === null && args.dimension === null && !run.complete;
   // inner（--nc2-inner --negate）：健康基线被反转判红即退出 1；外层全绿且两组反向对照均判红才退出 0
-  const exitOk = args.nc2Inner ? !baselineRecord.pass : allGreen;
+  const exitOk = args.nc2Inner ? !baselineRecord.pass : allGreen && !completenessRed;
+  if (completenessRed) {
+    process.stderr.write(
+      `[profile-bundle-fuzz] 证据不自洽：实跑 ${run.actualTotal} / 目标 ${run.targetTotal}（声明 ${run.declaredTotal}）｜${run.problems.join('；')}\n`,
+    );
+  }
   process.stdout.write(
-    `[profile-bundle-fuzz] 完成 total=${summary.total} passed=${evidence.summary.passed} failed=${summary.failed} crashes=${summary.crashes.length} nc1Red=${nc1.observedRed} nc2Red=${nc2.observedRed} workers=${args.workers} → ${exitOk ? 'PASS' : 'RED'}\n`,
+    `[profile-bundle-fuzz] 完成 total=${summary.total}/${run.targetTotal} passed=${evidence.summary.passed} failed=${summary.failed} crashes=${summary.crashes.length} nc1Red=${nc1.observedRed} nc2Red=${nc2.observedRed} complete=${run.complete} workers=${args.workers} → ${exitOk ? 'PASS' : 'RED'}\n`,
   );
   process.exit(exitOk ? 0 : 1);
 }
