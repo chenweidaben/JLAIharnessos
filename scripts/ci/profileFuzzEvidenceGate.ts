@@ -14,7 +14,10 @@
  *     十维 `declared` 之和 === `run.declaredTotal`，`run.actualTotal === total`；
  *  5. `externalRequests === 0` 且 `dbConnections === 0`（零出网 / 零院内库）；
  *  6. 新鲜度与归属：证据内 `run.gitHead ?? git.head` + 文件 mtime 与当前 `git rev-parse HEAD`
- *     如实打印；HEAD 不一致只警告，必须列出证据 HEAD / 当前 HEAD / mtime / 差值提交数。
+ *     如实打印；HEAD 不一致时按**差值区间的文件清单分级**：
+ *       - 区间只动了 `reports/**` / `docs/**`（证据自身提交必然产生一个提交）→ INFO 留痕，不告警；
+ *       - 区间动了代码 / 清单不可得 → WARN `EVIDENCE_HEAD_STALE`（仍不判红，但必须重跑 `gate:fuzz`）。
+ *     分级只影响「提示口径」，不影响致命项；见 `docs/ops/adr-0004-fuzz-evidence-head-gap-classification.md`。
  *
  * 退出码：全部通过 0；任一致命项不满足 2；警告不影响退出码。
  *
@@ -46,6 +49,50 @@ export interface EvidenceGateContext {
   headGap: number | null;
   /** 差值提交数的口径说明（祖先 / 分叉 / 不可用） */
   headGapNote: string;
+  /**
+   * 差值区间内被改动过的文件清单（`git log --name-only evidenceHead..currentHead`）。
+   * 取值语义：
+   *  - `null`    → 未提供 / 取不到（保守判为 unknown，照旧告警）
+   *  - `[]`      → 区间内无文件变化（空提交），同样保守判为 unknown
+   *  - 文件列表  → 按 `classifyHeadGap()` 分级
+   */
+  gapFiles?: readonly string[] | null;
+  /** 差值区间文件清单的取数说明（命令失败原因等），仅留痕 */
+  gapFilesNote?: string;
+}
+
+/** HEAD 差值分级：证据是否真的「落后于代码」 */
+export type HeadGapClass =
+  /** 证据 HEAD 与当前 HEAD 一致 */
+  | 'same'
+  /** 区间提交只动了证据/文档（reports/**、docs/**），代码未变 → 不算失效 */
+  | 'evidence-only'
+  /** 区间提交动了代码（非 reports/**、docs/**） → 证据确实落后 */
+  | 'code'
+  /** 文件清单不可得（null / 空 / 命令失败） → 保守按落后处理 */
+  | 'unknown';
+
+/** 允许出现在「证据自身提交」里的路径前缀：只放证据与文档，不放任何可执行代码 */
+const EVIDENCE_ONLY_PREFIXES = ['reports/', 'docs/'] as const;
+
+/**
+ * 纯判定：把 HEAD 差值区间的文件清单分成「只动证据/文档」与「动了代码」两类。
+ *
+ * 为什么要分级：fuzz 全量跑只能在**某个 HEAD 上生成证据**，而证据要进仓就必然产生
+ * 一个**新提交**——于是「证据 HEAD ≠ 当前 HEAD，差 1 个提交」是结构性必然，而不是
+ * 「证据过期」。若一律告警，这个告警永远无法消除，长期会训练出「反正有 WARN」的麻木。
+ * 分级规则保证：**只要区间内有任何代码路径被改动，就照旧告警**；只有区间内全部是
+ * 证据/文档时才降级为 INFO 留痕。
+ */
+export function classifyHeadGap(files: readonly string[] | null | undefined): {
+  kind: HeadGapClass;
+  codePaths: string[];
+} {
+  if (!files || files.length === 0) return { kind: 'unknown', codePaths: [] };
+  const codePaths = files.filter(
+    (file) => !EVIDENCE_ONLY_PREFIXES.some((prefix) => file.startsWith(prefix)),
+  );
+  return codePaths.length === 0 ? { kind: 'evidence-only', codePaths: [] } : { kind: 'code', codePaths };
 }
 
 export interface FuzzEvidenceFacts {
@@ -67,14 +114,20 @@ export interface FuzzEvidenceFacts {
   headMatch: boolean | null;
   headGap: number | null;
   headGapNote: string;
+  /** HEAD 差值分级（same / evidence-only / code / unknown） */
+  headGapClass: HeadGapClass;
+  /** 差值区间内被改动过的代码路径（最多留痕前 5 条） */
+  headGapCodePaths: string[];
   evidenceMtimeIso: string | null;
 }
 
 export interface FuzzEvidenceReport {
-  /** 致命项全部通过才为 true；警告不参与判定 */
+  /** 致命项全部通过才为 true；警告/提示不参与判定 */
   ok: boolean;
   fatal: string[];
   warnings: string[];
+  /** 仅留痕、不影响判定的提示（如「区间只动了证据/文档」） */
+  infos: string[];
   facts: FuzzEvidenceFacts;
 }
 
@@ -117,6 +170,8 @@ function emptyFacts(): FuzzEvidenceFacts {
     headMatch: null,
     headGap: null,
     headGapNote: '',
+    headGapClass: 'unknown',
+    headGapCodePaths: [],
     evidenceMtimeIso: null,
   };
 }
@@ -128,6 +183,7 @@ function emptyFacts(): FuzzEvidenceFacts {
 export function evaluateFuzzEvidence(evidence: unknown, context: EvidenceGateContext): FuzzEvidenceReport {
   const fatal: string[] = [];
   const warnings: string[] = [];
+  const infos: string[] = [];
   const facts = emptyFacts();
 
   facts.evidenceMtimeIso =
@@ -141,7 +197,7 @@ export function evaluateFuzzEvidence(evidence: unknown, context: EvidenceGateCon
   const root = asRecord(evidence);
   if (!root) {
     fatal.push('EVIDENCE_NOT_OBJECT: 证据不是 JSON 对象');
-    return { ok: false, fatal, warnings, facts };
+    return { ok: false, fatal, warnings, infos, facts };
   }
 
   // 1. schema 冻结口径
@@ -282,16 +338,35 @@ export function evaluateFuzzEvidence(evidence: unknown, context: EvidenceGateCon
     warnings.push(`CURRENT_HEAD_UNAVAILABLE: 取不到当前 HEAD，证据 HEAD=${evidenceHead} 无法比对`);
   } else if (evidenceHead !== context.currentHead) {
     facts.headMatch = false;
-    warnings.push(
-      `EVIDENCE_HEAD_STALE: 证据 HEAD=${evidenceHead} ≠ 当前 HEAD=${context.currentHead}｜` +
-        `mtime=${facts.evidenceMtimeIso ?? 'n/a'}｜差值提交数=${context.headGap ?? 'n/a'}` +
-        `（${context.headGapNote}；全量跑不进每次提交门禁，证据落后属设计预期，仅警告）`,
-    );
+    const gapClass = classifyHeadGap(context.gapFiles ?? null);
+    facts.headGapClass = gapClass.kind;
+    facts.headGapCodePaths = gapClass.codePaths.slice(0, 5);
+
+    if (gapClass.kind === 'evidence-only') {
+      // 结构性必然：证据只能在某个 HEAD 上生成，进仓必然多一个提交；
+      // 区间内只动了 reports/** 与 docs/** ⇒ 代码没变，证据不失效，降级为 INFO 留痕。
+      infos.push(
+        `EVIDENCE_HEAD_EVIDENCE_ONLY: 证据 HEAD=${evidenceHead} ≠ 当前 HEAD=${context.currentHead}，` +
+          `但差值区间内只改动了证据/文档（${context.gapFiles?.length ?? 0} 个文件，均在 reports/ 或 docs/ 下），` +
+          `代码未变，证据未失效｜mtime=${facts.evidenceMtimeIso ?? 'n/a'}｜差值提交数=${context.headGap ?? 'n/a'}`,
+      );
+    } else {
+      const detail =
+        gapClass.kind === 'code'
+          ? `区间内改动了代码路径 ${gapClass.codePaths.length} 个（例：${gapClass.codePaths.slice(0, 3).join('、')}）`
+          : `区间文件清单不可得（${context.gapFilesNote ?? 'git log 未提供'}），保守按落后处理`;
+      warnings.push(
+        `EVIDENCE_HEAD_STALE: 证据 HEAD=${evidenceHead} ≠ 当前 HEAD=${context.currentHead}｜` +
+          `mtime=${facts.evidenceMtimeIso ?? 'n/a'}｜差值提交数=${context.headGap ?? 'n/a'}｜${detail}` +
+          `（${context.headGapNote}；全量跑不进每次提交门禁，请用 bun run gate:fuzz 重跑并同批入库）`,
+      );
+    }
   } else {
     facts.headMatch = true;
+    facts.headGapClass = 'same';
   }
 
-  return { ok: fatal.length === 0, fatal, warnings, facts };
+  return { ok: fatal.length === 0, fatal, warnings, infos, facts };
 }
 
 /** 只读解析证据文件（缺文件 / JSON 损坏以 fatal 形式返回，不抛断 CLI） */
@@ -341,6 +416,30 @@ export function resolveHeadGap(
     : { gap: null, note: 'rev-list 计数结果不可解析' };
 }
 
+/** 读取差值区间被改动的文件清单（只读 git log；失败留痕为 null，不中断） */
+export function resolveGapFiles(
+  repoRoot: string,
+  evidenceHead: string,
+  currentHead: string,
+): { files: string[] | null; note: string } {
+  const result = spawnSync('git', ['log', '--name-only', '--pretty=format:', `${evidenceHead}..${currentHead}`], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) {
+    return { files: null, note: `git log --name-only 失败（status=${String(result.status)}），差值文件清单不可得` };
+  }
+  const files = Array.from(
+    new Set(
+      (result.stdout ?? '')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0),
+    ),
+  );
+  return { files, note: files.length === 0 ? '区间内无文件变化（可能为空提交）' : `git log 取到 ${files.length} 个文件` };
+}
+
 function parseArgv(argv: readonly string[]): { evidencePath: string | null } {
   let evidencePath: string | null = null;
   for (const arg of argv) {
@@ -356,23 +455,31 @@ function main(): void {
 
   const { evidence, mtimeMs, readError } = readEvidenceFile(evidencePath);
   const currentHead = resolveCurrentHead(repoRoot);
+
+  /** 从证据里取 HEAD（run.gitHead 优先，回落 git.head） */
+  const evidenceHead = (() => {
+    const record = asRecord(evidence);
+    if (!record) return null;
+    const runRecord = asRecord(record.run);
+    const head = runRecord?.gitHead ?? asRecord(record.git)?.head;
+    return typeof head === 'string' && head.length > 0 ? head : null;
+  })();
+
   const headGap =
-    evidence !== null && typeof evidence === 'object' && currentHead
-      ? (() => {
-          const record = asRecord(evidence);
-          const head =
-            (typeof record?.run === 'object' && record.run !== null
-              ? (record.run as EvidenceRecord).gitHead
-              : null) ?? (record?.git && typeof record.git === 'object' ? (record.git as EvidenceRecord).head : null);
-          return typeof head === 'string' && head ? resolveHeadGap(repoRoot, head, currentHead) : null;
-        })()
-      : null;
+    evidenceHead && currentHead ? resolveHeadGap(repoRoot, evidenceHead, currentHead) : null;
+
+  const gapFiles =
+    evidenceHead && currentHead && headGap?.gap !== null && (headGap?.gap ?? 0) > 0
+      ? resolveGapFiles(repoRoot, evidenceHead, currentHead)
+      : { files: null, note: '差值区间为空或 HEAD 不可比，未取文件清单' };
 
   const context: EvidenceGateContext = {
     currentHead,
     evidenceMtimeMs: mtimeMs,
     headGap: headGap?.gap ?? null,
     headGapNote: headGap?.note ?? '证据 HEAD 缺失或当前 HEAD 不可用，差值未计算',
+    gapFiles: gapFiles.files,
+    gapFilesNote: gapFiles.note,
   };
 
   let report: FuzzEvidenceReport;
@@ -381,6 +488,7 @@ function main(): void {
       ok: false,
       fatal: [`EVIDENCE_UNAVAILABLE: ${readError}`],
       warnings: [],
+      infos: [],
       facts: emptyFacts(),
     };
   } else {
@@ -397,6 +505,7 @@ function main(): void {
   );
   for (const fatal of report.fatal) console.error(`  FATAL ${fatal}`);
   for (const warning of report.warnings) console.log(`  WARN ${warning}`);
+  for (const info of report.infos) console.log(`  INFO ${info}`);
 
   // 结构化 JSON 到 stdout（供编排器 / 简报引用；不含凭据）
   console.log(JSON.stringify({ step: 'profile-fuzz-evidence', ...report }, null, 2));

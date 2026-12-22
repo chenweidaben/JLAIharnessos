@@ -22,6 +22,7 @@ import { join, resolve } from 'node:path';
 
 import {
   EVIDENCE_SCHEMA,
+  classifyHeadGap,
   evaluateFuzzEvidence,
   readEvidenceFile,
   type EvidenceGateContext,
@@ -240,6 +241,67 @@ describe('S62-C3 证据门禁：HEAD 归属（落后只警告，不判红）', (
     expect(report.ok).toBe(true);
     expect(fatalCodes(report)).not.toContain('EVIDENCE_HEAD_MISSING');
     expect(report.warnings.some((w) => w.startsWith('EVIDENCE_HEAD_MISSING'))).toBe(true);
+  });
+});
+
+describe('S62-C4 证据门禁：HEAD 差值按区间文件清单分级（ADR-0004）', () => {
+  function contextWithFiles(files: readonly string[] | null, gap = 1): EvidenceGateContext {
+    return { ...context(HEAD_GREEN, gap), gapFiles: files, gapFilesNote: '单测注入' };
+  }
+
+  it('区间只动 reports/** 与 docs/** → 无 WARN，只留 INFO，且仍为绿', () => {
+    const report = evaluateFuzzEvidence(
+      greenEvidence(HEAD_STALE),
+      contextWithFiles([
+        'reports/ci/profile-bundle-fuzz-r81.json',
+        'docs/ops/pending-decisions-20261222.md',
+        'reports/patrol/patrol-x.md',
+      ]),
+    );
+    expect(report.ok).toBe(true);
+    expect(report.fatal).toEqual([]);
+    expect(report.warnings).toEqual([]);
+    expect(report.infos.some((line) => line.startsWith('EVIDENCE_HEAD_EVIDENCE_ONLY'))).toBe(true);
+    expect(report.facts.headGapClass).toBe('evidence-only');
+    expect(report.facts.headMatch).toBe(false);
+  });
+
+  it('区间动了代码 → 仍有 WARN，并列出代码路径', () => {
+    const report = evaluateFuzzEvidence(
+      greenEvidence(HEAD_STALE),
+      contextWithFiles(['scripts/ci/profileBundleFuzz.ts', 'reports/ci/x.json']),
+    );
+    expect(report.ok).toBe(true);
+    expect(report.facts.headGapClass).toBe('code');
+    expect(report.facts.headGapCodePaths).toEqual(['scripts/ci/profileBundleFuzz.ts']);
+    const text = report.warnings.join('\n');
+    expect(text).toContain('EVIDENCE_HEAD_STALE');
+    expect(text).toContain('scripts/ci/profileBundleFuzz.ts');
+    expect(report.infos).toEqual([]);
+  });
+
+  it('清单不可得（null）→ 保守按落后告警', () => {
+    const report = evaluateFuzzEvidence(greenEvidence(HEAD_STALE), contextWithFiles(null));
+    expect(report.warnings.some((w) => w.startsWith('EVIDENCE_HEAD_STALE'))).toBe(true);
+    expect(report.facts.headGapClass).toBe('unknown');
+  });
+
+  it('空提交（空清单）→ 同样从严告警，不放行', () => {
+    const report = evaluateFuzzEvidence(greenEvidence(HEAD_STALE), contextWithFiles([]));
+    expect(report.warnings.some((w) => w.startsWith('EVIDENCE_HEAD_STALE'))).toBe(true);
+    expect(report.facts.headGapClass).toBe('unknown');
+  });
+
+  it('classifyHeadGap 纯函数：边界判定与代码路径收集', () => {
+    expect(classifyHeadGap(null).kind).toBe('unknown');
+    expect(classifyHeadGap([]).kind).toBe('unknown');
+    expect(classifyHeadGap(['docs/a.md']).kind).toBe('evidence-only');
+    expect(classifyHeadGap(['docs/a.md', 'reports/b.json']).kind).toBe('evidence-only');
+    const mixed = classifyHeadGap(['web/src/api/apiPath.ts', 'docs/a.md', 'tests/unit/x.test.ts']);
+    expect(mixed.kind).toBe('code');
+    expect(mixed.codePaths).toEqual(['web/src/api/apiPath.ts', 'tests/unit/x.test.ts']);
+    // reportsX/ 这类前缀相似但不同目录，必须算代码
+    expect(classifyHeadGap(['reportsX/a.txt']).kind).toBe('code');
   });
 });
 
