@@ -1,0 +1,421 @@
+{
+  "schemaVersion": "gate-all/v1",
+  "generatedAt": "2026-12-22T07:32:34.461Z",
+  "head": "e8e96bbfe319f18955befd006f877725053b4b31",
+  "branch": "consult-agent-m86",
+  "dirty": true,
+  "range": "e8e96bbfe319f18955befd006f877725053b4b31..e8e96bbfe319f18955befd006f877725053b4b31",
+  "partial": false,
+  "keepGoing": false,
+  "steps": [
+    {
+      "id": "typecheck-root",
+      "kind": "toolchain",
+      "name": "根 tsc --noEmit",
+      "run": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 2,
+      "durationMs": 45181.7803,
+      "status": "fail",
+      "inReport": true
+    },
+    {
+      "id": "typecheck-web",
+      "kind": "toolchain",
+      "name": "web tsc --noEmit",
+      "run": "node ../node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-1",
+      "kind": "gate",
+      "name": "权限旁路扫描（authz 单一出口棘轮）",
+      "run": "bun run scripts/ci/authz-bypass-scan.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-2",
+      "kind": "gate",
+      "name": "画像契约文档同源门禁（生成器 --check，漂移即失败）",
+      "run": "bun run scripts/ci/gen-health-profile-contract-doc.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-3",
+      "kind": "gate",
+      "name": "测试库预检（对象存在性 + 迁移文件一致性，只读）",
+      "run": "bun run scripts/ci/check-test-db.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-4",
+      "kind": "gate",
+      "name": "权限旁路扫描（Python 侧，与 TS 同源策略）",
+      "run": "bun run scripts/ci/authz-bypass-scan.ts --only=python",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-5",
+      "kind": "gate",
+      "name": "数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）",
+      "run": "bun run scripts/ci/healthProfileSwitchDrill.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-6",
+      "kind": "gate",
+      "name": "画像事件条数比对固定夹具（进程内，不连库）",
+      "run": "bun run scripts/ci/profileAccessLogCountCheck.ts --fixture",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-7",
+      "kind": "gate",
+      "name": "画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）",
+      "run": "bun run scripts/ci/healthProfileContractCompat.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-8",
+      "kind": "gate",
+      "name": "画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败）",
+      "run": "bun run scripts/ci/healthProfileInvariantSmoke.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-9",
+      "kind": "gate",
+      "name": "画像契约产物随生成器同批（提交图机检，缺生成器即失败）",
+      "run": "bun run scripts/ci/healthProfileContractBaselineSync.ts --range=e8e96bbfe319f18955befd006f877725053b4b31..e8e96bbfe319f18955befd006f877725053b4b31",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-10",
+      "kind": "gate",
+      "name": "画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败）",
+      "run": "bun run scripts/ci/healthProfilePiiScan.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-11",
+      "kind": "gate",
+      "name": "画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败）",
+      "run": "bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-12",
+      "kind": "gate",
+      "name": "画像切换闸执行器（15 场景表 + fail-closed 零装配不变式）",
+      "run": "bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-13",
+      "kind": "gate",
+      "name": "PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码）",
+      "run": "bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-14",
+      "kind": "gate",
+      "name": "环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）",
+      "run": "bun run scripts/ci/envIsolationGuard.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-15",
+      "kind": "gate",
+      "name": "PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败）",
+      "run": "bun run scripts/ci/pgClientTarget.ts --gate",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "gate-16",
+      "kind": "gate",
+      "name": "审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env）",
+      "run": "bun run scripts/ci/auditChainIntegrityGate.ts --gate",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "profile-fuzz-evidence",
+      "kind": "toolchain",
+      "name": "画像 Fuzz 证据门禁（r81 证据自洽 + 零出网零库连 + HEAD 归属，篡改即判红）",
+      "run": "bun run scripts/ci/profileFuzzEvidenceGate.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "lint-baseline",
+      "kind": "toolchain",
+      "name": "lint 基线（1291 error / 511 文件，只许持平或下降）",
+      "run": "node scripts/ci/eslint-gate.mjs",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "unit-full",
+      "kind": "toolchain",
+      "name": "根全量单测（run-unit-tests.mjs）",
+      "run": "node scripts/ci/run-unit-tests.mjs",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "web-vitest-profile",
+      "kind": "toolchain",
+      "name": "前端画像域定向测试（页面级 + 组件级）",
+      "run": "bun x vitest run src/pages/patient-profile src/components/healthProfile",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "pytest",
+      "kind": "toolchain",
+      "name": "Python 单测（services-python；解释器不可用记 blocked:env，不算测试失败）",
+      "run": "bun run scripts/ci/pyPytestStep.ts",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "mvn-compile",
+      "kind": "toolchain",
+      "name": "Java 编译（services-java，15 模块，JDK17）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B compile -DskipTests",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "monolith-compile",
+      "kind": "toolchain",
+      "name": "monolith clean compile（JDK17）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B clean compile -DskipTests -Dmaven.compiler.release=17",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "monolith-test-compile",
+      "kind": "toolchain",
+      "name": "monolith test-compile（JDK17）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B test-compile -DskipTests -Dmaven.compiler.release=17",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "contract-freeze",
+      "kind": "toolchain",
+      "name": "契约冻结（366 行 + 前 177 行指纹 + 基线文件未改）",
+      "run": "bun run scripts/ci/healthProfileContractFreezeCheck.ts --check",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "bench-build",
+      "kind": "toolchain",
+      "name": "构建性能断言（3× 基线）",
+      "run": "bun run scripts/perf/healthProfileBuildBench.ts --assert",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "bench-concurrency",
+      "kind": "toolchain",
+      "name": "并发性能断言（8 配置，3× 基线）",
+      "run": "bun run scripts/perf/healthProfileConcurrencyBench.ts --assert",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "golden",
+      "kind": "toolchain",
+      "name": "golden 评测门禁（P0 阻断）",
+      "run": "bun run eval:golden --dataset evals/golden/clinic-gate-v1.dataset.jsonl --observations evals/golden/clinic-gate-v1.observations.jsonl --baseline evals/golden/clinic-gate-v1.baseline.json",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "skipped",
+      "blockedReason": "fail-fast：前序门禁已红，按策略立即停止",
+      "inReport": true
+    },
+    {
+      "id": "java-monolith-it",
+      "kind": "blocked",
+      "name": "java-monolith-it（集成批次）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B verify -DskipTests=false",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "本机无 JDK21（monolith 集成批次要求 JDK21 运行时），本轮不跑，不得写成通过",
+      "inReport": true
+    },
+    {
+      "id": "monolith-mvn-test",
+      "kind": "blocked",
+      "name": "monolith mvn -B test",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B test",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "同上：无 JDK21",
+      "inReport": true
+    },
+    {
+      "id": "pg-integration",
+      "kind": "blocked",
+      "name": "PG 集成三批（anchor-a/b/profile）",
+      "run": "bun run scripts/ci/run-integration-tests.ts --batch=anchor-b --timeout 20000",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "Smart App Control 拦 C:/postgres/pgsql/lib/plpgsql.dll，本机不可解；最多一次取证复跑，不盲跑",
+      "inReport": true
+    }
+  ],
+  "ok": false,
+  "failed": [
+    "typecheck-root"
+  ],
+  "blocked": [
+    "java-monolith-it",
+    "monolith-mvn-test",
+    "pg-integration"
+  ],
+  "totals": {
+    "steps": 33,
+    "pass": 0,
+    "fail": 1,
+    "blocked": 3,
+    "skipped": 29,
+    "durationMs": 45181.7803
+  },
+  "stepCounts": {
+    "planned": 34,
+    "inReport": 33,
+    "selfReferential": 1,
+    "gates": 16,
+    "blocked": 3
+  },
+  "reportSync": {
+    "reportPath": "D:\\jianlan-repos\\JLAIharnessos\\reports\\patrol\\patrol-20261222-r81-s62-c1-browser-rerun-and-fuzz-evidence-gate.md",
+    "reportPathRepo": "reports/patrol/patrol-20261222-r81-s62-c1-browser-rerun-and-fuzz-evidence-gate.md",
+    "status": "fail",
+    "message": "exit=1｜0.4s｜sha256=9d857bc63946…",
+    "reportSha256": "9d857bc6394637c8889b9af4e4d0e163b9d709204e660bee13abbbb21d20806a",
+    "reportBytes": 10067
+  },
+  "auditWatch": {
+    "schema": "audit-watch/v1",
+    "enabled": true,
+    "target": "postgres://***@127.0.0.1:5433/jlmedaios",
+    "reason": null,
+    "baselineSeq": 3703,
+    "baselineCode": "WATCH_OK",
+    "finalSeq": 3703,
+    "finalCode": "WATCH_OK",
+    "hits": [],
+    "zeroWrite": true
+  }
+}
