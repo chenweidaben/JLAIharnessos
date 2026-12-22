@@ -1,0 +1,360 @@
+{
+  "schema": "profile-bundle-fuzz-r81@2",
+  "generatedAt": "2026-12-22T12:10:33.789Z",
+  "runner": {
+    "script": "scripts/ci/profileBundleFuzz.ts",
+    "bun": "C:\\Users\\lenovo\\.bun\\bin\\bun.exe",
+    "platform": "win32",
+    "repoRoot": "D:\\jianlan-repos\\JLAIharnessos",
+    "workers": 1
+  },
+  "run": {
+    "limit": 2,
+    "only": null,
+    "dimension": null,
+    "declaredTotal": 1070,
+    "targetTotal": 2,
+    "actualTotal": 2,
+    "complete": true,
+    "perDimension": [
+      {
+        "id": "missing-required-field",
+        "declared": 120,
+        "actual": 2
+      },
+      {
+        "id": "type-mismatch",
+        "declared": 120,
+        "actual": 0
+      },
+      {
+        "id": "deep-nesting",
+        "declared": 110,
+        "actual": 0
+      },
+      {
+        "id": "nan-infinity",
+        "declared": 100,
+        "actual": 0
+      },
+      {
+        "id": "oversized-field",
+        "declared": 100,
+        "actual": 0
+      },
+      {
+        "id": "empty-bundle",
+        "declared": 100,
+        "actual": 0
+      },
+      {
+        "id": "duplicate-resource-id",
+        "declared": 100,
+        "actual": 0
+      },
+      {
+        "id": "illegal-date",
+        "declared": 120,
+        "actual": 0
+      },
+      {
+        "id": "bulk-entries",
+        "declared": 100,
+        "actual": 0
+      },
+      {
+        "id": "cyclic-self-reference",
+        "declared": 100,
+        "actual": 0
+      }
+    ],
+    "problems": []
+  },
+  "git": {
+    "head": "7a60170d6ce88ecf97a4d84de2621bb548a012cc",
+    "branch": "consult-agent-m86",
+    "source": "runtime-git-rev-parse",
+    "note": "本轮未执行任何 git add/commit/push/amend；head/branch 为运行时只读 rev-parse 取值"
+  },
+  "seed": 810127,
+  "policy": {
+    "maxDurationMs": 5000,
+    "maxDurationMsBasis": "BFF 默认读超时 PROFILE_READ_TIMEOUT_MS=3000ms；合法读在超时内返回，5000ms 为含 2s 余量的上界",
+    "maxRssBytes": 805306368,
+    "maxRssBytesBasis": "实测 Bun 1.2.0 + BFF 基线工作集约 572MiB，1MB 大字段/5000 条目/200 层嵌套重负载 ≤581MiB；768MiB 为含余量的上界；本阈值仅 fuzz 本地判据，未改动仓内既有阈值或 gateBaseline",
+    "rssMeasurement": "Windows .NET Process.PeakWorkingSet64（进程生命周期峰值工作集，字节）；Bun 1.2.0 子进程不暴露 resourceUsage；单例峰值不与其它 worker 加总",
+    "thresholdsNotTouched": true,
+    "gateBaselineNotTouched": true
+  },
+  "envContract": {
+    "DEMO_MODE": "1",
+    "DATABASE_URL": "''（空串，DEMO_MODE 跳过 PG）",
+    "AUDIT_STORE": "memory",
+    "PG_FALLBACK_KEYS": "已摘除 PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD",
+    "EXTERNAL_ENDPOINT_KEYS": "已摘除 REDIS/LLM/HIS/WORM_S3 端点键",
+    "FHIR_GATEWAY_BASE_URL": "http://127.0.0.1:<mockPort>",
+    "portRange": "20000–29999（不绑定 8080 / 5173）"
+  },
+  "topology": {
+    "perCase": "独立 loopback mock FHIR + 独立真实 BFF 子进程（新进程，计数器/内存基线干净）；worker 间串行各自子集，端口取空闲端口",
+    "outbound": "仅 127.0.0.1 loopback；零真实出网；零库连接",
+    "mockServes": "该例变异后的 Bundle（JSON 序列化或裸字面量体）"
+  },
+  "dimensions": [
+    {
+      "id": "missing-required-field",
+      "title": "缺必填字段（对象/字段被删除）",
+      "count": 120
+    },
+    {
+      "id": "type-mismatch",
+      "title": "类型错（对象位给字符串/数组/数字/null/布尔）",
+      "count": 120
+    },
+    {
+      "id": "deep-nesting",
+      "title": "超深嵌套（≥200 层对象/数组链）",
+      "count": 110
+    },
+    {
+      "id": "nan-infinity",
+      "title": "NaN / Infinity / -Infinity 原始字面量",
+      "count": 100
+    },
+    {
+      "id": "oversized-field",
+      "title": "单字段超 1MB（字符串大字段）",
+      "count": 100
+    },
+    {
+      "id": "empty-bundle",
+      "title": "空 Bundle / 脏 entry / 非 JSON 裸体",
+      "count": 100
+    },
+    {
+      "id": "duplicate-resource-id",
+      "title": "重复 resource.id（同包多副本/跨类型重号）",
+      "count": 100
+    },
+    {
+      "id": "illegal-date",
+      "title": "非法日期 / 无时区 datetime / 不可解析时刻",
+      "count": 120
+    },
+    {
+      "id": "bulk-entries",
+      "title": "entry 超量 5000（多资源类型混合）",
+      "count": 100
+    },
+    {
+      "id": "cyclic-self-reference",
+      "title": "自引用 / 循环形状（自相似嵌套与回指）",
+      "count": 100
+    }
+  ],
+  "cases": [
+    {
+      "id": "fuzz-r81-0001",
+      "dimension": "missing-required-field",
+      "mutation": {
+        "op": "remove-field",
+        "target": "Patient.name",
+        "detail": "缺姓名段"
+      },
+      "expected": "四条恒定断言 A/B/C/D 全部通过",
+      "observed": "四条断言全部通过",
+      "assertions": [
+        {
+          "name": "A",
+          "expected": "进程存活、无裸异常、响应为合法 JSON 信封（ok:false 亦可）",
+          "observed": "合法 JSON 信封，进程存活",
+          "pass": true,
+          "failures": []
+        },
+        {
+          "name": "B",
+          "expected": "业务码/状态码/原因码/证据码/missing 码全部在既有枚举内",
+          "observed": "全部在枚举内",
+          "pass": true,
+          "failures": []
+        },
+        {
+          "name": "C",
+          "expected": "零真实出网、零库连接，FHIR 只触达 loopback",
+          "observed": "mock 收到 1 次 loopback 请求；externalRequests=0；dbConnections=0",
+          "pass": true,
+          "failures": []
+        },
+        {
+          "name": "D",
+          "expected": "单例时长 ≤ 5000ms、峰值 RSS ≤ 805306368B",
+          "observed": "durationMs=66；rssPeakBytes=571387904",
+          "pass": true,
+          "failures": []
+        }
+      ],
+      "durationMs": 66,
+      "rssPeakBytes": 571387904,
+      "client": {
+        "status": 200,
+        "businessCode": 0,
+        "message": "ok"
+      },
+      "evidenceBucketsCodes": [],
+      "startupFailure": null,
+      "diagnostics": {
+        "stdoutTail": [
+          "[audit] backfill done: filled=0 total=0 truncated=false",
+          "[jianlan-bff] rate-limit backend=memory(单进程)",
+          "POST http://127.0.0.1:50402/api/v1/auth/demo-login 200 6ms [trc_mxynwg99_zntz8u]",
+          "GET http://127.0.0.1:50402/api/v1/patient-profile/P100001 200 59ms [trc_mxynwg9i_7gxl46]",
+          "GET http://127.0.0.1:50402/api/v1/patient-profile/transport 200 4ms [trc_mxynwgb7_45jot1]"
+        ],
+        "stderrTail": [
+          "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+          "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+          "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+          "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+          "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production."
+        ]
+      }
+    },
+    {
+      "id": "fuzz-r81-0002",
+      "dimension": "missing-required-field",
+      "mutation": {
+        "op": "remove-field",
+        "target": "Bundle.entry",
+        "detail": "删除整条 entry 数组"
+      },
+      "expected": "四条恒定断言 A/B/C/D 全部通过",
+      "observed": "四条断言全部通过",
+      "assertions": [
+        {
+          "name": "A",
+          "expected": "进程存活、无裸异常、响应为合法 JSON 信封（ok:false 亦可）",
+          "observed": "合法 JSON 信封，进程存活",
+          "pass": true,
+          "failures": []
+        },
+        {
+          "name": "B",
+          "expected": "业务码/状态码/原因码/证据码/missing 码全部在既有枚举内",
+          "observed": "全部在枚举内",
+          "pass": true,
+          "failures": []
+        },
+        {
+          "name": "C",
+          "expected": "零真实出网、零库连接，FHIR 只触达 loopback",
+          "observed": "mock 收到 1 次 loopback 请求；externalRequests=0；dbConnections=0",
+          "pass": true,
+          "failures": []
+        },
+        {
+          "name": "D",
+          "expected": "单例时长 ≤ 5000ms、峰值 RSS ≤ 805306368B",
+          "observed": "durationMs=123；rssPeakBytes=572522496",
+          "pass": true,
+          "failures": []
+        }
+      ],
+      "durationMs": 123,
+      "rssPeakBytes": 572522496,
+      "client": {
+        "status": 200,
+        "businessCode": 0,
+        "message": "ok"
+      },
+      "evidenceBucketsCodes": [],
+      "startupFailure": null,
+      "diagnostics": {
+        "stdoutTail": [
+          "[audit] backfilled 0 events, lastArchivedSeq=0\n[audit] backfill done: filled=0 total=0 truncated=false",
+          "[jianlan-bff] rate-limit backend=memory(单进程)",
+          "POST http://127.0.0.1:64162/api/v1/auth/demo-login 200 10ms [trc_mxynwmuc_83pd5h]",
+          "GET http://127.0.0.1:64162/api/v1/patient-profile/P100001 200 114ms [trc_mxynwmun_vly85x]",
+          "GET http://127.0.0.1:64162/api/v1/patient-profile/transport 200 7ms [trc_mxynwmxu_1ail9s]"
+        ],
+        "stderrTail": [
+          "[worm-key] demo-ephemeral provider in use — NOT FOR PRODUCTION",
+          "[medmuse-job] DEMO_MODE=1：MEDMUSE 定时任务默认不启动",
+          "[env] DEMO_MODE=1：以演示模式运行，使用内存数据，不持久化",
+          "[db] DEMO_MODE=1：跳过 PostgreSQL 连接，使用内存演示数据（不持久化）",
+          "[worm] backend=memory — segments are NOT persisted; restart will re-archive already-sealed events and BREAK the cross-segment chain. Set WORM_BACKEND=fs for production."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "unregisteredCodes": [],
+    "crashes": [],
+    "maxDurationMs": 123,
+    "peakRssBytes": 572522496,
+    "externalRequests": 0,
+    "dbConnections": 0,
+    "startupFailures": []
+  },
+  "negatives": [
+    {
+      "id": "nc1-unregistered-code-injection",
+      "kind": "reverse-assertion-B",
+      "observedRed": true,
+      "exitCode": 0,
+      "detail": "注入 5 类未登记码，命中 5 条：reasonTag=FAKE_UNREGISTERED_CODE, missing.code=FAKE_UNREGISTERED_MISSING, lastErrorCode=FAKE_UNREGISTERED_SOURCE_CODE, lastOperationOutcomeCode=FAKE_UNREGISTERED_OP_CODE, evidenceBucket=FAKE_UNREGISTERED_BUCKET"
+    },
+    {
+      "id": "nc2-healthy-reverse-verdict",
+      "kind": "reverse-verdict-exit",
+      "observedRed": true,
+      "exitCode": 1,
+      "detail": "嵌套 --negate 健康基线退出码=1（非 0 即反转判红）；外层基线正常判定 pass=true"
+    }
+  ],
+  "baseline": {
+    "pass": true,
+    "id": "baseline-healthy",
+    "observed": "四条断言全部通过",
+    "client": {
+      "status": 200,
+      "businessCode": 0,
+      "message": "ok"
+    },
+    "evidenceBucketsCodes": [],
+    "assertions": [
+      {
+        "name": "A",
+        "expected": "进程存活、无裸异常、响应为合法 JSON 信封（ok:false 亦可）",
+        "observed": "合法 JSON 信封，进程存活",
+        "pass": true,
+        "failures": []
+      },
+      {
+        "name": "B",
+        "expected": "业务码/状态码/原因码/证据码/missing 码全部在既有枚举内",
+        "observed": "全部在枚举内",
+        "pass": true,
+        "failures": []
+      },
+      {
+        "name": "C",
+        "expected": "零真实出网、零库连接，FHIR 只触达 loopback",
+        "observed": "mock 收到 1 次 loopback 请求；externalRequests=0；dbConnections=0",
+        "pass": true,
+        "failures": []
+      },
+      {
+        "name": "D",
+        "expected": "单例时长 ≤ 5000ms、峰值 RSS ≤ 805306368B",
+        "observed": "durationMs=57；rssPeakBytes=568315904",
+        "pass": true,
+        "failures": []
+      }
+    ],
+    "durationMs": 57,
+    "rssPeakBytes": 568315904
+  }
+}

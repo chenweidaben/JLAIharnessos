@@ -1,0 +1,75 @@
+{
+  "schema": "jianlan.fuzz-cost-probe/v1",
+  "generatedAt": "2026-12-22T12:38:48.623Z",
+  "host": {
+    "platform": "win32",
+    "bun": "1.2.0",
+    "node": "v22.6.0"
+  },
+  "invariant": {
+    "realBffPerSample": true,
+    "isolatedProcess": true,
+    "externalRequests": 0,
+    "dbConnections": 0,
+    "note": "每例独立 BFF 真进程；探针只读峰值 RSS 与退出耗时，不写库、不出网"
+  },
+  "samples": 3,
+  "bootReadyMs": 5506,
+  "r1": {
+    "beforeSpawnSync": {
+      "elapsedMs": [
+        2596,
+        1784,
+        2308
+      ],
+      "loopStallMs": [
+        466,
+        337,
+        294
+      ],
+      "meanElapsedMs": 2229,
+      "meanLoopStallMs": 366,
+      "rssBytes": [
+        559562752,
+        559562752,
+        559595520
+      ]
+    },
+    "afterSpawnAsync": {
+      "elapsedMs": [
+        1983,
+        1997,
+        2690
+      ],
+      "loopStallMs": [
+        369,
+        355,
+        355
+      ],
+      "meanElapsedMs": 2223,
+      "meanLoopStallMs": 360,
+      "rssBytes": [
+        559607808,
+        559620096,
+        559620096
+      ]
+    },
+    "conclusion": "采集耗时基本不变（同一 powershell 冷启动成本），但事件循环停顿从「整段阻塞」降到心跳粒度；这就是 6 worker 下串行段独占墙钟的根因",
+    "concurrency": {
+      "lanes": 6,
+      "beforeSerialMs": 12183,
+      "afterConcurrentMs": 6764,
+      "afterMaxLoopStallMs": 3281,
+      "conclusion": "同样 6 路「同时要读峰值」：改前由 spawnSync 串行（每路整段阻塞主线程）共 12183ms；改后 6 路并行在飞行中共 6764ms（最长单次停顿 3281ms）"
+    }
+  },
+  "r2": {
+    "fixedWaitMsBefore": 800,
+    "plusExtraWaitMsBefore": 60,
+    "sigtermToExitMs": [
+      88
+    ],
+    "meanSigtermToExitMs": 88,
+    "conclusion": "改前每例固定空等 860ms；改后按真实退出收尾（读数为实测 SIGTERM→exit）"
+  }
+}

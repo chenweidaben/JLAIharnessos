@@ -273,15 +273,52 @@ function ensureRssHelper(): string {
   return helperPath;
 }
 
-function readPeakRss(helperPath: string, pid: number): number | null {
-  const res = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helperPath, String(pid)], {
-    encoding: 'utf8',
-    timeout: 5_000,
-    windowsHide: true,
+/**
+ * 读子进程峰值 RSS（R1：非阻塞）。
+ *
+ * 为什么不再用 `spawnSync`：本机实测一次 powershell 冷启动到出数占 1.23–1.39s，且 `spawnSync`
+ * 会把主线程整段阻塞——串行段在 6 worker 下仍独占七成墙钟（见 docs/ops/fuzz-full-run-cost-20261222.md）。
+ * 改成 `spawn` + Promise 后，等待期事件循环仍可推进其它 worker 的读路径，阻塞时间归零；
+ * 代价（约 1.2s 的采集墙钟）仍在，但它与并发段重叠，不再串行叠加。
+ *
+ * 语义不变：仍读 `PeakWorkingSet64`（进程生命周期峰值），读不到一律返回 null（不伪造 0）。
+ */
+function readPeakRss(helperPath: string, pid: number, timeoutMs = 5_000): Promise<number | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let stdout = '';
+    let stderr = '';
+    const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helperPath, String(pid)], {
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const finish = (value: number | null): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        /* 已退出 */
+      }
+      finish(null);
+    }, timeoutMs);
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdout += chunk.toString('utf8');
+    });
+    child.stderr?.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', () => finish(null));
+    child.on('close', () => {
+      // 子进程已退出时 GetProcessById 会抛，helper 打印 "PEAK="（空），此处统一落 null。
+      const m = /PEAK=(\d+)/.exec(`${stdout}${stderr}`);
+      finish(m === null ? null : Number(m[1]));
+    });
   });
-  const text = `${res.stdout ?? ''}${res.stderr ?? ''}`;
-  const m = /PEAK=(\d+)/.exec(text);
-  return m === null ? null : Number(m[1]);
 }
 
 // ---------------------------------------------------------------------------
@@ -339,13 +376,38 @@ function startBff(bffPort: number, mockPort: number): Promise<BffHandle> {
   return Promise.resolve({ child, tempDirs, bootOk: false, bootReason: null, stdout, stderr });
 }
 
-async function killBff(handle: BffHandle): Promise<void> {
+/**
+ * R2：等子进程**真实退出**，不再空等固定 800ms。
+ *
+ * 本机实测 SIGTERM → exit 47–67ms（n=3 探针），固定 800ms 等于每例白等约 0.75s（全量 1070 例约 13 分钟）。
+ * 语义从严保留：仍先 SIGTERM，超过 `graceMs` 仍未退出则 SIGKILL 兜底并再等一次退出，
+ * 「必须等到进程真的收尸」这一点不放松——收尾后才删临时目录，杜绝句柄占用导致的误删失败。
+ */
+function waitChildExit(child: ChildProcess, timeoutMs: number): Promise<boolean> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      child.removeListener('exit', onExit);
+      resolve(false);
+    }, timeoutMs);
+    function onExit(): void {
+      clearTimeout(timer);
+      resolve(true);
+    }
+    child.once('exit', onExit);
+  });
+}
+
+async function killBff(handle: BffHandle, graceMs = 1_500): Promise<void> {
   try {
     if (handle.child.exitCode === null) {
       handle.child.kill('SIGTERM');
-      // 等待短暂回收；仍存活则 SIGKILL 兜底，杜绝残留子进程
-      await new Promise((r) => setTimeout(r, 800));
-      if (handle.child.exitCode === null) handle.child.kill('SIGKILL');
+      // 等真实退出；超时再 SIGKILL 兜底，并同样等它真的退出（不放弃收尸）。
+      const graceful = await waitChildExit(handle.child, graceMs);
+      if (!graceful) {
+        handle.child.kill('SIGKILL');
+        await waitChildExit(handle.child, graceMs);
+      }
     }
   } catch {
     /* 进程可能已退出 */
@@ -503,10 +565,11 @@ async function runCase(spec: GeneratedCase, rssHelper: string): Promise<CaseReco
     }
   } finally {
     if (bff !== null) {
-      // 响应后再读峰值 RSS（PeakWorkingSet64 为进程生命周期峰值）
+      // 响应后再读峰值 RSS（PeakWorkingSet64 为进程生命周期峰值）。
+      // R1：非阻塞读——等待 powershell 期间事件循环继续服务其它 worker，不再整段阻塞主线程。
       try {
         if (bff.child.pid !== undefined && bff.child.pid !== null) {
-          rssPeakBytes = readPeakRss(rssHelper, bff.child.pid);
+          rssPeakBytes = await readPeakRss(rssHelper, bff.child.pid);
         }
       } catch {
         rssPeakBytes = null;
@@ -516,9 +579,8 @@ async function runCase(spec: GeneratedCase, rssHelper: string): Promise<CaseReco
       stdoutTail = bff.stdout.slice(-5);
       stderrTail = bff.stderr.slice(-5);
       await closeMock(mock);
+      // R2：killBff 内部等真实退出（实测 47–67ms），此处不再追加固定空等。
       await killBff(bff);
-      // 等待子进程真正回收，避免残留句柄
-      await new Promise((r) => setTimeout(r, 60));
     } else {
       await closeMock(mock);
     }
