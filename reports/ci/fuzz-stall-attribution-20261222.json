@@ -1,0 +1,213 @@
+{
+  "schema": "profile-fuzz-stall-probe@1",
+  "generatedAt": "2026-12-22T14:10:28.115Z",
+  "sampleIntervalMs": 20,
+  "psFanout": 6,
+  "bootFanout": 2,
+  "rounds": [
+    {
+      "round": 1,
+      "modes": [
+        {
+          "mode": "ps-create-1",
+          "fanout": 1,
+          "wallMs": 2357,
+          "maxStallMs": 330,
+          "opsMs": [
+            2355
+          ],
+          "ok": 1,
+          "failed": 0
+        },
+        {
+          "mode": "ps-create",
+          "fanout": 6,
+          "wallMs": 6781,
+          "maxStallMs": 3677,
+          "opsMs": [
+            3706,
+            3609,
+            3980,
+            4393,
+            4544,
+            3928
+          ],
+          "ok": 6,
+          "failed": 0
+        },
+        {
+          "mode": "ps-rss",
+          "fanout": 6,
+          "wallMs": 6932,
+          "maxStallMs": 3130,
+          "opsMs": [
+            3158,
+            3538,
+            4709,
+            4960,
+            4850,
+            4486
+          ],
+          "ok": 6,
+          "failed": 0
+        },
+        {
+          "mode": "bff-boot",
+          "fanout": 2,
+          "wallMs": 10959,
+          "maxStallMs": 507,
+          "opsMs": [
+            9882,
+            10959
+          ],
+          "ok": 2,
+          "failed": 0
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "modes": [
+        {
+          "mode": "ps-create-1",
+          "fanout": 1,
+          "wallMs": 1828,
+          "maxStallMs": 269,
+          "opsMs": [
+            1828
+          ],
+          "ok": 1,
+          "failed": 0
+        },
+        {
+          "mode": "ps-create",
+          "fanout": 6,
+          "wallMs": 5284,
+          "maxStallMs": 2577,
+          "opsMs": [
+            2613,
+            2543,
+            2607,
+            3555,
+            3585,
+            3378
+          ],
+          "ok": 6,
+          "failed": 0
+        },
+        {
+          "mode": "ps-rss",
+          "fanout": 6,
+          "wallMs": 9660,
+          "maxStallMs": 5839,
+          "opsMs": [
+            5871,
+            5539,
+            5458,
+            5819,
+            6951,
+            5760
+          ],
+          "ok": 6,
+          "failed": 0
+        },
+        {
+          "mode": "bff-boot",
+          "fanout": 2,
+          "wallMs": 10883,
+          "maxStallMs": 470,
+          "opsMs": [
+            10598,
+            10883
+          ],
+          "ok": 2,
+          "failed": 0
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "modes": [
+        {
+          "mode": "ps-create-1",
+          "fanout": 1,
+          "wallMs": 1633,
+          "maxStallMs": 279,
+          "opsMs": [
+            1633
+          ],
+          "ok": 1,
+          "failed": 0
+        },
+        {
+          "mode": "ps-create",
+          "fanout": 6,
+          "wallMs": 6195,
+          "maxStallMs": 4384,
+          "opsMs": [
+            4422,
+            4261,
+            4416,
+            4485,
+            3419,
+            2676
+          ],
+          "ok": 6,
+          "failed": 0
+        },
+        {
+          "mode": "ps-rss",
+          "fanout": 6,
+          "wallMs": 6696,
+          "maxStallMs": 4472,
+          "opsMs": [
+            4499,
+            4558,
+            4577,
+            4311,
+            3321,
+            3016
+          ],
+          "ok": 6,
+          "failed": 0
+        },
+        {
+          "mode": "bff-boot",
+          "fanout": 2,
+          "wallMs": 9719,
+          "maxStallMs": 484,
+          "opsMs": [
+            9323,
+            9719
+          ],
+          "ok": 2,
+          "failed": 0
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "psCreate1": {
+      "maxStallMs": 279,
+      "wallMs": 1828
+    },
+    "psCreate": {
+      "maxStallMs": 3677,
+      "wallMs": 6195
+    },
+    "psRss": {
+      "maxStallMs": 4472,
+      "wallMs": 6932
+    },
+    "bffBoot": {
+      "maxStallMs": 484,
+      "wallMs": 10883
+    }
+  },
+  "interpretationKeys": {
+    "ps-create-1": "单次 powershell 进程创建/退出（给并发口径做标尺）",
+    "ps-create": "6 路并发 powershell 进程创建/退出（无采集）",
+    "ps-rss": "6 路并发 powershell 进程创建 + 真实峰值 RSS 读取（与生产 readPeakRss 同形）",
+    "bff-boot": "2 路并发真 BFF 冷启动到 /health 就绪"
+  }
+}
