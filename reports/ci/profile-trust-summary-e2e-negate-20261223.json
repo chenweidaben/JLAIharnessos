@@ -1,0 +1,260 @@
+{
+  "schemaVersion": "profile-trust-summary-e2e/v1",
+  "generatedAt": "2026-12-23T06:33:07.461Z",
+  "endpoint": "/api/v1/patient-profile/provenance-summary",
+  "ok": false,
+  "fatal": null,
+  "bootMs": 1847,
+  "mockGateway": {
+    "kind": "loopback-fhir-r4",
+    "$everythingHits": 1,
+    "resources": [
+      "Patient",
+      "Condition",
+      "MedicationRequest",
+      "Observation",
+      "Encounter",
+      "RiskAssessment"
+    ]
+  },
+  "bff": {
+    "entry": "src/bff/server.ts",
+    "env": {
+      "HEALTH_PROFILE_SOURCE": "fhir-gateway",
+      "DATABASE_URL": "<empty>",
+      "MEDMUSE_PROFILE_ACCESS_LOG": "off"
+    }
+  },
+  "negated": [
+    "trust-summary-200"
+  ],
+  "cases": [
+    {
+      "id": "trust-summary-200",
+      "path": "/api/v1/patient-profile/provenance-summary?patientRef=P100001",
+      "tokenKind": "doctor",
+      "expectStatus": 200,
+      "observedStatus": 200,
+      "ok": false,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": false,
+          "detail": "期望 200，实测 200"
+        },
+        {
+          "id": "summary-keys",
+          "ok": false,
+          "detail": "实测键集合=asOf,dimensions,labelRegistryVersion,mappingMode,overall,version"
+        },
+        {
+          "id": "coverage-total",
+          "ok": false,
+          "detail": "coverage.total 应为 6，实测 6"
+        },
+        {
+          "id": "coverage-self-consistent",
+          "ok": false,
+          "detail": "present+absent=6+0"
+        },
+        {
+          "id": "fields-ledger",
+          "ok": false,
+          "detail": "attributed+unattributed=22+1 vs present=23"
+        },
+        {
+          "id": "trust-level-known",
+          "ok": false,
+          "detail": "实测 partial"
+        },
+        {
+          "id": "attribution-present",
+          "ok": false,
+          "detail": "sourcePort=10 registry=12 mapped=0"
+        },
+        {
+          "id": "no-patient-identifier",
+          "ok": false,
+          "detail": "响应体不得回显患者引用"
+        },
+        {
+          "id": "fhir-gateway-source",
+          "ok": false,
+          "detail": "source 实测 fhir-gateway"
+        }
+      ],
+      "observed": {
+        "source": "fhir-gateway",
+        "realDataSourceConnected": false,
+        "trustLevel": "partial",
+        "reasonCodes": "FIELDS_UNATTRIBUTED",
+        "present": 6,
+        "absent": 0,
+        "total": 6,
+        "presentFields": 23,
+        "attributedFields": 22,
+        "unattributedFields": 1,
+        "sourcePortRows": 10,
+        "registryRows": 12,
+        "mappedRows": 0,
+        "dimensionsPresent": 6,
+        "summaryKeys": "asOf,dimensions,labelRegistryVersion,mappingMode,overall,version"
+      }
+    },
+    {
+      "id": "trust-summary-unauthenticated-401",
+      "path": "/api/v1/patient-profile/provenance-summary?patientRef=P100001",
+      "tokenKind": "none",
+      "expectStatus": 401,
+      "observedStatus": 401,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 401，实测 401"
+        },
+        {
+          "id": "no-summary-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带汇总数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "trustLevel": null,
+        "reasonCodes": null,
+        "present": null,
+        "absent": null,
+        "total": null,
+        "presentFields": null,
+        "attributedFields": null,
+        "unattributedFields": null,
+        "sourcePortRows": null,
+        "registryRows": null,
+        "mappedRows": null,
+        "dimensionsPresent": 0,
+        "summaryKeys": ""
+      }
+    },
+    {
+      "id": "trust-summary-admin-no-code-403",
+      "path": "/api/v1/patient-profile/provenance-summary?patientRef=P100001",
+      "tokenKind": "admin-no-code",
+      "expectStatus": 403,
+      "observedStatus": 403,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 403，实测 403"
+        },
+        {
+          "id": "no-summary-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带汇总数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "trustLevel": null,
+        "reasonCodes": null,
+        "present": null,
+        "absent": null,
+        "total": null,
+        "presentFields": null,
+        "attributedFields": null,
+        "unattributedFields": null,
+        "sourcePortRows": null,
+        "registryRows": null,
+        "mappedRows": null,
+        "dimensionsPresent": 0,
+        "summaryKeys": ""
+      }
+    },
+    {
+      "id": "trust-summary-bad-patientref-400",
+      "path": "/api/v1/patient-profile/provenance-summary?patientRef=Patient%2Fx%2F..%2Fy",
+      "tokenKind": "doctor",
+      "expectStatus": 400,
+      "observedStatus": 400,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 400，实测 400"
+        },
+        {
+          "id": "no-summary-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带汇总数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "trustLevel": null,
+        "reasonCodes": null,
+        "present": null,
+        "absent": null,
+        "total": null,
+        "presentFields": null,
+        "attributedFields": null,
+        "unattributedFields": null,
+        "sourcePortRows": null,
+        "registryRows": null,
+        "mappedRows": null,
+        "dimensionsPresent": 0,
+        "summaryKeys": ""
+      }
+    },
+    {
+      "id": "trust-summary-future-asof-400",
+      "path": "/api/v1/patient-profile/provenance-summary?patientRef=P100001&asOf=2099-01-01T00:00:00.000Z",
+      "tokenKind": "doctor",
+      "expectStatus": 400,
+      "observedStatus": 400,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 400，实测 400"
+        },
+        {
+          "id": "no-summary-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带汇总数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "trustLevel": null,
+        "reasonCodes": null,
+        "present": null,
+        "absent": null,
+        "total": null,
+        "presentFields": null,
+        "attributedFields": null,
+        "unattributedFields": null,
+        "sourcePortRows": null,
+        "registryRows": null,
+        "mappedRows": null,
+        "dimensionsPresent": 0,
+        "summaryKeys": ""
+      }
+    }
+  ],
+  "redLines": [
+    "零院内库（DATABASE_URL 置空）",
+    "只 loopback",
+    "零真实出网",
+    "未跑不写成通过"
+  ],
+  "childLogTail": "GET http://127.0.0.1:65145/api/v1/patient-profile/provenance-summary?patientRef=P100001 200 30ms [trc_mxzrali0_mz0xia]\nGET http://127.0.0.1:65145/api/v1/patient-profile/provenance-summary?patientRef=P100001 401 1ms [trc_mxzraliw_07vypd]\nGET http://127.0.0.1:65145/api/v1/patient-profile/provenance-summary?patientRef=P100001 403 2ms [trc_mxzraliy_8vwp8l]\nGET http://127.0.0.1:65145/api/v1/patient-profile/provenance-summary?patientRef=Patient%2Fx%2F..%2Fy 400 2ms [trc_mxzralj0_aoao6n]\nGET http://127.0.0.1:65145/api/v1/patient-profile/provenance-summary?patientRef=P100001&asOf=2099-01-01T00:00:00.000Z 400 1ms [trc_mxzralj3_898m5g]\n"
+}

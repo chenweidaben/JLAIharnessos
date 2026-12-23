@@ -31,6 +31,7 @@ S44-C3 把 `patient_profile:read` 收窄成「必须显式持有」（admin 不�
 | 端点 | 权限码 | 门禁处数 |
 | --- | --- | --- |
 | `/api/v1/patient-profile/:patientRef` | `patient_profile:read` | 1 |
+| `/api/v1/patient-profile/provenance-summary` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/source` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/transport` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/metrics` | `patient_profile:read` | 1 |
@@ -41,6 +42,17 @@ S44-C3 把 `patient_profile:read` 收窄成「必须显式持有」（admin 不�
 > 无主体标识、无患者标识）。它**复用**同一个 PHI 码而不是新立一个码 —— 视图只给「能读画像的人」看，
 > 且新码会让权限注册表与旁路策略各多一处同步点，违背单一来源。该端点不在契约文档覆盖范围内，
 > 因此 `docs/api/health-profile-contract.generated.md` 的 366 行与前 177 行指纹不受影响。
+
+> `/provenance-summary` 是 r81/S62 第 7 批新增的「来源可信度与覆盖度」只读端点（P2 产品项）：按维度给出
+> 有无数据与字段级归因计数，**响应不含患者标识、姓名与任何字段取值**；患者引用走 query 而非路径段，
+> 因此可以注册在 `:patientRef` 之前而不与之争路径段。它同样**复用** `patient_profile:read` 而不新立码，
+> 与主读路径共用同一套权限码、收窄闸、并发闸与熔断器；也不进 `docs/api/health-profile-contract.generated.md`
+> （该文档的 12 键快照 / 9 键信封口径本批未动）。
+>
+> **登记这件事本身是被门禁逼出来的**：该端点首次入 `gate:all` 时，第 13 条 PHI 权限面审计以
+> 「源码端点未在映射表登记（新增端点漏登记 = 漏审计）+ 集合大小不等」两项判红（红摘要
+> `reports/gate-runs/gate-all-20261223-0636.json` 已入库）。这正是该机检存在的意义：**新端点漏登记
+> 不会被单测发现**。本表补行后同一条门禁转绿。
 
 ## 已知残余风险（不在本表能挡住的范围，需处置决策）
 

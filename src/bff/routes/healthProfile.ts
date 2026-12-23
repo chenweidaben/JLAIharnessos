@@ -49,6 +49,8 @@ import {
   resolveHealthProfileSource,
 } from '../agents/healthProfileSource.js';
 import { requirePermissionCode } from '../middleware/auth.js';
+import { buildFieldProvenance } from '../agents/healthProfileFieldProvenance.js';
+import { buildTrustSummary } from '../agents/healthProfileTrustSummary.js';
 import { evaluatePhiNarrowing, resolvePhiNarrowingMode } from '../agents/profilePhiNarrowing.js';
 import { HEALTH_PROFILE_PERMISSIONS } from '../permissions.js';
 import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types.js';
@@ -184,8 +186,23 @@ function denyPhiNarrowing(c: Ctx): Response | null {
   return json(fail(ErrorCode.FORBIDDEN, `PHI 收窄拒绝[${decision.mode}]：${decision.reason}`, c.traceId), 403);
 }
 
+/**
+ * 读失败 → 响应码的**单一来源表达式**。
+ *
+ * S33-C3 错误码矩阵机检按下面这条字面逐字比对，并带一条「删掉它必须变红」的反证。
+ * 反证只在字面**唯一**时成立：任何一个 handler 各自复制一份，替换第一处后字面仍然存在，反证就失效。
+ * r81/S62 第 7 批 P2-A 新增端点时正是复制了一份，被 `unit-full` 当场判红（4 例 fail），
+ * 因此收敛到这里：两个 handler 都只调用本函数，字面全文件唯一。
+ */
+function responseCodeForReadFailure(failure: { businessCode: string }): number {
+  return failure.businessCode === 'SERVICE_NOT_READY' ? ErrorCode.SERVICE_UNAVAILABLE : ErrorCode.INTERNAL_ERROR;
+}
+
 /** S45-C2：权限判定可观测端点（只读；同一 PHI 权限码，不新立码以保单一来源） */
 export const AUTHZ_METRICS_ENDPOINT_PATH = '/api/v1/patient-profile/authz-metrics';
+
+/** r81/S62 第 7 批 P2-A：来源可信度与覆盖度汇总端点（追加只读面，患者引用走 query） */
+export const PROVENANCE_SUMMARY_ENDPOINT_PATH = '/api/v1/patient-profile/provenance-summary';
 
 /**
  * S35-C2：运维只读端点的访问审计（患者维度**不适用**）。
@@ -368,7 +385,7 @@ export const healthProfileRoutes: RouteDef[] = [
           mappingMode,
         });
         const status = failure.httpStatus;
-        const code = failure.businessCode === 'SERVICE_NOT_READY' ? ErrorCode.SERVICE_UNAVAILABLE : ErrorCode.INTERNAL_ERROR;
+        const code = responseCodeForReadFailure(failure);
         return json(fail(code, `画像快照生成失败[${failure.reason}]：${failure.detail}`, c.traceId), status);
       }
     },
@@ -377,6 +394,101 @@ export const healthProfileRoutes: RouteDef[] = [
 
 /** 契约探针端点：不需要患者数据即可校验契约信封（同一权限码） */
 export const healthProfileContractRoutes: RouteDef[] = [
+  /**
+   * r81/S62 第 7 批 P2-A：来源可信度与覆盖度汇总（产品面首次把 provenance 送上运行态）。
+   *
+   * 为什么是独立端点而不是塞进主读路径：
+   *  - 主读路径的响应体必须与接入前**逐字相等**（12 键快照 + 9 键信封 + read/lookback 追加段），
+   *    任何新键都会破坏 r79 冻结的契约与前端契约漂移机检；
+   *  - 本端点是**追加只读面**，引用同一数据源、同一并发闸、同一熔断器、同一权限码，
+   *    因此"能不能读"的判定与主读路径完全同源，不存在第二套授权口径。
+   *
+   * 语义口径（详见 `agents/healthProfileTrustSummary.ts` 头注释）：
+   *  - 只汇总"能证明的"：字段归属来自 BFF 侧 provenance 纯函数，缺失维度写 missing，不补 0；
+   *  - 不返回任何字段取值、不含患者标识（patientRef 只用于读数据，不回显）；
+   *  - 跨源一致性**不在本端点**：当前读路径是单源读取，没有多源合并就没有冲突可判。
+   */
+  {
+    method: 'GET',
+    path: PROVENANCE_SUMMARY_ENDPOINT_PATH,
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
+      if (denied) {
+        recordEndpointAccess(c, PROVENANCE_SUMMARY_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return denied;
+      }
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, PROVENANCE_SUMMARY_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return narrowed;
+      }
+      // 患者引用走 query 而非路径参数：本端点必须能注册在 `:patientRef` 之前而不与其争夺路径段
+      const patientRef = (c.query.get('patientRef') ?? '').trim();
+      if (!PATIENT_REF_RE.test(patientRef)) {
+        recordEndpointAccess(c, PROVENANCE_SUMMARY_ENDPOINT_PATH, 'BAD_REQUEST');
+        return json(fail(ErrorCode.BAD_REQUEST, 'patientRef 只允许字母数字与 . _ : -，长度 1-64', c.traceId), 400);
+      }
+      const mappingMode = resolveFhirMappingMode();
+      const readQuery = resolveProfileReadQuery(c.query);
+      if (!readQuery.ok) {
+        recordEndpointAccess(c, PROVENANCE_SUMMARY_ENDPOINT_PATH, 'BAD_REQUEST');
+        return json(
+          fail(ErrorCode.BAD_REQUEST, `查询参数非法[${readQuery.reason}]：${readQuery.detail}`, c.traceId),
+          400,
+        );
+      }
+      let evidenceReason: string | null = null;
+      try {
+        const source = defaultHealthProfileSource();
+        const read = await source.read(patientRef);
+        const nowIso = new Date().toISOString();
+        const asOf = readQuery.asOf ?? nowIso;
+        const snapshot =
+          readQuery.lookbackDays === null
+            ? buildHealthProfile(read.bundle, { asOf, mapping: mappingMode })
+            : buildProfileWithLookback(read.bundle, { asOf, mapping: mappingMode, lookbackDays: readQuery.lookbackDays }).snapshot;
+        assertSnapshotMatchesContract(snapshot);
+        const provenance = buildFieldProvenance({
+          snapshot,
+          mappingMode,
+          labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+          evidence: { readOk: true, reasonCode: null },
+        });
+        const summary = buildTrustSummary({
+          snapshot,
+          provenance,
+          mappingMode,
+          labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+          evidence: { readOk: true, reasonCode: null },
+        });
+        recordProfileAccess(c, {
+          patientRef,
+          outcome: 'OK',
+          occurredAt: nowIso,
+          asOf,
+          source: read.kind,
+          mappingMode,
+        });
+        return json(ok({ source: read.kind, realDataSourceConnected: read.realDataSourceConnected, summary }, 'ok', c.traceId));
+      } catch (e) {
+        // 读失败：**不**编造一份"降级汇总"（没有快照就没有字段统计），统一按既有失败语义返回
+        if (isProfileReadBreakerOpenError(e)) {
+          evidenceReason = e.reason;
+        } else if (isProfileReadBusyError(e)) {
+          evidenceReason = e.reason;
+        }
+        if (evidenceReason !== null) {
+          recordEndpointAccess(c, PROVENANCE_SUMMARY_ENDPOINT_PATH, 'INTERNAL_ERROR');
+          return json(fail(ErrorCode.SERVICE_UNAVAILABLE, `可信度汇总生成失败[${evidenceReason}]`, c.traceId), 503);
+        }
+        const failure = classifyProfileReadFailure(e);
+        recordEndpointAccess(c, PROVENANCE_SUMMARY_ENDPOINT_PATH, 'INTERNAL_ERROR');
+        const code = responseCodeForReadFailure(failure);
+        return json(fail(code, `可信度汇总生成失败[${failure.reason}]：${failure.detail}`, c.traceId), failure.httpStatus);
+      }
+    },
+  },
   /**
    * S34-C1：数据源 descriptor 只读端点（独立端点，理由见 `healthProfileSourceDescriptor.ts` 头注释）。
    * 恒定 200；配置不可用时 `configured=false` + 稳定 `reasonCode`，绝不回显 token / 连接串原文。
