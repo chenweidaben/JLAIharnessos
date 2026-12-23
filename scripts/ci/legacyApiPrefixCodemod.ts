@@ -31,6 +31,18 @@ const WEB_SRC = join(REPO_ROOT, 'web', 'src');
 const REQUEST_MODULES = ['@/services/request', '@/api/client'] as const;
 const VERBS = ['get', 'post', 'put', 'patch', 'del', 'delete', 'head', 'request'] as const;
 
+/**
+ * 直连 fetch 绝对路径计数（按设计不动）。
+ * 导出仅为让台账脚本复用同一判据，禁止另立正则；判定语义未改。
+ */
+export const FETCH_ABSOLUTE_RE = /fetch\s*\(\s*['"`]\/api\/v1/gu;
+
+/**
+ * 其它绝对路径字面量计数（非 fetch 形态，按设计不动）。
+ * 导出仅为让台账脚本复用同一判据，禁止另立正则；判定语义未改。
+ */
+export const OTHER_ABSOLUTE_RE = /['"`]\/api\/v1(?![\/\w])/gu;
+
 export interface RequestBindings {
   /** 具名导入的本地绑定名（含 `as` 别名） */
   readonly named: readonly string[];
@@ -259,14 +271,15 @@ export interface CodemodManifest {
   readonly residuals: readonly { readonly file: string; readonly line: number; readonly literal: string }[];
 }
 
-function walk(dir: string, out: string[]): void {
+/** 枚举扫描范围内的 .ts/.tsx（排除 node_modules/dist/__tests__ 与 *.test.*）；导出仅为复用同一遍历规则。 */
+export function walkSourceFiles(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
     const abs = join(dir, name);
     const st = statSync(abs);
     if (st.isDirectory()) {
       if (name === 'node_modules' || name === 'dist') continue;
       if (name === '__tests__') continue;
-      walk(abs, out);
+      walkSourceFiles(abs, out);
       continue;
     }
     if (!/\.(ts|tsx)$/.test(name)) continue;
@@ -305,7 +318,7 @@ function main(argv: readonly string[]): void {
   }
 
   const files: string[] = [];
-  walk(root, files);
+  walkSourceFiles(root, files);
 
   const changed: FileResult[] = [];
   const residuals: { file: string; line: number; literal: string }[] = [];
@@ -326,8 +339,8 @@ function main(argv: readonly string[]): void {
     const found = hasBindings ? findLegacyRequestLiterals(source, bindings) : [];
     candidates += found.length;
 
-    absoluteFetch += countMatches(source, /fetch\s*\(\s*['"`]\/api\/v1/gu);
-    otherAbsolute += countMatches(source, /['"`]\/api\/v1(?![\/\w])/gu);
+    absoluteFetch += countMatches(source, FETCH_ABSOLUTE_RE);
+    otherAbsolute += countMatches(source, OTHER_ABSOLUTE_RE);
 
     if (found.length > 0 && hasBindings) {
       const rel = relative(REPO_ROOT, abs).replace(/\\/g, '/');
