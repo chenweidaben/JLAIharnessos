@@ -21,6 +21,8 @@ import {
   startProbeLoop,
   _resetProbeLoop,
   type ProbeFn,
+  type ProbeIntervalHandle,
+  type ProbeLoopScheduler,
 } from '@/bff/agents/modelHealthProbe.js';
 
 /** 构造合法测试卡片 */
@@ -54,8 +56,6 @@ function makeCard(overrides: Partial<ModelCard> = {}): ModelCard {
     ...overrides,
   };
 }
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let registry: ModelRegistry;
 let clock: number;
@@ -212,60 +212,137 @@ describe('probeOnce - 冷却期与半开语义', () => {
 // 定时探测循环
 // ============================================================================
 
-describe('startProbeLoop - 定时循环', () => {
-  it('按间隔调用注入探针；stop 后不再调用', async () => {
-    const probeFn = mock<ProbeFn>(async () => ({ available: true, latencyMs: 120 }));
-    const stop = startProbeLoop(registry, 0.02, probeFn);
+// ---------------------------------------------------------------------------
+// 可控假调度器（r81/S62 第 6 批）：把「定时循环」的 tick 从墙钟里解耦。
+//
+// 旧写法用真实 20ms 定时器 + sleep(30)/sleep(60) 去**推测** tick 次数（`<=2` / `>=2`）。
+// 这类断言实际断言的是「宿主调度没被拖慢」：门禁里 100 个测试文件同进程并发、空闲内存只剩
+// 数百兆时，sleep(60) 这个窗口里 20ms 定时器可能只跑出 1 次（实测 Received: 1），于是判红，
+// 而产品语义（重复启动先停旧循环）并没有坏。
+//
+// 现在手动推进 tick：断言从区间改为**精确次数**，比原来更严，且与宿主负载无关。
+// ---------------------------------------------------------------------------
+interface FakeScheduler {
+  readonly scheduler: ProbeLoopScheduler;
+  /** 推进一次（等价于所有活跃定时器各到点一次） */
+  tick(): void;
+  /** 连续推进 n 次 */
+  tickTimes(n: number): void;
+  /** 每次 setInterval 收到的间隔（毫秒），用于锁死 intervalSec→ms 换算 */
+  readonly armedIntervals: number[];
+  /** 当前活跃定时器数量 */
+  activeCount(): number;
+}
 
-    await sleep(120);
-    expect(probeFn.mock.calls.length).toBeGreaterThanOrEqual(3);
-    expect(probeFn.mock.calls.length).toBeLessThanOrEqual(12);
+function makeFakeScheduler(): FakeScheduler {
+  let nextId = 1;
+  const active = new Map<number, { handler: () => void; intervalMs: number }>();
+  const armedIntervals: number[] = [];
+  const scheduler: ProbeLoopScheduler = {
+    setInterval: (handler, intervalMs) => {
+      const id = nextId;
+      nextId += 1;
+      active.set(id, { handler, intervalMs });
+      armedIntervals.push(intervalMs);
+      return id as unknown as ProbeIntervalHandle;
+    },
+    clearInterval: (handle) => {
+      active.delete(handle as unknown as number);
+    },
+  };
+  const tick = (): void => {
+    // 快照遍历：回调里调用 clearInterval 不影响本轮遍历
+    for (const [id, entry] of [...active.entries()]) {
+      if (active.has(id)) entry.handler();
+    }
+  };
+  return {
+    scheduler,
+    tick,
+    tickTimes: (n) => {
+      for (let i = 0; i < n; i += 1) tick();
+    },
+    armedIntervals,
+    activeCount: () => active.size,
+  };
+}
+
+/** 清空微任务队列：让 tick 里 fire-and-forget 的 async 探针把结果写回注册表 */
+async function flushMicrotasks(times = 8): Promise<void> {
+  for (let i = 0; i < times; i += 1) await Promise.resolve();
+}
+
+describe('startProbeLoop - 定时循环', () => {
+  it('按间隔调用注入探针；stop 后不再调用', () => {
+    const fake = makeFakeScheduler();
+    const probeFn = mock<ProbeFn>(async () => ({ available: true, latencyMs: 120 }));
+    const stop = startProbeLoop(registry, 0.02, probeFn, undefined, fake.scheduler);
+
+    // 0.02s 必须换算成 20ms，且启动后只挂一个定时器
+    expect(fake.armedIntervals).toEqual([20]);
+    expect(fake.activeCount()).toBe(1);
+
+    fake.tickTimes(5);
+    expect(probeFn.mock.calls.length).toBe(5);
 
     stop();
-    const countAfterStop = probeFn.mock.calls.length;
-    await sleep(80);
-    expect(probeFn.mock.calls.length).toBe(countAfterStop);
+    expect(fake.activeCount()).toBe(0);
+    fake.tickTimes(3);
+    expect(probeFn.mock.calls.length).toBe(5); // stop 之后一次都不再调用
   });
 
   it('探针抛错被捕获记为失败，循环不中断', async () => {
+    const fake = makeFakeScheduler();
     const probeFn = mock<ProbeFn>(async () => {
       throw new Error('probe boom');
     });
-    startProbeLoop(registry, 0.02, probeFn);
+    startProbeLoop(registry, 0.02, probeFn, undefined, fake.scheduler);
 
-    await sleep(80);
-    expect(probeFn.mock.calls.length).toBeGreaterThanOrEqual(2);
+    fake.tickTimes(2);
+    await flushMicrotasks();
+    expect(probeFn.mock.calls.length).toBe(2);
 
     const health = registry.getCard('probe-001')?.health;
     expect(health?.available).toBe(false);
     expect(health?.lastError).toContain('探针执行异常');
     expect(health?.lastError).toContain('probe boom');
+
+    // 不中断：再推进一次仍然继续调用
+    fake.tickTimes(1);
+    expect(probeFn.mock.calls.length).toBe(3);
   });
 
-  it('未指定 cardIds 时仅遍历 active / shadow / standby 卡片', async () => {
+  it('未指定 cardIds 时仅遍历 active / shadow / standby 卡片', () => {
+    const fake = makeFakeScheduler();
     registry.register(makeCard({ id: 'draft-001', status: 'draft' }));
     const probeFn = mock<ProbeFn>(async () => ({ available: true }));
-    const stop = startProbeLoop(registry, 0.02, probeFn);
+    const stop = startProbeLoop(registry, 0.02, probeFn, undefined, fake.scheduler);
 
-    await sleep(80);
+    fake.tickTimes(2);
     const probedIds = probeFn.mock.calls.map((call) => call[0].id);
-    expect(probedIds).toContain('probe-001');
+    expect(probedIds).toEqual(['probe-001', 'probe-001']);
     expect(probedIds).not.toContain('draft-001');
     stop();
   });
 
-  it('重复启动先停旧循环，旧探针不再被调用', async () => {
+  it('重复启动先停旧循环，旧探针不再被调用', () => {
+    const fake = makeFakeScheduler();
     const probeFn1 = mock<ProbeFn>(async () => ({ available: true }));
-    const stop1 = startProbeLoop(registry, 0.02, probeFn1);
-    await sleep(30);
+    startProbeLoop(registry, 0.02, probeFn1, undefined, fake.scheduler);
+    fake.tickTimes(2);
+    expect(probeFn1.mock.calls.length).toBe(2);
 
     const probeFn2 = mock<ProbeFn>(async () => ({ available: true }));
-    const stop2 = startProbeLoop(registry, 0.02, probeFn2);
-    await sleep(60);
+    const stop2 = startProbeLoop(registry, 0.02, probeFn2, undefined, fake.scheduler);
 
-    expect(probeFn1.mock.calls.length).toBeLessThanOrEqual(2);
-    expect(probeFn2.mock.calls.length).toBeGreaterThanOrEqual(2);
-    stop1();
+    // 旧句柄已被清除，调度器上只剩新循环这一个定时器
+    expect(fake.activeCount()).toBe(1);
+
+    fake.tickTimes(3);
+    expect(probeFn1.mock.calls.length).toBe(2); // 冻结在切换前的次数
+    expect(probeFn2.mock.calls.length).toBe(3);
+    // 旧 stop 句柄与新循环共用模块级句柄，此处置零后再断言无活跃定时器
     stop2();
+    expect(fake.activeCount()).toBe(0);
   });
 });

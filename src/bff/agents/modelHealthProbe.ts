@@ -55,12 +55,41 @@ const PROBING_STATUSES = new Set<ModelCard['status']>(['active', 'shadow', 'stan
 /** 熔断打开时间戳台账（进程内存；重启丢失属本切片口径，后续随注册表持久化） */
 const openedAtByCard = new Map<string, number>();
 
+/**
+ * 定时器句柄类型（默认实现为全局 setInterval 的返回值）
+ *
+ * @remarks
+ * 把句柄与调度器一起抽象出来，是为了让单测注入「可控假时钟」——见 ProbeLoopScheduler。
+ */
+export type ProbeIntervalHandle = ReturnType<typeof setInterval>;
+
+/**
+ * 定时调度器注入面。
+ *
+ * 默认使用全局 `setInterval` / `clearInterval`；单测注入假调度器后可**手动推进 tick**，
+ * 从而用「精确调用次数」断言循环语义，而不是用墙钟 sleep 去推测「大概会 tick 几次」。
+ * 后者在并发满载的机器上必然漂移（r81/S62 第 6 批的 flaky 根因）。
+ */
+export interface ProbeLoopScheduler {
+  readonly setInterval: (handler: () => void, intervalMs: number) => ProbeIntervalHandle;
+  readonly clearInterval: (handle: ProbeIntervalHandle) => void;
+}
+
+/** 默认调度器：全局定时器 */
+const DEFAULT_SCHEDULER: ProbeLoopScheduler = {
+  setInterval: (handler, intervalMs) => setInterval(handler, intervalMs),
+  clearInterval: (handle) => clearInterval(handle),
+};
+
 /** 当前运行中的定时句柄（重复启动先停旧循环） */
-let _timer: ReturnType<typeof setInterval> | null = null;
+let _timer: ProbeIntervalHandle | null = null;
+
+/** 与 _timer 配套的清除函数（必须与创建它的调度器同源，否则句柄类型不匹配） */
+let _clearTimer: ProbeLoopScheduler['clearInterval'] = DEFAULT_SCHEDULER.clearInterval;
 
 function stopLoop(): void {
   if (_timer !== null) {
-    clearInterval(_timer);
+    _clearTimer(_timer);
     _timer = null;
   }
 }
@@ -148,17 +177,22 @@ export function probeOnce(
  * - 每次 tick 逐个调用注入探针，结果经 probeOnce 写回注册表；
  * - 探针抛错被捕获并记为失败，不中断循环；
  * - 返回停止句柄；重复启动先停旧循环。
+ *
+ * @param scheduler 定时器调度器（缺省用全局 setInterval / clearInterval；单测注入假调度器）
  */
 export function startProbeLoop(
   registry: ModelRegistry,
   intervalSec: number,
   probeFn: ProbeFn,
   cardIds?: string[],
+  scheduler?: ProbeLoopScheduler,
 ): () => void {
   stopLoop();
   const intervalMs = intervalSec * 1000;
+  const setTick = scheduler?.setInterval ?? DEFAULT_SCHEDULER.setInterval;
+  _clearTimer = scheduler?.clearInterval ?? DEFAULT_SCHEDULER.clearInterval;
 
-  _timer = setInterval(() => {
+  _timer = setTick(() => {
     const ids =
       cardIds ??
       registry
@@ -184,9 +218,10 @@ export function startProbeLoop(
   return () => stopLoop();
 }
 
-/** 测试专用：停止循环并清空熔断打开时间戳台账 */
+/** 测试专用：停止循环并清空熔断打开时间戳台账（同时把清除函数复位到默认调度器） */
 export function _resetProbeLoop(): void {
   stopLoop();
+  _clearTimer = DEFAULT_SCHEDULER.clearInterval;
   openedAtByCard.clear();
 }
 
