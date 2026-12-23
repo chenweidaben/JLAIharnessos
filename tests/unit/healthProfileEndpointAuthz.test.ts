@@ -1,11 +1,13 @@
 /**
  * 健澜科技 jlmedaios - S44-C3 画像域端点鉴权一致性与越权回归
  *
- * （S45-C2 扩到六个端点；r81/S62 第 7 批 P2-A 追加 `/provenance-summary` 后为七个）
+ * （S45-C2 扩到六个端点；r81/S62 第 7 批 P2-A 追加 `/provenance-summary` 后为七个；
+ * 第 8 批 P2-C 追加 `/provenance-trend` 后为八个）
  *
  * 断言（结构 + 运行期）：
  *  1) **结构**：`/source`、`/transport`、`/metrics`、`/contract`、患者读路径、S45 新增的
- *     `/authz-metrics`、以及 P2-A 新增的 `/provenance-summary` 各端点在路由表里都必须 `auth: true`
+ *     `/authz-metrics`、P2-A 新增的 `/provenance-summary`、P2-C 新增的 `/provenance-trend`
+ *     各端点在路由表里都必须 `auth: true`
  *     且挂同一个权限码 `patient_profile:read`，且全都落在 `/api/v1/patient-profile/` 前缀下；
  *     路由源码不得出现任何内联角色判断。
  *  2) **运行期（完整 HTTP 栈，进程内）**：每个端点 × 四种身份 —— 无令牌 401、有角色但缺码 403、
@@ -39,7 +41,7 @@ import { RICH_BUNDLE } from '../fixtures/healthProfileRichBundle';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 const index = buildRouteIndex(allHealthProfileRoutes);
-/** 画像域全部读端点（三独立端点 + 患者读路径 + 契约端点 + S45-C2 判定可观测端点 + P2-A 可信度汇总端点） */
+/** 画像域全部读端点（三独立端点 + 患者读路径 + 契约端点 + S45-C2 判定可观测端点 + P2-A 可信度汇总端点 + P2-C 趋势端点） */
 const ENDPOINTS = [
   '/api/v1/patient-profile/p-authz',
   '/api/v1/patient-profile/source',
@@ -48,6 +50,7 @@ const ENDPOINTS = [
   '/api/v1/patient-profile/contract',
   '/api/v1/patient-profile/authz-metrics',
   '/api/v1/patient-profile/provenance-summary?patientRef=p-authz',
+  '/api/v1/patient-profile/provenance-trend?patientRef=p-authz&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30',
 ] as const;
 
 const NOT_FOUND_RESPONSE = (traceId: string): Response => json(fail(ErrorCode.NOT_FOUND, '路由不存在：', traceId), 404);
@@ -107,6 +110,7 @@ describe('S44-C3 端点鉴权同源性（结构断言）', () => {
     const ROUTE_PATHS = [
       '/api/v1/patient-profile/:patientRef',
       '/api/v1/patient-profile/provenance-summary',
+      '/api/v1/patient-profile/provenance-trend',
       '/api/v1/patient-profile/source',
       '/api/v1/patient-profile/transport',
       '/api/v1/patient-profile/metrics',

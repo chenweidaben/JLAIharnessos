@@ -51,6 +51,14 @@ import {
 import { requirePermissionCode } from '../middleware/auth.js';
 import { buildFieldProvenance } from '../agents/healthProfileFieldProvenance.js';
 import { buildTrustSummary } from '../agents/healthProfileTrustSummary.js';
+import {
+  buildDegradedTrendWindow,
+  buildTrendReport,
+  planTrendWindows,
+  projectTrendWindow,
+  resolveProfileTrendQuery,
+  type TrendWindowView,
+} from '../agents/healthProfileTrend.js';
 import { evaluatePhiNarrowing, resolvePhiNarrowingMode } from '../agents/profilePhiNarrowing.js';
 import { HEALTH_PROFILE_PERMISSIONS } from '../permissions.js';
 import { type Ctx, ErrorCode, fail, json, ok, type RouteDef } from '../types.js';
@@ -203,6 +211,9 @@ export const AUTHZ_METRICS_ENDPOINT_PATH = '/api/v1/patient-profile/authz-metric
 
 /** r81/S62 第 7 批 P2-A：来源可信度与覆盖度汇总端点（追加只读面，患者引用走 query） */
 export const PROVENANCE_SUMMARY_ENDPOINT_PATH = '/api/v1/patient-profile/provenance-summary';
+
+/** r81/S62 第 8 批 P2-C：来源可信度趋势 / 时间轴端点（追加只读面，患者引用与窗口参数走 query） */
+export const PROVENANCE_TREND_ENDPOINT_PATH = '/api/v1/patient-profile/provenance-trend';
 
 /**
  * S35-C2：运维只读端点的访问审计（患者维度**不适用**）。
@@ -487,6 +498,119 @@ export const healthProfileContractRoutes: RouteDef[] = [
         const code = responseCodeForReadFailure(failure);
         return json(fail(code, `可信度汇总生成失败[${failure.reason}]：${failure.detail}`, c.traceId), failure.httpStatus);
       }
+    },
+  },
+  /**
+   * r81/S62 第 8 批 P2-C：来源可信度趋势 / 时间轴（独立端点，理由见 `healthProfileTrend.ts` 头注释）。
+   *
+   * 与汇总端点同一套权限码 / PHI 收窄闸 / 并发闸 / 熔断器 / 失败分类；患者引用与窗口参数走 query。
+   * 语义口径：
+   *  - 以 `asOf` 为终点向过去取 `windows` 个窗口、每窗口一步长 `stepDays`；窗口读取**串行**，
+   *    避免撞读路径并发闸；
+   *  - 每窗口复用 `buildTrustSummary` 判定（不另立口径）：有数据 `present`、无数据 `absent`（不补零）、
+   *    读取失败 `degraded`（账本 null，不当成 0）；
+   *  - 响应零 PHI：不含 patientRef / 姓名 / 字段取值。
+   */
+  {
+    method: 'GET',
+    path: PROVENANCE_TREND_ENDPOINT_PATH,
+    auth: true,
+    handle: async (c: Ctx): Promise<Response> => {
+      const denied = requirePermissionCode(c, HEALTH_PROFILE_PERMISSIONS.READ);
+      if (denied) {
+        recordEndpointAccess(c, PROVENANCE_TREND_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return denied;
+      }
+      const narrowed = denyPhiNarrowing(c);
+      if (narrowed) {
+        recordEndpointAccess(c, PROVENANCE_TREND_ENDPOINT_PATH, 'PERMISSION_DENIED');
+        return narrowed;
+      }
+      const patientRef = (c.query.get('patientRef') ?? '').trim();
+      if (!PATIENT_REF_RE.test(patientRef)) {
+        recordEndpointAccess(c, PROVENANCE_TREND_ENDPOINT_PATH, 'BAD_REQUEST');
+        return json(fail(ErrorCode.BAD_REQUEST, 'patientRef 只允许字母数字与 . _ : -，长度 1-64', c.traceId), 400);
+      }
+      const trendQuery = resolveProfileTrendQuery(c.query);
+      if (!trendQuery.ok) {
+        recordEndpointAccess(c, PROVENANCE_TREND_ENDPOINT_PATH, 'BAD_REQUEST');
+        return json(
+          fail(ErrorCode.BAD_REQUEST, `查询参数非法[${trendQuery.reason}]：${trendQuery.detail}`, c.traceId),
+          400,
+        );
+      }
+      const mappingMode = resolveFhirMappingMode();
+      const plans = planTrendWindows({ asOf: trendQuery.asOf, windows: trendQuery.windows, stepDays: trendQuery.stepDays });
+
+      let source: HealthProfileSource;
+      try {
+        source = defaultHealthProfileSource();
+      } catch (e) {
+        // 装配失败：连窗口读都没进；按既有失败语义返回（不编造趋势账本）
+        if (isProfileReadBreakerOpenError(e) || isProfileReadBusyError(e)) {
+          recordEndpointAccess(c, PROVENANCE_TREND_ENDPOINT_PATH, 'INTERNAL_ERROR');
+          return json(fail(ErrorCode.SERVICE_UNAVAILABLE, `趋势读取装配失败[${e.reason}]`, c.traceId), 503);
+        }
+        const failure = classifyProfileReadFailure(e);
+        recordEndpointAccess(c, PROVENANCE_TREND_ENDPOINT_PATH, 'INTERNAL_ERROR');
+        const code = responseCodeForReadFailure(failure);
+        return json(fail(code, `趋势读取装配失败[${failure.reason}]：${failure.detail}`, c.traceId), failure.httpStatus);
+      }
+
+      const series: TrendWindowView[] = [];
+      let sourceKind = source.kind;
+      let realConnected = false;
+      // 串行逐窗口读取：避免并发闸被同一次趋势请求占满；单窗口失败只标 degraded，不拖垮整页
+      for (const plan of plans) {
+        try {
+          const read = await source.read(patientRef);
+          sourceKind = read.kind;
+          realConnected = read.realDataSourceConnected;
+          const snapshot = buildHealthProfile(read.bundle, { asOf: plan.endAt, mapping: mappingMode });
+          assertSnapshotMatchesContract(snapshot);
+          const provenance = buildFieldProvenance({
+            snapshot,
+            mappingMode,
+            labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+            evidence: { readOk: true, reasonCode: null },
+          });
+          const summary = buildTrustSummary({
+            snapshot,
+            provenance,
+            mappingMode,
+            labelRegistryVersion: PROFILE_LABEL_REGISTRY_VERSION,
+            evidence: { readOk: true, reasonCode: null },
+          });
+          series.push(projectTrendWindow(plan, summary));
+        } catch (e) {
+          let degradedReason: string;
+          if (isProfileReadBreakerOpenError(e) || isProfileReadBusyError(e)) {
+            degradedReason = e.reason;
+          } else {
+            const failure = classifyProfileReadFailure(e);
+            degradedReason = failure.reason;
+            // 熔断 / 并发闸拒绝未触达数据源，不计入读指标；其余失败按六类原因入近窗
+            recordProfileReadOutcome(failure.reason, new Date().toISOString());
+          }
+          series.push(buildDegradedTrendWindow(plan, degradedReason));
+        }
+      }
+
+      recordProfileAccess(c, {
+        patientRef,
+        outcome: 'OK',
+        occurredAt: new Date().toISOString(),
+        asOf: trendQuery.asOf,
+        source: sourceKind,
+        mappingMode,
+      });
+      const report = buildTrendReport({
+        asOf: trendQuery.asOf,
+        windows: trendQuery.windows,
+        stepDays: trendQuery.stepDays,
+        series,
+      });
+      return json(ok({ source: sourceKind, realDataSourceConnected: realConnected, trend: report }, 'ok', c.traceId));
     },
   },
   /**

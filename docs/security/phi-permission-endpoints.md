@@ -32,6 +32,7 @@ S44-C3 把 `patient_profile:read` 收窄成「必须显式持有」（admin 不�
 | --- | --- | --- |
 | `/api/v1/patient-profile/:patientRef` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/provenance-summary` | `patient_profile:read` | 1 |
+| `/api/v1/patient-profile/provenance-trend` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/source` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/transport` | `patient_profile:read` | 1 |
 | `/api/v1/patient-profile/metrics` | `patient_profile:read` | 1 |
@@ -53,6 +54,14 @@ S44-C3 把 `patient_profile:read` 收窄成「必须显式持有」（admin 不�
 > 「源码端点未在映射表登记（新增端点漏登记 = 漏审计）+ 集合大小不等」两项判红（红摘要
 > `reports/gate-runs/gate-all-20261223-0636.json` 已入库）。这正是该机检存在的意义：**新端点漏登记
 > 不会被单测发现**。本表补行后同一条门禁转绿。
+
+> `/provenance-trend` 是 r81/S62 第 8 批新增的「来源可信度趋势 / 时间轴」只读端点（P2-B 产品项）：
+> 以 `asOf` 为终点向过去取 `windows` 个窗口、每窗口一步长 `stepDays`，逐窗口给出有无数据与字段归因
+> 计数（判定复用 `provenance-summary` 同一套 `buildTrustSummary`）。**响应不含患者标识、姓名与任何字段
+> 取值**；患者引用与窗口参数走 query。它同样**复用** `patient_profile:read` 而不新立码，与主读路径
+> 共用同一套权限码、收窄闸、并发闸与熔断器；也不进 `docs/api/health-profile-contract.generated.md`
+> （该文档的 12 键快照 / 9 键信封口径本批未动）。读取失败的窗口标 `degraded`（账本置 null，不当成 0），
+> 无数据窗口如实报 `absent`（不补零伪造趋势）。
 
 ## 已知残余风险（不在本表能挡住的范围，需处置决策）
 

@@ -1,0 +1,368 @@
+{
+  "schemaVersion": "profile-trend-e2e/v1",
+  "generatedAt": "2026-12-23T07:45:02.126Z",
+  "endpoint": "/api/v1/patient-profile/provenance-trend",
+  "ok": false,
+  "fatal": null,
+  "bootMs": 4115,
+  "mockGateway": {
+    "kind": "loopback-fhir-r4",
+    "$everythingHits": 7,
+    "resources": [
+      "Patient",
+      "Condition",
+      "MedicationRequest",
+      "Observation",
+      "Encounter",
+      "RiskAssessment"
+    ]
+  },
+  "bff": {
+    "entry": "src/bff/server.ts",
+    "env": {
+      "HEALTH_PROFILE_SOURCE": "fhir-gateway",
+      "DATABASE_URL": "<empty>",
+      "MEDMUSE_PROFILE_ACCESS_LOG": "off"
+    }
+  },
+  "negated": [
+    "trend-200-multi-window"
+  ],
+  "cases": [
+    {
+      "id": "trend-200-multi-window",
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=3&stepDays=30",
+      "tokenKind": "doctor",
+      "expectStatus": 200,
+      "observedStatus": 200,
+      "ok": false,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": false,
+          "detail": "期望 200，实测 200"
+        },
+        {
+          "id": "trend-keys",
+          "ok": false,
+          "detail": "实测键集合=asOf,series,stepDays,version,windows"
+        },
+        {
+          "id": "series-length",
+          "ok": false,
+          "detail": "series=3，windows=3"
+        },
+        {
+          "id": "fhir-gateway-source",
+          "ok": false,
+          "detail": "source 实测 fhir-gateway"
+        },
+        {
+          "id": "no-patient-identifier",
+          "ok": false,
+          "detail": "响应体不得回显患者引用"
+        },
+        {
+          "id": "no-field-values",
+          "ok": false,
+          "detail": "响应体不得带回字段取值"
+        },
+        {
+          "id": "all-present",
+          "ok": false,
+          "detail": "present=3 absent=0 degraded=0"
+        },
+        {
+          "id": "coverage-total",
+          "ok": false,
+          "detail": "coverage.total 应为 6，实测 6"
+        },
+        {
+          "id": "fields-ledger",
+          "ok": false,
+          "detail": "attributed+unattributed=22+1 vs present=23"
+        }
+      ],
+      "observed": {
+        "source": "fhir-gateway",
+        "realDataSourceConnected": false,
+        "windows": 3,
+        "stepDays": 30,
+        "seriesLength": 3,
+        "statuses": "present+present+present",
+        "presentWindows": 3,
+        "absentWindows": 0,
+        "degradedWindows": 0,
+        "coveragePresent": 6,
+        "coverageTotal": 6,
+        "fieldsPresent": 23,
+        "fieldsAttributed": 22,
+        "fieldsUnattributed": 1,
+        "degradedReason": null,
+        "trendKeys": "asOf,series,stepDays,version,windows"
+      }
+    },
+    {
+      "id": "trend-absent-200",
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P-ABSENT&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30",
+      "tokenKind": "doctor",
+      "expectStatus": 200,
+      "observedStatus": 200,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 200，实测 200"
+        },
+        {
+          "id": "trend-keys",
+          "ok": true,
+          "detail": "实测键集合=asOf,series,stepDays,version,windows"
+        },
+        {
+          "id": "series-length",
+          "ok": true,
+          "detail": "series=2，windows=2"
+        },
+        {
+          "id": "fhir-gateway-source",
+          "ok": true,
+          "detail": "source 实测 fhir-gateway"
+        },
+        {
+          "id": "no-patient-identifier",
+          "ok": true,
+          "detail": "响应体不得回显患者引用"
+        },
+        {
+          "id": "no-field-values",
+          "ok": true,
+          "detail": "响应体不得带回字段取值"
+        },
+        {
+          "id": "all-absent",
+          "ok": true,
+          "detail": "present=0 absent=2 degraded=0"
+        },
+        {
+          "id": "absent-zero-ledger",
+          "ok": true,
+          "detail": "coverage.present=0 fields.present=0"
+        }
+      ],
+      "observed": {
+        "source": "fhir-gateway",
+        "realDataSourceConnected": false,
+        "windows": 2,
+        "stepDays": 30,
+        "seriesLength": 2,
+        "statuses": "absent+absent",
+        "presentWindows": 0,
+        "absentWindows": 2,
+        "degradedWindows": 0,
+        "coveragePresent": 0,
+        "coverageTotal": 6,
+        "fieldsPresent": 0,
+        "fieldsAttributed": 0,
+        "fieldsUnattributed": 0,
+        "degradedReason": null,
+        "trendKeys": "asOf,series,stepDays,version,windows"
+      }
+    },
+    {
+      "id": "trend-unauthenticated-401",
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30",
+      "tokenKind": "none",
+      "expectStatus": 401,
+      "observedStatus": 401,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 401，实测 401"
+        },
+        {
+          "id": "no-trend-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带趋势数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "windows": null,
+        "stepDays": null,
+        "seriesLength": 0,
+        "statuses": "",
+        "presentWindows": 0,
+        "absentWindows": 0,
+        "degradedWindows": 0,
+        "coveragePresent": null,
+        "coverageTotal": null,
+        "fieldsPresent": null,
+        "fieldsAttributed": null,
+        "fieldsUnattributed": null,
+        "degradedReason": null,
+        "trendKeys": ""
+      }
+    },
+    {
+      "id": "trend-admin-no-code-403",
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30",
+      "tokenKind": "admin-no-code",
+      "expectStatus": 403,
+      "observedStatus": 403,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 403，实测 403"
+        },
+        {
+          "id": "no-trend-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带趋势数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "windows": null,
+        "stepDays": null,
+        "seriesLength": 0,
+        "statuses": "",
+        "presentWindows": 0,
+        "absentWindows": 0,
+        "degradedWindows": 0,
+        "coveragePresent": null,
+        "coverageTotal": null,
+        "fieldsPresent": null,
+        "fieldsAttributed": null,
+        "fieldsUnattributed": null,
+        "degradedReason": null,
+        "trendKeys": ""
+      }
+    },
+    {
+      "id": "trend-degraded-200",
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P-DOWN&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30",
+      "tokenKind": "doctor",
+      "expectStatus": 200,
+      "observedStatus": 200,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 200，实测 200"
+        },
+        {
+          "id": "trend-keys",
+          "ok": true,
+          "detail": "实测键集合=asOf,series,stepDays,version,windows"
+        },
+        {
+          "id": "series-length",
+          "ok": true,
+          "detail": "series=2，windows=2"
+        },
+        {
+          "id": "fhir-gateway-source",
+          "ok": true,
+          "detail": "source 实测 fhir-gateway"
+        },
+        {
+          "id": "no-patient-identifier",
+          "ok": true,
+          "detail": "响应体不得回显患者引用"
+        },
+        {
+          "id": "no-field-values",
+          "ok": true,
+          "detail": "响应体不得带回字段取值"
+        },
+        {
+          "id": "all-degraded",
+          "ok": true,
+          "detail": "present=0 absent=0 degraded=2"
+        },
+        {
+          "id": "degraded-carries-reason",
+          "ok": true,
+          "detail": "degradedReason=CONNECTION"
+        },
+        {
+          "id": "degraded-no-fabricated-ledger",
+          "ok": true,
+          "detail": "降级窗口账本必须为 null（不得当成 0）"
+        }
+      ],
+      "observed": {
+        "source": "fhir-gateway",
+        "realDataSourceConnected": false,
+        "windows": 2,
+        "stepDays": 30,
+        "seriesLength": 2,
+        "statuses": "degraded+degraded",
+        "presentWindows": 0,
+        "absentWindows": 0,
+        "degradedWindows": 2,
+        "coveragePresent": null,
+        "coverageTotal": null,
+        "fieldsPresent": null,
+        "fieldsAttributed": null,
+        "fieldsUnattributed": null,
+        "degradedReason": "CONNECTION",
+        "trendKeys": "asOf,series,stepDays,version,windows"
+      }
+    },
+    {
+      "id": "trend-bad-windows-400",
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=99&stepDays=30",
+      "tokenKind": "doctor",
+      "expectStatus": 400,
+      "observedStatus": 400,
+      "ok": true,
+      "assertions": [
+        {
+          "id": "status",
+          "ok": true,
+          "detail": "期望 400，实测 400"
+        },
+        {
+          "id": "no-trend-on-error",
+          "ok": true,
+          "detail": "错误响应不得夹带趋势数据"
+        }
+      ],
+      "observed": {
+        "source": null,
+        "realDataSourceConnected": false,
+        "windows": null,
+        "stepDays": null,
+        "seriesLength": 0,
+        "statuses": "",
+        "presentWindows": 0,
+        "absentWindows": 0,
+        "degradedWindows": 0,
+        "coveragePresent": null,
+        "coverageTotal": null,
+        "fieldsPresent": null,
+        "fieldsAttributed": null,
+        "fieldsUnattributed": null,
+        "degradedReason": null,
+        "trendKeys": ""
+      }
+    }
+  ],
+  "redLines": [
+    "零院内库（DATABASE_URL 置空）",
+    "只 loopback",
+    "零真实出网",
+    "未跑不写成通过"
+  ],
+  "childLogTail": "GET http://127.0.0.1:57921/api/v1/patient-profile/provenance-trend?patientRef=P-ABSENT&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30 200 5ms [trc_mxztv2qh_izqqhf]\nGET http://127.0.0.1:57921/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30 401 1ms [trc_mxztv2qm_of575r]\nGET http://127.0.0.1:57921/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30 403 1ms [trc_mxztv2qo_04zkln]\nGET http://127.0.0.1:57921/api/v1/patient-profile/provenance-trend?patientRef=P-DOWN&asOf=2026-12-20T00:00:00.000Z&windows=2&stepDays=30 200 4ms [trc_mxztv2qq_o1iqfy]\nGET http://127.0.0.1:57921/api/v1/patient-profile/provenance-trend?patientRef=P100001&asOf=2026-12-20T00:00:00.000Z&windows=99&s"
+}
