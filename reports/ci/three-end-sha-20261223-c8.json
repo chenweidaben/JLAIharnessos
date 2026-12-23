@@ -1,0 +1,31 @@
+{
+  "schema": "three-end-sha@1",
+  "batch": "r81/S62-c8",
+  "branch": "consult-agent-m86",
+  "capturedAt": "2026-12-23T08:12:00Z",
+  "baseHeadBefore": "a19125f80ca998251500ab1d5b6898a8a530e56f",
+  "commits": [
+    { "sha": "8d405815", "subject": "feat(ci): fetch 直连数单调棘轮守门（基线单一来源 · 只许降不许升）", "files": 5 },
+    { "sha": "6ddc8943", "subject": "refactor(web): 首批 pages/admin 页面迁到统一请求层 @/api/client（fetch 直连 -61）", "files": 38 },
+    { "sha": "7ac84686", "subject": "feat(profile): 画像来源可信度趋势/时间轴只读端点（零 PHI · 失败不当 0）", "files": 9 },
+    { "sha": "5520ee3a", "subject": "docs(patrol): 第 8 批简报 + 待拍板附记 + 门禁摘要", "files": 4 }
+  ],
+  "heads": {
+    "local": "5520ee3ae0c600bd6dcfabc16e65d2a405a159b3",
+    "origin": "5520ee3ae0c600bd6dcfabc16e65d2a405a159b3",
+    "mirror": "5520ee3ae0c600bd6dcfabc16e65d2a405a159b3"
+  },
+  "threeEndConsistent": true,
+  "postCommitChecks": {
+    "workingTreeCleanAfterCommits": true,
+    "ratchetGateStepExitCode": 0,
+    "ratchetReading": "fetch 直连基线=1722｜实测=1722｜差额=0｜PASS",
+    "gateAllSummary": "reports/gate-runs/gate-all-20261223-0752.json（ok=true，steps=34 pass=31 fail=0 blocked=3 skipped=0）",
+    "blockedStepsNotRun": ["java-monolith-it", "monolith-mvn-test", "pg-integration"]
+  },
+  "notes": [
+    "git add 采用精确路径列举，未使用 git add -A。",
+    "提交为常规 commit（非 amend、非强推），origin 与 mirror 均为 fast-forward a19125f8..5520ee3a。",
+    "三端 SHA 由 git rev-parse HEAD 与 git ls-remote origin/mirror 实时读取，非记忆值。"
+  ]
+}
