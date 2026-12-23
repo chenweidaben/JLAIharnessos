@@ -30,6 +30,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -154,18 +155,8 @@ export default function IntegrationDeepPage() {
       } else {
         body = { ...body, data: JSON.parse(descInput) };
       }
-      const resp = await fetch('/api/v1/integration/deep/parse', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '请求失败');
-        setResult(null);
-        return;
-      }
-      setResult(json.data as DeepResp);
+      const result = await post<DeepResp>('/integration/deep/parse', body);
+      setResult(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常/JSON 格式错误');
       setResult(null);

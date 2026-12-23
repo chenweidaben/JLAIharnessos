@@ -1,7 +1,7 @@
 /**
  * 健澜科技 jlmedaios - M140-B 科研项目管理页（医院管理深化，仅 admin）
  *
- * 展示 BFF /api/v1/admin/research 的科研项目台账。
+ * 展示 BFF /admin/research 的科研项目台账。
  * 核心红线：跟踪到结题，不能登记完就不管了——
  *   申报中 -> 进行中 -> 已结题 -> 已验收，进度 100% 自动收口为已结题。
  *
@@ -30,6 +30,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post, put } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -83,14 +84,8 @@ export default function ResearchListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/research');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as ResearchView);
+      const data = await get<ResearchView>('/admin/research');
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -107,19 +102,10 @@ export default function ResearchListPage() {
     const values = await regForm.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/admin/research', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '登记失败', content: json.message || '请稍后重试' });
-      } else {
-        setRegisterOpen(false);
-        regForm.resetFields();
-        void load();
-      }
+      await post('/admin/research', values);
+      setRegisterOpen(false);
+      regForm.resetFields();
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {
@@ -132,19 +118,10 @@ export default function ResearchListPage() {
     const values = await progForm.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch(`/api/v1/admin/research/${progressTarget.id}/progress`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '更新失败', content: json.message || '请稍后重试' });
-      } else {
-        setProgressTarget(null);
-        progForm.resetFields();
-        void load();
-      }
+      await put(`/admin/research/${progressTarget.id}/progress`, values);
+      setProgressTarget(null);
+      progForm.resetFields();
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {

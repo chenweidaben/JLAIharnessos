@@ -5,7 +5,7 @@
  *   - 顶部深海蓝横幅 + 资源概览卡：已登记医院数 / 开放床位 / 开通协同能力项；
  *   - 转诊建议查询：输入病种关键词 + 所在区域 + 最低等级，实时推荐承接医院；
  *   - 协同医院表格：名称 / 等级 / 所在区域 / 重点专科 / 协同能力标签 / 床位 / 联络；
- *   - 登记新医院弹窗：POST /api/v1/regional/hospitals；
+ *   - 登记新医院弹窗：POST /regional/hospitals；
  *   - 跨院共享 patient_id 一律脱敏展示（P0****23），原始 EMPPI 不出院。
  * 视觉：深海蓝 VI（#0a2540 -> #123a5e 渐变头部）。
  *
@@ -16,6 +16,7 @@ import {
   Alert, Button, Card, Col, Form, Input, Layout, Modal, Row, Select, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -63,14 +64,8 @@ export default function RegionalCoopMapPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/regional/hospitals');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setList([]);
-        return;
-      }
-      setList((json.data as { list: Hospital[] }).list ?? []);
+      const data = await get<{ list: Hospital[] }>('/regional/hospitals');
+      setList(data.list ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setList([]);
@@ -94,14 +89,13 @@ export default function RegionalCoopMapPage() {
 
   const runReferralSuggest = async () => {
     const v = await queryForm.validateFields();
-    const params = new URLSearchParams();
-    if (v.condition) params.set('condition', v.condition);
-    if (v.location) params.set('location', v.location);
-    if (v.level) params.set('level', v.level);
+    const query: Record<string, string | undefined> = {};
+    if (v.condition) query.condition = v.condition;
+    if (v.location) query.location = v.location;
+    if (v.level) query.level = v.level;
     try {
-      const resp = await fetch(`/api/v1/regional/referral-suggest?${params.toString()}`);
-      const json = await resp.json();
-      if (json.code === 0) setSuggestions((json.data as { list: Hospital[] }).list ?? []);
+      const data = await get<{ list: Hospital[] }>('/regional/referral-suggest', query);
+      setSuggestions(data.list ?? []);
     } catch {
       setSuggestions([]);
     }
@@ -126,13 +120,10 @@ export default function RegionalCoopMapPage() {
 
   const submitCreate = async () => {
     const v = await createForm.validateFields();
-    await fetch('/api/v1/regional/hospitals', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: v.name, level: v.level, services: v.services,
-        specialties: (v.specialties ?? '').split(/[,，、]/).map((s: string) => s.trim()).filter(Boolean),
-        capacity: Number(v.capacity ?? 0), contact: v.contact,
-      }),
+    await post('/regional/hospitals', {
+      name: v.name, level: v.level, services: v.services,
+      specialties: (v.specialties ?? '').split(/[,，、]/).map((s: string) => s.trim()).filter(Boolean),
+      capacity: Number(v.capacity ?? 0), contact: v.contact,
     });
     setCreateOpen(false); createForm.resetFields(); void load();
   };

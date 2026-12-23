@@ -28,6 +28,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -58,16 +59,7 @@ export default function APIGatewayAdminPage() {
     const values = await routeForm.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/api-gateway/route', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '登记路由失败');
-        return;
-      }
+      await post('/api-gateway/route', values);
       message.success('网关路由已登记');
       setRouteOpen(false);
       routeForm.resetFields();
@@ -82,16 +74,7 @@ export default function APIGatewayAdminPage() {
     const values = await systemForm.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/api-gateway/external', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '登记外部系统失败');
-        return;
-      }
+      await post('/api-gateway/external', values);
       message.success('外部系统已登记');
       setSystemOpen(false);
       systemForm.resetFields();

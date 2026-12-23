@@ -34,6 +34,7 @@ import {
   Timeline,
   Typography,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -171,13 +172,10 @@ export default function DigitalTwinDeepPage() {
   /* ------------------------------ 拉取定时快照 ------------------------------ */
   const loadSnapshot = useCallback(async () => {
     try {
-      const resp = await fetch('/api/v1/admin/digital-twin/stream?building=main&floor=6');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '拉取实时快照失败');
-        return;
-      }
-      const data = json.data as TwinStreamSnapshot;
+      const data = await get<TwinStreamSnapshot>('/admin/digital-twin/stream', {
+        building: 'main',
+        floor: '6',
+      });
       lastVersion.current = data.version;
       setSnapshot(data);
       setError('');
@@ -200,18 +198,12 @@ export default function DigitalTwinDeepPage() {
     setSimLoading(true);
     setSimError('');
     try {
-      const resp = await fetch('/api/v1/admin/digital-twin/simulate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scenario: sc, period: pe }),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setSimError(json.message || '仿真失败');
-        return;
-      }
-      setFlow(json.data.flow as HospitalFlowResult);
-      setForecast(json.data.forecast as ResourceNeedResult);
+      const data = await post<{ flow: HospitalFlowResult; forecast: ResourceNeedResult }>(
+        '/admin/digital-twin/simulate',
+        { scenario: sc, period: pe },
+      );
+      setFlow(data.flow);
+      setForecast(data.forecast);
     } catch (e) {
       setSimError(e instanceof Error ? e.message : '网络异常');
     } finally {

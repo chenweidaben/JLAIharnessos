@@ -27,6 +27,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -133,14 +134,8 @@ export default function OpsPredictPage() {
     setLoadingP(true);
     setErrorP('');
     try {
-      const resp = await fetch(`/api/v1/admin/ops/predict?type=${t}&days=7`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setErrorP(json.message || '预测失败');
-        setPredict(null);
-        return;
-      }
-      setPredict(json.data as PredictResponse);
+      const data = await get<PredictResponse>('/admin/ops/predict', { type: t, days: 7 });
+      setPredict(data);
     } catch (e) {
       setErrorP(e instanceof Error ? e.message : '网络异常');
       setPredict(null);
@@ -185,18 +180,8 @@ export default function OpsPredictPage() {
           { resource: 'nurses', available: 35, dept: '全科' },
         ],
       };
-      const resp = await fetch('/api/v1/admin/ops/schedule-optimize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setErrorO(json.message || '排程优化失败');
-        setOpt(null);
-        return;
-      }
-      setOpt(json.data as OptimizeResponse);
+      const data = await post<OptimizeResponse>('/admin/ops/schedule-optimize', body);
+      setOpt(data);
     } catch (e) {
       setErrorO(e instanceof Error ? e.message : '网络异常');
       setOpt(null);

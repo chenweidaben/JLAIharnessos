@@ -29,6 +29,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -111,14 +112,8 @@ export default function InfectionControlMonitorPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/infection/events');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as EventsView);
+      const data = await get<EventsView>('/admin/infection/events');
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -135,17 +130,7 @@ export default function InfectionControlMonitorPage() {
     setSubmitting(true);
     setReportResult(null);
     try {
-      const resp = await fetch('/api/v1/admin/infection/report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setReportResult({ ok: false, text: json.message || '上报失败' });
-        return;
-      }
-      const d = json.data as { autoAlert: boolean; message: string };
+      const d = await post<{ autoAlert: boolean; message: string }>('/admin/infection/report', values);
       setReportResult({ ok: d.autoAlert, text: d.message });
       form.resetFields();
       void load();

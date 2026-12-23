@@ -3,7 +3,7 @@
  *
  * 【核心业务深化】
  *  - 录入病历五要素（主诉 / 现病史 / 鉴别诊断 / 诊疗计划 / 用药），
- *    点击「开始质控审核」调用 POST /api/v1/admin/records/audit；
+ *    点击「开始质控审核」调用 POST /admin/records/audit；
  *  - 逐项展示五项规则结果：合格项绿色 Tag，**不合格项整行红色高亮**；
  *  - 展示综合评分与建议等级；审核结论为"建议"，须质控医师人工确认。
  *  - 深海蓝 VI（主色 #0B2A4A，辅色 #1E5AA8）。
@@ -26,6 +26,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -103,26 +104,17 @@ export default function RecordQualityAdminPage() {
     const values = await form.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/admin/records/audit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          recordId: values.recordId ?? '',
-          recordContent: {
-            chiefComplaint: values.chiefComplaint,
-            presentIllness: values.presentIllness,
-            differentialDiagnosis: values.differentialDiagnosis,
-            treatmentPlan: values.treatmentPlan,
-            medications: parseMedications(values.medicationsText ?? ''),
-          },
-        }),
+      const data = await post<AuditResponse>('/admin/records/audit', {
+        recordId: values.recordId ?? '',
+        recordContent: {
+          chiefComplaint: values.chiefComplaint,
+          presentIllness: values.presentIllness,
+          differentialDiagnosis: values.differentialDiagnosis,
+          treatmentPlan: values.treatmentPlan,
+          medications: parseMedications(values.medicationsText ?? ''),
+        },
       });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '质控审核失败');
-        return;
-      }
-      setResult(json.data as AuditResponse);
+      setResult(data);
       message.success('质控审核完成');
     } catch (e) {
       message.error(e instanceof Error ? e.message : '网络异常');

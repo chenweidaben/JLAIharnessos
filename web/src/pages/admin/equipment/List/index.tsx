@@ -16,6 +16,7 @@ import {
   Alert, Button, Card, Col, Form, Input, DatePicker, Layout, Modal, Row, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post, put } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -71,14 +72,8 @@ export default function EquipmentListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/equipment');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as EquipmentView);
+      const data = await get<EquipmentView>('/admin/equipment');
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -114,12 +109,12 @@ export default function EquipmentListPage() {
 
   const submitRegister = async () => {
     const v = await regForm.validateFields();
-    await fetch('/api/v1/admin/equipment', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name: v.name, model: v.model, dept: v.dept,
-        purchaseDate: v.purchaseDate.format('YYYY-MM-DD'), value: Number(v.value ?? 0),
-      }),
+    await post('/admin/equipment', {
+      name: v.name,
+      model: v.model,
+      dept: v.dept,
+      purchaseDate: v.purchaseDate.format('YYYY-MM-DD'),
+      value: Number(v.value ?? 0),
     });
     setRegOpen(false); regForm.resetFields(); void load();
   };
@@ -127,9 +122,8 @@ export default function EquipmentListPage() {
   const submitMaintenance = async () => {
     if (!target) return;
     const v = await maintForm.validateFields();
-    await fetch(`/api/v1/admin/equipment/${target.id}/maintenance`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nextDate: v.nextDate.format('YYYY-MM-DD') }),
+    await put(`/admin/equipment/${target.id}/maintenance`, {
+      nextDate: v.nextDate.format('YYYY-MM-DD'),
     });
     setMaintOpen(false); setTarget(null); void load();
   };

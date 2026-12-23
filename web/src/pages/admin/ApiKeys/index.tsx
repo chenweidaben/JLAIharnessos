@@ -30,6 +30,7 @@ import {
   Typography,
   message,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -95,10 +96,7 @@ export default function ApiKeysPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/api-keys');
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '加载 API Key 台账失败');
-      const data = json.data as { total: number; items: ApiKeyItem[] };
+      const data = await get<{ total: number; items: ApiKeyItem[] }>('/admin/api-keys');
       setItems(data.items ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载失败');
@@ -117,19 +115,13 @@ export default function ApiKeysPage() {
     setSubmitting(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: values.name,
-          permissions: values.permissions,
-          ttlDays: values.ttlDays,
-          note: values.note ?? '',
-        }),
+      const createdKey = await post<CreatedKey>('/admin/api-keys', {
+        name: values.name,
+        permissions: values.permissions,
+        ttlDays: values.ttlDays,
+        note: values.note ?? '',
       });
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '签发失败');
-      setCreated(json.data as CreatedKey);
+      setCreated(createdKey);
       form.resetFields();
       message.success('API Key 已签发，请立即复制保存');
       void load();

@@ -26,11 +26,12 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
 
-/** 与 BFF GET /api/v1/admin/webhooks 输出对齐 */
+/** 与 BFF GET /admin/webhooks 输出对齐 */
 interface WebhookItem {
   id: number;
   url: string;
@@ -82,14 +83,8 @@ export default function WebhooksAdminPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/webhooks');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载 webhook 列表失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as ListResponse);
+      const data = await get<ListResponse>('/admin/webhooks');
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -106,22 +101,13 @@ export default function WebhooksAdminPage() {
     const values = await form.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/admin/webhooks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          url: values.url,
-          events: values.events,
-          description: values.description ?? '',
-        }),
+      const created = await post<{ secret?: string }>('/admin/webhooks', {
+        url: values.url,
+        events: values.events,
+        description: values.description ?? '',
       });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '登记失败');
-        return;
-      }
       message.success('webhook 已登记');
-      setCreatedSecret(typeof json.data?.secret === 'string' ? json.data.secret : '');
+      setCreatedSecret(typeof created.secret === 'string' ? created.secret : '');
       setModalOpen(false);
       form.resetFields();
       await load();

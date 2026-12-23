@@ -33,6 +33,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -85,10 +86,8 @@ export default function StatReportPage() {
   const loadSystem = useCallback(async () => {
     setError(null);
     try {
-      const resp = await fetch('/api/v1/admin/stat/system');
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '加载上报体系失败');
-      setSystem(json.data as DeepSystem);
+      const data = await get<DeepSystem>('/admin/stat/system');
+      setSystem(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载上报体系失败');
     }
@@ -99,11 +98,7 @@ export default function StatReportPage() {
   const collect = useCallback(async () => {
     setLoading(true); setError(null); setReceipt(null);
     try {
-      const qs = new URLSearchParams({ reportType, period });
-      const resp = await fetch(`/api/v1/admin/stat/collect?${qs.toString()}`);
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '数据采集失败');
-      const d = (json.data ?? {}) as Record<string, number | string>;
+      const d = (await get<Record<string, number | string> | null>('/admin/stat/collect', { reportType, period })) ?? {};
       setDataMap(d);
       setRows(Object.entries(d)
         .filter(([k]) => !k.startsWith('_'))
@@ -116,14 +111,8 @@ export default function StatReportPage() {
   const submit = useCallback(async () => {
     setSubmitting(true); setError(null);
     try {
-      const resp = await fetch('/api/v1/admin/stat/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        body: JSON.stringify({ reportType, period, data: dataMap }),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '上报被国家口径校验拒绝');
-      setReceipt(json.data as StatReceipt);
+      const receipt = await post<StatReceipt>('/admin/stat/submit', { reportType, period, data: dataMap });
+      setReceipt(receipt);
     } catch (e) {
       setError(e instanceof Error ? e.message : '上报失败');
     } finally { setSubmitting(false); }

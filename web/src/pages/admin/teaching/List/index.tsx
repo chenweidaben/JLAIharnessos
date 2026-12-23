@@ -1,7 +1,7 @@
 /**
  * 健澜科技 jlmedaios - M140-C 教学管理页（医院管理深化，仅 admin）
  *
- * 展示 BFF /api/v1/admin/teaching 的教学台账与报表：
+ * 展示 BFF /admin/teaching 的教学台账与报表：
  *   规培生教学 / 实习生带教 / 继续教育讲座 / 三基三严培训四类教学统一登记，
  *   教学计划与规培考核直接挂钩——到勤才计学分，学分回写规培考核档案。
  *
@@ -32,6 +32,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -118,14 +119,8 @@ export default function TeachingListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/teaching');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as TeachingView);
+      const data = await get<TeachingView>('/admin/teaching');
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -147,18 +142,9 @@ export default function TeachingListPage() {
     const values = await form.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/admin/teaching', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '登记失败', content: json.message || '请稍后重试' });
-      } else {
-        setModalOpen(false);
-        void load();
-      }
+      await post('/admin/teaching', values);
+      setModalOpen(false);
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {

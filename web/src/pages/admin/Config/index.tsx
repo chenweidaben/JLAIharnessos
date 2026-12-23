@@ -24,6 +24,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get, put } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -71,15 +72,8 @@ export default function SystemConfigPage() {
     setLoading(true);
     setError('');
     try {
-      const qs = cat ? `?category=${encodeURIComponent(cat)}` : '';
-      const resp = await fetch(`/api/v1/admin/config${qs}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载系统配置失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as ConfigListResponse);
+      const data = await get<ConfigListResponse>('/admin/config', { category: cat || undefined });
+      setData(data);
       setDraft({});
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
@@ -108,16 +102,7 @@ export default function SystemConfigPage() {
     }
     setSavingKey(row.key);
     try {
-      const resp = await fetch(`/api/v1/admin/config/${encodeURIComponent(row.key)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value: next }),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '保存失败');
-        return;
-      }
+      await put(`/admin/config/${encodeURIComponent(row.key)}`, { value: next });
       message.success(`已保存：${row.key}`);
       await load();
     } catch (e) {

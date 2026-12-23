@@ -25,6 +25,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -107,18 +108,12 @@ export default function InsuranceReviewPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/insurance/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ settlementId: 'S20261015-001', patientInfo: { insuranceType: '职工' }, items }),
+      const result = await post<ReviewResult>('/admin/insurance/review', {
+        settlementId: 'S20261015-001',
+        patientInfo: { insuranceType: '职工' },
+        items,
       });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '审核失败');
-        setResult(null);
-        return;
-      }
-      setResult(json.data as ReviewResult);
+      setResult(result);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setResult(null);

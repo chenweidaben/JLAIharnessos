@@ -1,8 +1,8 @@
 /**
  * 健澜科技 jlmedaios - M142-B 预防接种记录页（预防保健与患者服务）
  *
- * 展示 BFF /api/v1/vaccination/records/:patientId 的接种计划与剂次进度，
- * 并提供接种登记入口（POST /api/v1/vaccination/administer）：
+ * 展示 BFF /vaccination/records/:patientId 的接种计划与剂次进度，
+ * 并提供接种登记入口（POST /vaccination/administer）：
  *   儿童规划免疫 / 成人流感 / 新冠 / HPV / 乙肝五类疫苗统一管理。
  *
  * 核心红线：接种提醒提前 7 天——下一针应种日前 7 天即进入提醒窗口，
@@ -33,6 +33,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -118,14 +119,8 @@ export default function VaccinationRecordsPage() {
     setError('');
     setQueriedId(id);
     try {
-      const resp = await fetch(`/api/v1/vaccination/records/${encodeURIComponent(id)}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as RecordsView);
+      const data = await get<RecordsView>(`/vaccination/records/${encodeURIComponent(id)}`);
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -148,18 +143,9 @@ export default function VaccinationRecordsPage() {
     const values = await form.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/vaccination/administer', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '登记失败', content: json.message || '请稍后重试' });
-      } else {
-        setModalOpen(false);
-        void load(values.patientId);
-      }
+      await post('/vaccination/administer', values);
+      setModalOpen(false);
+      void load(values.patientId);
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {

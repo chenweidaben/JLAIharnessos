@@ -1,0 +1,200 @@
+{
+  "schema": "admin-api-migration-probe@1",
+  "generatedAt": "2026-12-23T07:50:13.000Z",
+  "bffBase": "http://127.0.0.1:18080/api/v1",
+  "bffMode": "DEMO_MODE=1 / AUDIT_STORE=memory / 无 DATABASE_URL（零库连接、零真实出网、零院内数据写入）",
+  "purpose": "本批迁移页面所依赖读端点的接口级实跑：HTTP 状态 + 业务码 + 载荷前段，用于核对页面契约未变",
+  "endpoints": [
+    {
+      "endpoint": "/admin/api-keys",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"total\":1,\"items\":[{\"id\":\"demo-key-1\",\"keyPrefix\":\"jlan_demo_\",\"name\":\"演示对接方-HIS主索引\",\"p"
+    },
+    {
+      "endpoint": "/admin/config",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"total\":5,\"items\":[{\"key\":\"feature.ai_brain\",\"value\":\"true\",\"description\":\"AI 大脑开关\",\"ca"
+    },
+    {
+      "endpoint": "/admin/digital-twin/stream",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"buildingId\":\"main\",\"buildingName\":\"门诊住院综合楼\",\"floor\":null,\"version\":59933740,\"clockMinu"
+    },
+    {
+      "endpoint": "/admin/emergency/plan",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"plan\":{\"scenario\":\"unknown\",\"scenarioName\":\"未知情景\",\"matched\":false,\"level\":\"Ⅲ级\",\"object"
+    },
+    {
+      "endpoint": "/i18n/translations",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"locale\":\"zh-CN\",\"defaultLocale\":\"zh-CN\",\"supportedLocales\":[\"zh-CN\",\"en-US\"],\"translat"
+    },
+    {
+      "endpoint": "/admin/import/template",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"tool\":\"jlmedaios-data-import\",\"version\":\"1.0.0\",\"kind\":\"patient-import-template\",\"desc"
+    },
+    {
+      "endpoint": "/admin/ops/predict",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"type\":\"outpatient\",\"days\":7,\"demo\":true,\"holidays\":[],\"result\":{\"metric\":\"outpatient_v"
+    },
+    {
+      "endpoint": "/admin/stat/system",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"nationalStandard\":\"对齐国家三级公立医院绩效考核（国考20项）、病案首页质控、DRG/DIP、医院年报与院感直报口径\",\"reportTypes\":[{\""
+    },
+    {
+      "endpoint": "/admin/webhooks",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"total\":1,\"items\":[{\"id\":1,\"url\":\"https://demo.example.com/hooks/jlmedaios\",\"events\":[\""
+    },
+    {
+      "endpoint": "/admin/disputes",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"医疗纠纷台账已加载\",\"data\":{\"disputes\":[],\"trend\":{\"period\":\"2026-12\",\"total\":0,\"resolvedCount\":0,\"litigated"
+    },
+    {
+      "endpoint": "/admin/equipment",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"list\":[],\"report\":{\"total\":0,\"byStatus\":{\"在用\":0,\"维修中\":0,\"停用\":0,\"报废\":0},\"totalValue\":0,"
+    },
+    {
+      "endpoint": "/admin/infection/events",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"generatedAt\":\"2026-12-23T07:50:13.227Z\",\"period\":\"2026-12\",\"totalEvents\":0,\"autoAlertC"
+    },
+    {
+      "endpoint": "/logistics/tasks",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"list\":[],\"total\":0},\"timestamp\":\"2026-12-23T07:50:13.229Z\"}"
+    },
+    {
+      "endpoint": "/logistics/efficiency",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"period\":\"7d\",\"total\":0,\"doneCount\":0,\"openCount\":0,\"autoDispatchRate\":1,\"onTimeRate\":0"
+    },
+    {
+      "endpoint": "/logistics/route",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"stops\":[],\"totalDistanceKm\":0,\"stopCount\":0},\"timestamp\":\"2026-12-23T07:50:13.234Z\"}"
+    },
+    {
+      "endpoint": "/admin/party-union",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"list\":[],\"report\":{\"year\":2026,\"totalActivities\":0,\"totalParticipants\":0,\"byType\":{\"党支"
+    },
+    {
+      "endpoint": "/referral/incoming",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"list\":[{\"patientId\":\"P001\",\"fromDept\":\"社区卫生服务中心\",\"toDept\":\"心血管内科\",\"direction\":\"上转\",\"re"
+    },
+    {
+      "endpoint": "/regional/hospitals",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"list\":[]},\"timestamp\":\"2026-12-23T07:50:13.241Z\"}"
+    },
+    {
+      "endpoint": "/regional/referral-suggest",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"condition\":\"\",\"location\":\"\",\"minLevel\":\"\",\"list\":[],\"maskedPatientId\":\"P0****23\"},\"tim"
+    },
+    {
+      "endpoint": "/remote-consult/list",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"会诊单已加载\",\"data\":{\"consults\":[]},\"timestamp\":\"2026-12-23T07:50:13.249Z\"}"
+    },
+    {
+      "endpoint": "/admin/research",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"projects\":[],\"statusLabel\":{\"applying\":\"申报中\",\"active\":\"进行中\",\"completed\":\"已结题\",\"accepte"
+    },
+    {
+      "endpoint": "/admin/supply",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"ok\",\"data\":{\"items\":[{\"itemId\":\"S001\",\"name\":\"一次性使用注射器 5ml\",\"category\":\"disposable\",\"unit\":\"支\",\"qua"
+    },
+    {
+      "endpoint": "/admin/teaching",
+      "method": "GET",
+      "http": 200,
+      "code": 0,
+      "payloadProbe": "{\"code\":0,\"message\":\"教学管理台账已加载\",\"data\":{\"plans\":[],\"report\":{\"period\":\"2026-12\",\"totalPlans\":0,\"totalCredits\":0,\"totalAt"
+    }
+  ],
+  "rejections": [
+    {
+      "name": "no-token-401",
+      "ok": true,
+      "http": 401
+    },
+    {
+      "name": "role-403",
+      "ok": true,
+      "http": 403
+    },
+    {
+      "name": "phi-403",
+      "ok": true,
+      "http": 403
+    },
+    {
+      "name": "phi-authorised-200",
+      "ok": true,
+      "http": 200,
+      "note": "演示内存源（realDataSourceConnected=false）"
+    }
+  ],
+  "totals": {
+    "endpoints": 23,
+    "http200": 23,
+    "businessCodeOk": 23,
+    "rejectionsOk": 4
+  },
+  "ok": true
+}

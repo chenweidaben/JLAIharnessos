@@ -1,0 +1,146 @@
+{
+  "schema": "admin-pages-browser-evidence@1",
+  "generatedAt": "2026-12-23T07:45:47.532Z",
+  "baseUrl": "http://127.0.0.1:4173",
+  "bffBase": "http://127.0.0.1:18080/api/v1",
+  "bffMode": "DEMO_MODE=1 / AUDIT_STORE=memory / 无 DATABASE_URL（零库连接、零真实出网）",
+  "pages": [
+    {
+      "name": "admin-logistics",
+      "url": "/admin/logistics",
+      "source": "本批迁移（fetch → @/api/client）",
+      "ok": true,
+      "expect": [
+        "后勤管理"
+      ],
+      "expectFound": [
+        "后勤管理"
+      ],
+      "forbidHit": [],
+      "pageErrors": [],
+      "apiCalls": [
+        {
+          "url": "/api/v1/logistics/tasks",
+          "status": 200
+        },
+        {
+          "url": "/api/v1/logistics/efficiency?period=7d",
+          "status": 200
+        },
+        {
+          "url": "/api/v1/logistics/route",
+          "status": 200
+        }
+      ],
+      "truths": [
+        {
+          "endpoint": "/logistics/tasks",
+          "status": 200,
+          "code": 0,
+          "echo": "{\"list\":[],\"total\":0}"
+        },
+        {
+          "endpoint": "/logistics/efficiency",
+          "status": 200,
+          "code": 0,
+          "echo": "{\"period\":\"7d\",\"total\":0,\"doneCount\":0,\"openCount\":0,\"autoDispatchRate\":1,\"onTimeRate\":0,\"avgCloseMinutes\":0,\"avgDispatchWaitMinutes\":0,\"byCategory\":{\"维修报修\":0,\""
+        },
+        {
+          "endpoint": "/logistics/route",
+          "status": 200,
+          "code": 0,
+          "echo": "{\"stops\":[],\"totalDistanceKm\":0,\"stopCount\":0}"
+        }
+      ],
+      "pageTextSample": "健 | 健澜科技 | MEDMUSE 智能体 | 健澜科技 | / | 健澜AI原生医院操作系统OS | MEDMUSE 医疗智能体 | 6 | 未登录 | 后勤管理 | 医院全场景 · 维修报修 / 被服 / 餐饮 / 保洁一键直派责任班组，派单高效不推诿 | 一键派单 | 近7天任务总量 | 0单 | 准时率 | 0.0% | 平均闭环时长 | 0分钟 | 派单等待 | 0分钟 | 四大域任务分布 | 维修报修 | 0单 | 被服管理 | 0单 | 餐饮配送 | 0单 | 保洁管理 | 0单 | 任务列表（共 0 单） | 全部 | 单号\t大类\t子类\t地点\t描述\t责任班组\t优先级\t状态 | 暂无数据",
+      "screenshot": "reports\\ci\\browser-shots\\admin-logistics.png"
+    },
+    {
+      "name": "crypto-assess-cn",
+      "url": "/security/crypto-assess-cn",
+      "source": "同层既有页（早已走 @/api/client）",
+      "ok": true,
+      "expect": [
+        "物理和环境安全"
+      ],
+      "expectFound": [
+        "物理和环境安全"
+      ],
+      "forbidHit": [],
+      "pageErrors": [],
+      "apiCalls": [
+        {
+          "url": "/api/v1/crypto-assess/items",
+          "status": 200
+        },
+        {
+          "url": "/api/v1/crypto-assess/summary",
+          "status": 200
+        }
+      ],
+      "truths": [
+        {
+          "endpoint": "/crypto-assess/items",
+          "status": 200,
+          "code": 0,
+          "echo": "{\"items\":[{\"itemId\":\"CA-PE-01\",\"domain\":\"physical-environment\",\"name\":\"机房出入口电子门禁身份鉴别\",\"gmtCode\":\"GMT_0054_PE01\",\"requirement\":\"机房出入口应配置电子门禁系统，采用密码技术对进入人员身份进行鉴别，"
+        },
+        {
+          "endpoint": "/crypto-assess/summary",
+          "status": 200,
+          "code": 0,
+          "echo": "{\"domainStatus\":[{\"domain\":\"physical-environment\",\"domainLabel\":\"物理和环境安全\",\"compliant\":1,\"total\":2},{\"domain\":\"network-communication\",\"domainLabel\":\"网络和通信安全\",\"co"
+        }
+      ],
+      "pageTextSample": "等保三级 · 商用密码应用安全性评估自评工作台 | 依据 GB/T 39786-2021 与 GM/T 0054-2018，按五域逐项自评定级并留痕证据，自动形成总体结论与整改建议。 | 刷 新 | 导出自评报告 | 总体结论 | 不符合 | 合规 6 / 测评项 12 | 物理和环境安全 | 1 / 2 | 合规项数 | 网络和通信安全 | 1 / 2 | 合规项数 | 设备和计算安全 | 1 / 2 | 合规项数 | 应用和数据安全 | 1 / 3 | 合规项数 | 管理制度 | 2 / 3 | 合规项数 | 测评项清单（按域分组） | 物理和环境安全 | 测评项\t要求描述\t自评定级\t证据 / 留痕\t状态\t操作 | 机房出入口电子门禁身份鉴别 | GMT_0054_PE01 | \t机房出入口应配置电子门禁系统，采用密码技术对进入人员身份进行鉴别，重要区域身份鉴别信息应采用密码技术保证完整性。\t | 合规 | \t\t合规\t | 保存 | 机房区域监控记录完整性保护 | GMT_0054_PE02 | \t机房应配置监控视频记录系统，视频记录应采用密码技术保证存储和传输过程中的完整性。\t | 部分合规 | \t\t部分合规\t | 保存 | 网络和通信安全 | 测评项\t要求描述\t自评定级\t证据 / 留痕\t状态\t操作 | 通信网络实体身份鉴别 | GMT_0054_NC01 | \t通信实体之间",
+      "screenshot": "reports\\ci\\browser-shots\\crypto-assess-cn.png"
+    },
+    {
+      "name": "graph-visualizer",
+      "url": "/graph/visualizer",
+      "source": "同层既有页（早已走 @/api/client）",
+      "ok": true,
+      "expect": [
+        "冠心病"
+      ],
+      "expectFound": [
+        "冠心病"
+      ],
+      "forbidHit": [],
+      "pageErrors": [],
+      "apiCalls": [
+        {
+          "url": "/api/v1/graph/disease/D-CHD",
+          "status": 200
+        }
+      ],
+      "truths": [
+        {
+          "endpoint": "/graph/disease/D-CHD",
+          "status": 200,
+          "code": 0,
+          "echo": "{\"disease\":{\"id\":\"D-CHD\",\"name\":\"冠心病\",\"type\":\"disease\",\"description\":\"冠状动脉粥样硬化致血管腔狭窄/闭塞，引起心肌缺血缺氧或坏死的心脏病。\",\"sources\":[{\"name\":\"稳定性冠心病诊断与治疗指南\",\"year\":\"2018\"}],\"ev"
+        }
+      ],
+      "pageTextSample": "健 | 健澜科技 | MEDMUSE 智能体 | 健澜科技 | / | 健澜AI原生医院操作系统OS | MEDMUSE 医疗智能体 | 6 | 未登录 | 医学知识图谱 · 患者教育 | 疾病全景图：常见/鉴别症状、一线/二线用药、必做/选做检查、首诊/转诊科室，一图读懂诊疗路径。 | 高血压 | 2型糖尿病 | 冠心病 | 社区获得性肺炎 | 胃溃疡 | 脑梗死 | 本图谱内容整理自权威医学指南，仅供临床参考，不构成医疗建议；具体诊疗请结合患者实际由执业医师判断。 | 疾病全景图 | 冠心病 | 冠心病 | 胸痛 | 胸闷 | 阿司匹林 | 阿托伐他汀 | 硝酸甘油 | 心电图 | 冠脉造影 | PCI支架植入 | 心血管内科 | 疾病 | 症状 | 药物 | 检查 | 手术 | 科室 | 鉴别诊断（主诉症状反查） | 反 查 | 输入症状后点击「反查」 | 诊疗路径分桶 | 常见症状：S-CHESTP、S-CHESTT | 鉴别警报：— | 一线用药：M-ASA、M-ATO | 必做检查：E-ECG | 首诊科室：DPT-XGNK | 用药与检查建议请由执业医师结合患者实际判断。",
+      "screenshot": "reports\\ci\\browser-shots\\graph-visualizer.png"
+    }
+  ],
+  "rejections": [
+    {
+      "name": "no-token-401",
+      "ok": true,
+      "finalUrl": "/login",
+      "api401": [],
+      "note": "未登录进入 /admin/logistics：统一层 401 → 清 token 并跳 /login"
+    },
+    {
+      "name": "doctor-403",
+      "ok": true,
+      "status": 403,
+      "code": 40300,
+      "note": "demo-doctor 调 /admin/api-keys（requireRole admin）"
+    }
+  ],
+  "ok": true
+}

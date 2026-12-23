@@ -32,6 +32,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -105,14 +106,8 @@ export default function AdminEmergencyPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch(`/api/v1/admin/emergency/plan?scenario=${encodeURIComponent(sc)}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as PlanResp);
+      const data = await get<PlanResp>('/admin/emergency/plan', { scenario: sc });
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -130,15 +125,11 @@ export default function AdminEmergencyPage() {
   const onSchedule = async () => {
     setScheduling(true);
     try {
-      const resp = await fetch('/api/v1/admin/emergency/drill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ planId: `${scenario}-001`, date: drillDate }),
+      const data = await post<{ schedule?: DrillSchedule }>('/admin/emergency/drill', {
+        planId: `${scenario}-001`,
+        date: drillDate,
       });
-      const json = await resp.json();
-      if (json.code === 0 && json.data?.schedule) {
-        setSchedule(json.data.schedule as DrillSchedule);
-      }
+      if (data?.schedule) setSchedule(data.schedule);
     } catch {
       // 静默：排期失败不打断浏览
     } finally {

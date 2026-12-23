@@ -1,7 +1,7 @@
 /**
  * 健澜科技 jlmedaios - M139-C 物资耗材管理页（医院运营管理，仅 admin）
  *
- * 展示 BFF /api/v1/admin/supply 的物资台账：一次性耗材 / 消毒用品 / 检验试剂 / 办公用品。
+ * 展示 BFF /admin/supply 的物资台账：一次性耗材 / 消毒用品 / 检验试剂 / 办公用品。
  * 核心红线：库存准确、账实不符即事故——出库严格校验库存，不足时 BFF 返回 409 拦截。
  * 三态：loading（加载中）/ error（失败可重试）/ empty（暂无物资）。
  * 视觉：深海蓝 VI（#0a2540 → #123a5e 渐变头部）。
@@ -28,6 +28,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -98,14 +99,8 @@ export default function SupplyListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/supply');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as SupplyView);
+      const data = await get<SupplyView>('/admin/supply');
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -127,19 +122,10 @@ export default function SupplyListPage() {
     const values = await form.validateFields();
     setSubmitting(true);
     try {
-      const path = modal === 'in' ? '/api/v1/admin/supply/in' : '/api/v1/admin/supply/out';
-      const resp = await fetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '操作失败', content: json.message || '请稍后重试' });
-      } else {
-        setModal(null);
-        void load();
-      }
+      const path = modal === 'in' ? '/admin/supply/in' : '/admin/supply/out';
+      await post(path, values);
+      setModal(null);
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {

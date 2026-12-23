@@ -52,6 +52,7 @@ export default function BackupPage() {
     setBusy(true);
     setError('');
     try {
+      // 保留直连：响应为备份文件二进制（Blob），需读取 Content-Disposition 头取文件名；统一层固定按 JSON 信封解析且不暴露响应头，无法覆盖
       const resp = await fetch('/api/v1/admin/backup/export');
       if (!resp.ok) {
         throw new Error(`导出失败（HTTP ${resp.status}）`);
@@ -82,6 +83,7 @@ export default function BackupPage() {
     setPreview(null);
     try {
       const text = await file.text();
+      // 保留直连：后端按 c.rawBody 透传备份文件原始 JSON 文本解析；统一层固定 JSON.stringify 对象，会改变线上报文格式
       const resp = await fetch('/api/v1/admin/backup/import', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -27,6 +27,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -125,18 +126,8 @@ export default function CDSSDeepPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/cdss/evaluate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(DEMO_BODY),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || 'CDSS 评估失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as CDSSEvaluateResponse);
+      const result = await post<CDSSEvaluateResponse>('/cdss/evaluate', DEMO_BODY);
+      setData(result);
       setAdoptions({});
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');

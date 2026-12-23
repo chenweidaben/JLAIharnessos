@@ -2,7 +2,7 @@
  * 健澜科技 jlmedaios - M152-C 医院智能排班日历（管理端 · AI 能力深化）
  *
  * 交互：
- *   1) 选择科室 + 周起止日期，点「运行 AI 排班」→ POST /api/v1/admin/schedule/optimize；
+ *   1) 选择科室 + 周起止日期，点「运行 AI 排班」→ POST /admin/schedule/optimize；
  *   2) 周视图：行=员工，列=周一~周日，单元格内标签=白班(day) / 夜班(night) / 休(off)；
  *   3) 指标卡：夜班 max-min gap（应 ≤1）、缺岗数、周工作日超限数、主任白班覆盖；
  *   4) 冲突列表：getScheduleConflict 输出，红 / 黄 Tag 区分。
@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { Button, Card, Col, DatePicker, Layout, message, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -81,23 +82,16 @@ function isoWeekDates(start: Dayjs): string[] {
 }
 
 async function runOptimize(dept: string, startDate: string, endDate: string): Promise<Grid> {
-  const resp = await fetch('/api/v1/admin/schedule/optimize', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      dept,
-      startDate,
-      endDate,
-      staff: DEMO_STAFF,
-      maxWorkdaysPerWeek: 5,
-      minDayStaff: 2,
-      minNightStaff: 1,
-      requireAttendingDay: true,
-    }),
+  return post<Grid>('/admin/schedule/optimize', {
+    dept,
+    startDate,
+    endDate,
+    staff: DEMO_STAFF,
+    maxWorkdaysPerWeek: 5,
+    minDayStaff: 2,
+    minNightStaff: 1,
+    requireAttendingDay: true,
   });
-  const body = await resp.json();
-  if (body.code !== 0) throw new Error(body.message || '排班计算失败');
-  return body.data as Grid;
 }
 
 export default function SmartScheduleCalendarPage() {

@@ -1,11 +1,11 @@
 /**
  * 健澜科技 jlmedaios - M143-B 远程会诊管理页（互联网医院与远程医疗）
  *
- * 展示 BFF /api/v1/remote-consult/list 的会诊单台账，覆盖三类会诊：
+ * 展示 BFF /remote-consult/list 的会诊单台账，覆盖三类会诊：
  *   院内多学科会诊(MDT) / 院间远程会诊 / 国际远程会诊，并提供：
- *   - 发起会诊（POST /api/v1/remote-consult/request）；
- *   - 专家接受（PUT /api/v1/remote-consult/:id/accept）；
- *   - 提交会诊报告（PUT /api/v1/remote-consult/:id/report）。
+ *   - 发起会诊（POST /remote-consult/request）；
+ *   - 专家接受（PUT /remote-consult/:id/accept）；
+ *   - 提交会诊报告（PUT /remote-consult/:id/report）。
  *
  * 核心红线：急会诊 urgent=true，2 小时内必须有专家接受；
  *   超 2h 未接受自动升级（escalated）红色警示，调度台加急催办。
@@ -33,6 +33,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post, put } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -97,14 +98,8 @@ export default function RemoteConsultListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/remote-consult/list');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData([]);
-        return;
-      }
-      setData((json.data as { consults: Consult[] }).consults ?? []);
+      const data = await get<{ consults: Consult[] }>('/remote-consult/list');
+      setData(data.consults ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData([]);
@@ -121,18 +116,9 @@ export default function RemoteConsultListPage() {
     const values = await form.validateFields();
     setSubmitting(true);
     try {
-      const resp = await fetch('/api/v1/remote-consult/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '申请失败', content: json.message || '请稍后重试' });
-      } else {
-        setRequestOpen(false);
-        void load();
-      }
+      await post('/remote-consult/request', values);
+      setRequestOpen(false);
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {
@@ -145,17 +131,8 @@ export default function RemoteConsultListPage() {
     const pending = row.experts.find((e) => !row.acceptedExperts.includes(e));
     const expert = pending ?? row.experts[0];
     try {
-      const resp = await fetch(`/api/v1/remote-consult/${encodeURIComponent(row.id)}/accept`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expertDoctor: expert }),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '接受失败', content: json.message || '请稍后重试' });
-      } else {
-        void load();
-      }
+      await put(`/remote-consult/${encodeURIComponent(row.id)}/accept`, { expertDoctor: expert });
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     }
@@ -165,19 +142,10 @@ export default function RemoteConsultListPage() {
     if (!reportTarget) return;
     setSubmitting(true);
     try {
-      const resp = await fetch(`/api/v1/remote-consult/${encodeURIComponent(reportTarget.id)}/report`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ report: reportText }),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        Modal.error({ title: '提交报告失败', content: json.message || '请稍后重试' });
-      } else {
-        setReportTarget(null);
-        setReportText('');
-        void load();
-      }
+      await put(`/remote-consult/${encodeURIComponent(reportTarget.id)}/report`, { report: reportText });
+      setReportTarget(null);
+      setReportText('');
+      void load();
     } catch (e) {
       Modal.error({ title: '网络异常', content: e instanceof Error ? e.message : '请稍后重试' });
     } finally {

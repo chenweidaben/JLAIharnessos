@@ -1,7 +1,7 @@
 /**
  * 健澜科技 jlmedaios - M140-D 党建工会活动留痕页（仅 admin，医院管理深化）
  *
- * 展示 GET /api/v1/admin/party-union 返回的活动台账 + 年度报告：
+ * 展示 GET /admin/party-union 返回的活动台账 + 年度报告：
  *   - 顶部年度概览：全年场次 / 全年参与人次 + 五类活动（党支部学习/主题党日/
  *     工会福利/职工文体/志愿服务）分类型场次与人次，上级检查一屏看清；
  *   - 活动留痕表格：日期 / 类型 / 主题 / 地点 / 参与人数，谁办的、谁参加的可溯；
@@ -15,6 +15,7 @@ import {
   Alert, Button, Card, Col, DatePicker, Form, Input, Layout, Modal, Row, Select, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -70,14 +71,8 @@ export default function PartyUnionListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch(`/api/v1/admin/party-union?year=${y}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as PartyUnionView);
+      const data = await get<PartyUnionView>('/admin/party-union', { year: y });
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -108,15 +103,12 @@ export default function PartyUnionListPage() {
 
   const submitRegister = async () => {
     const v = await regForm.validateFields();
-    await fetch('/api/v1/admin/party-union', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: v.type,
-        title: v.title,
-        date: v.date.format('YYYY-MM-DD'),
-        location: v.location ?? '',
-        participants: Array.isArray(v.participants) ? v.participants : [],
-      }),
+    await post('/admin/party-union', {
+      type: v.type,
+      title: v.title,
+      date: v.date.format('YYYY-MM-DD'),
+      location: v.location ?? '',
+      participants: Array.isArray(v.participants) ? v.participants : [],
     });
     setRegOpen(false); regForm.resetFields(); void load(year);
   };

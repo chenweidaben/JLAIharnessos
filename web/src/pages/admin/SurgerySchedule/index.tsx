@@ -2,7 +2,7 @@
  * 健澜科技 jlmedaios - M130-D 手术排班优化甘特图日历（管理端）
  *
  * 交互：
- *   1) 顶部「运行优化」按钮 → POST /api/v1/admin/surgery/schedule/optimize；
+ *   1) 顶部「运行优化」按钮 → POST /admin/surgery/schedule/optimize；
  *   2) 甘特图：纵轴=手术间，横轴=当日时间轴（08:00-17:00），色条=一台手术；
  *   3) 急诊红 / 择期蓝，按科室着色；悬浮显示术式 / 医生 / 起止；
  *   4) 指标卡：利用率 / 已排 / 未排 / 急诊优先命中。
@@ -13,6 +13,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Button, Card, Col, Layout, message, Row, Select, Space, Statistic, Tag, Typography } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -101,18 +102,11 @@ function demoRequests(date: string) {
 }
 
 async function runOptimize(date: string): Promise<OptimizeResult> {
-  const resp = await fetch('/api/v1/admin/surgery/schedule/optimize', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      requests: demoRequests(date),
-      availableRooms: DEMO_ROOMS,
-      surgeonAvailability: [],
-    }),
+  return post<OptimizeResult>('/admin/surgery/schedule/optimize', {
+    requests: demoRequests(date),
+    availableRooms: DEMO_ROOMS,
+    surgeonAvailability: [],
   });
-  const body = await resp.json();
-  if (body.code !== 0) throw new Error(body.message || '优化计算失败');
-  return body.data as OptimizeResult;
 }
 
 export default function SurgerySchedulePage() {

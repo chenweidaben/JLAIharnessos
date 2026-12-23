@@ -29,6 +29,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -94,14 +95,8 @@ export default function I18nManagePage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/i18n/translations?locale=en-US');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '翻译字典加载失败');
-        setData(null);
-      } else {
-        setData(json.data as TranslationsView);
-      }
+      const data = await get<TranslationsView>('/i18n/translations', { locale: 'en-US' });
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络错误');
       setData(null);
@@ -135,19 +130,14 @@ export default function I18nManagePage() {
     if (!data) return;
     setAutoTranslating(true);
     try {
-      const resp = await fetch('/api/v1/i18n/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          keys: data.completeness.missing.slice(0, 200),
-          targetLocale: 'en-US',
-        }),
+      const result = await post<{ translated?: Record<string, string> }>('/i18n/translate', {
+        keys: data.completeness.missing.slice(0, 200),
+        targetLocale: 'en-US',
       });
-      const json = await resp.json();
-      if (json.code === 0 && json.data?.translated) {
-        setAutoPreview(json.data.translated as Record<string, string>);
+      if (result?.translated) {
+        setAutoPreview(result.translated);
       } else {
-        setError(json.message || '自动翻译失败');
+        setError('自动翻译失败');
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络错误');

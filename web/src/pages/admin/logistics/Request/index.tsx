@@ -16,6 +16,7 @@ import {
   Alert, Button, Card, Col, DatePicker, Form, Input, Layout, Modal, Row, Select, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post, put } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -62,14 +63,8 @@ export default function LogisticsRequestPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/logistics/my-requests');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setList([]);
-        return;
-      }
-      setList((json.data as { list: LogisticsRequest[] }).list ?? []);
+      const data = await get<{ list: LogisticsRequest[] }>('/logistics/my-requests');
+      setList(data.list ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setList([]);
@@ -129,9 +124,10 @@ export default function LogisticsRequestPage() {
 
   const submitCreate = async () => {
     const v = await createForm.validateFields();
-    await fetch('/api/v1/logistics/request', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dept: v.dept, type: v.type, description: v.description }),
+    await post('/logistics/request', {
+      dept: v.dept,
+      type: v.type,
+      description: v.description,
     });
     setCreateOpen(false); createForm.resetFields(); void load();
   };
@@ -139,12 +135,9 @@ export default function LogisticsRequestPage() {
   const submitAssign = async () => {
     if (!target) return;
     const v = await assignForm.validateFields();
-    await fetch(`/api/v1/logistics/assign/${target.id}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        handlerId: v.handlerId,
-        eta: (v.eta as { format: (f: string) => string }).format('YYYY-MM-DDTHH:mm:ss'),
-      }),
+    await put(`/logistics/assign/${target.id}`, {
+      handlerId: v.handlerId,
+      eta: (v.eta as { format: (f: string) => string }).format('YYYY-MM-DDTHH:mm:ss'),
     });
     setAssignOpen(false); setTarget(null); void load();
   };

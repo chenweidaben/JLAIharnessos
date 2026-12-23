@@ -25,6 +25,7 @@ import {
   message,
 } from 'antd';
 import type { UploadFile } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -68,12 +69,8 @@ export default function ImportPage() {
     setBusy(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/import/template');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        throw new Error(json.message || '模板下载失败');
-      }
-      const blob = new Blob([JSON.stringify(json.data, null, 2)], {
+      const data = await get<unknown>('/admin/import/template');
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
         type: 'application/json;charset=utf-8',
       });
       const url = URL.createObjectURL(blob);
@@ -97,6 +94,7 @@ export default function ImportPage() {
     setResult(null);
     try {
       const text = await file.text();
+      // 保留直连：后端按 c.rawBody 透传导入文件原始 JSON 文本解析；统一层固定 JSON.stringify 对象，会改变线上报文格式
       const resp = await fetch('/api/v1/admin/import/patients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -5,8 +5,8 @@
  *   - 顶部深海蓝横幅 + 统计卡：待接收队列 / 超时预警 / 上转 / 下转；
  *   - 醒目「超时预警」面板：已过预计接诊日期仍未接收的转诊单（客户端按 expectedDate 实时推算）；
  *   - 转入队列表格：单号 / 患者 / 转出科室→转入科室 / 方向 / 原因 / 预计接诊 / 接诊医生；
- *   - 支持发起转诊申请（POST /api/v1/referral/create）与对待接收单接诊
- *     （PUT /api/v1/referral/:id/accept，登记接诊医生）。
+ *   - 支持发起转诊申请（POST /referral/create）与对待接收单接诊
+ *     （PUT /referral/:id/accept，登记接诊医生）。
  * 视觉：深海蓝 VI（#0a2540 → #123a5e 渐变头部）。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
@@ -16,6 +16,7 @@ import {
   Alert, Button, Card, Col, DatePicker, Form, Input, Layout, Modal, Row, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post, put } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -61,14 +62,8 @@ export default function ReferralListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/referral/incoming');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setList([]);
-        return;
-      }
-      setList((json.data as { list: Referral[] }).list ?? []);
+      const data = await get<{ list: Referral[] }>('/referral/incoming');
+      setList(data.list ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setList([]);
@@ -139,15 +134,12 @@ export default function ReferralListPage() {
 
   const submitCreate = async () => {
     const v = await createForm.validateFields();
-    await fetch('/api/v1/referral/create', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        patientId: v.patientId,
-        fromDept: v.fromDept,
-        toDept: v.toDept,
-        reason: v.reason,
-        expectedDate: (v.expectedDate as { format: (f: string) => string }).format('YYYY-MM-DDTHH:mm:ss'),
-      }),
+    await post('/referral/create', {
+      patientId: v.patientId,
+      fromDept: v.fromDept,
+      toDept: v.toDept,
+      reason: v.reason,
+      expectedDate: (v.expectedDate as { format: (f: string) => string }).format('YYYY-MM-DDTHH:mm:ss'),
     });
     setCreateOpen(false); createForm.resetFields(); void load();
   };
@@ -155,10 +147,7 @@ export default function ReferralListPage() {
   const submitAccept = async () => {
     if (!target) return;
     const v = await acceptForm.validateFields();
-    await fetch(`/api/v1/referral/${target.id}/accept`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ acceptingDoctor: v.acceptingDoctor }),
-    });
+    await put(`/referral/${target.id}/accept`, { acceptingDoctor: v.acceptingDoctor });
     setAcceptOpen(false); setTarget(null); void load();
   };
 

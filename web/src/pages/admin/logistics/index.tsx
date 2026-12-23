@@ -17,6 +17,7 @@ import {
   Alert, Button, Card, Col, Form, Input, Layout, Modal, Row, Select, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get, post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -95,23 +96,16 @@ export default function LogisticsAdminPage() {
     setLoading(true);
     setError('');
     try {
-      const qs = status && status !== '全部' ? `?status=${encodeURIComponent(status)}` : '';
-      const [taskResp, effResp, routeResp] = await Promise.all([
-        fetch(`/api/v1/logistics/tasks${qs}`),
-        fetch('/api/v1/logistics/efficiency?period=7d'),
-        fetch('/api/v1/logistics/route'),
+      const [taskData, effData, routeData] = await Promise.all([
+        get<{ list: DeepTask[] }>('/logistics/tasks', {
+          status: status && status !== '全部' ? status : undefined,
+        }),
+        get<Efficiency | null>('/logistics/efficiency', { period: '7d' }).catch(() => null),
+        get<{ stops: RouteStop[]; totalDistanceKm: number } | null>('/logistics/route').catch(() => null),
       ]);
-      const taskJson = await taskResp.json();
-      const effJson = await effResp.json();
-      const routeJson = await routeResp.json();
-      if (taskJson.code !== 0) {
-        setError(taskJson.message || '任务列表加载失败');
-        setList([]);
-        return;
-      }
-      setList((taskJson.data as { list: DeepTask[] }).list ?? []);
-      if (effJson.code === 0) setEfficiency(effJson.data as Efficiency);
-      if (routeJson.code === 0) setRoute(routeJson.data as { stops: RouteStop[]; totalDistanceKm: number });
+      setList(taskData.list ?? []);
+      if (effData) setEfficiency(effData);
+      if (routeData) setRoute(routeData);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setList([]);
@@ -141,9 +135,10 @@ export default function LogisticsAdminPage() {
 
   const submitDispatch = async () => {
     const v = await form.validateFields();
-    await fetch('/api/v1/logistics/task', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ taskType: v.taskType, location: v.location, description: v.description }),
+    await post('/logistics/task', {
+      taskType: v.taskType,
+      location: v.location,
+      description: v.description,
     });
     setDispatchOpen(false); form.resetFields(); void load(statusFilter);
   };

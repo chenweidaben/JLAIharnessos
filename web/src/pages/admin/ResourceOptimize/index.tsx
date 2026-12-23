@@ -15,6 +15,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, Progress, Row, Spin, Table, Tag, Typography } from 'antd';
+import { post } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -108,18 +109,8 @@ export default function ResourceOptimizePage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/resource/optimize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ demo: true }),
-      });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '生成调配方案失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as OptimizeResult);
+      const data = await post<OptimizeResult>('/admin/resource/optimize', { demo: true });
+      setData(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
