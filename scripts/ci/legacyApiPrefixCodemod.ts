@@ -25,6 +25,8 @@
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { evaluateFetchAbsoluteRatchet, loadFetchAbsoluteBaseline } from './fetchAbsoluteRatchet';
+
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 const WEB_SRC = join(REPO_ROOT, 'web', 'src');
 
@@ -404,7 +406,24 @@ function main(argv: readonly string[]): void {
   if (gate && remaining === 0) {
     console.log(`[codemod] 门禁 PASS：零历史前缀直连字面量（自检 PASS + 扫面 ${scanned} ≥ 下限 ${SCAN_FILE_FLOOR}）`);
   }
-  process.exit(remaining === 0 ? 0 : 1);
+
+  // r81/S62 第 8 批 P0-a：fetch 直连字面量的**单调不增**棘轮。
+  // 台账只是读数；没有守门的话，下一批谁都能再写一处 raw fetch 且总数悄悄上涨。
+  // 判据与基线在 `scripts/ci/fetchAbsoluteRatchet.ts`（基线唯一来源 = reports/ci/fetch-absolute-baseline.json）。
+  let ratchetFailed = false;
+  if (gate) {
+    const loaded = loadFetchAbsoluteBaseline(REPO_ROOT);
+    const verdict = evaluateFetchAbsoluteRatchet(absoluteFetch, loaded.baseline, loaded.problems);
+    for (const p of loaded.problems) console.error(`[ratchet] ${p}`);
+    console.log(
+      `[ratchet] fetch 直连基线=${loaded.baseline === null ? '不可用' : loaded.baseline.baseline}` +
+        `｜实测=${absoluteFetch}｜差额=${verdict.delta}｜${verdict.ok ? 'PASS' : 'FAIL'}`,
+    );
+    if (verdict.advice !== null) console.log(`[ratchet] 建议：${verdict.advice}`);
+    for (const p of verdict.problems) console.error(`[ratchet] ${p}`);
+    ratchetFailed = !verdict.ok;
+  }
+  process.exit(remaining === 0 && !ratchetFailed ? 0 : 1);
 }
 
 if (import.meta.main) main(process.argv.slice(2));

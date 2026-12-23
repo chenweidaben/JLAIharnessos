@@ -1,0 +1,27 @@
+{
+  "schema": "fetch-absolute-ratchet@1",
+  "baseline": 1722,
+  "updatedAt": "2026-12-23T07:55:00.000Z",
+  "scope": "web/src 里 raw fetch 直连 /api/v1 的字面量个数（即 `legacyApiPrefixCodemod --gate` 打印的 absoluteFetchLiterals）；单调不增，只许降不许升",
+  "evidence": {
+    "measuredBy": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
+    "inventoryJson": "reports/ci/legacy-prefix-inventory-20261223.json",
+    "inventoryDoc": "docs/ops/legacy-prefix-inventory-20261223.md",
+    "batch1MigrationDoc": "docs/ops/api-layer-consolidation-batch1-20261223.md",
+    "negateEvidenceJson": "reports/ci/fetch-absolute-ratchet-evidence-20261223.json"
+  },
+  "history": [
+    {
+      "batch": "r81/S62 第 7 批",
+      "value": 1783,
+      "at": "2026-12-23",
+      "note": "基线首次确立：与第 7 批直连字面量台账逐值一致（1432 文件 / 540 目录，全部在 pages/ 下）"
+    },
+    {
+      "batch": "r81/S62 第 8 批",
+      "value": 1722,
+      "at": "2026-12-23",
+      "note": "首批迁移 31 个 pages/admin 文件落到 @/api/client：raw fetch 减少 61 处（1783→1722，实测与台账自检同一读数）；另有 3 处按设计保留（文件下载 Blob / rawBody 透传），未计入下降"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "schema": "fetch-absolute-ratchet-evidence@1",
+  "generatedAt": "2026-12-23T07:48:42.000Z",
+  "subject": "fetch 直连棘轮（fetchAbsolute ≤ 基线、每批只许降不许升）正负举证",
+  "baselineFile": "reports/ci/fetch-absolute-baseline.json",
+  "baselineSingleSource": "reports/ci/fetch-absolute-baseline.json（模块内不复制数值，防洗白单测已覆盖）",
+  "gateCommand": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
+  "unitCommand": "bun test tests/unit/fetchAbsoluteRatchet.test.ts",
+  "sequence": [
+    {
+      "step": 1,
+      "name": "迁移前基线",
+      "baseline": 1783,
+      "measured": 1783,
+      "exitCode": 0,
+      "note": "第 7 批确立基线，与直连台账逐值一致"
+    },
+    {
+      "step": 2,
+      "name": "首批迁移后实测（基线下调前）",
+      "baseline": 1783,
+      "measured": 1722,
+      "exitCode": 0,
+      "note": "打印「差额=-61 PASS」并给出下调建议（不自动改）"
+    },
+    {
+      "step": 3,
+      "name": "基线下调到实测值",
+      "baseline": 1722,
+      "measured": 1722,
+      "exitCode": 0,
+      "note": "history 追加一条（第 8 批 1722），baseline 与 history 末条同源"
+    },
+    {
+      "step": 4,
+      "name": "负向举证：插入 1 处 raw fetch",
+      "baseline": 1722,
+      "measured": 1723,
+      "exitCode": 1,
+      "note": "1723 > 1722 → exit 1 判红（不许抬基线，模块拒绝）"
+    },
+    {
+      "step": 5,
+      "name": "回滚后判绿",
+      "baseline": 1722,
+      "measured": 1722,
+      "exitCode": 0,
+      "note": "精确回滚插入行，实测回落 1722，exit 0"
+    }
+  ],
+  "unitTests": {
+    "file": "tests/unit/fetchAbsoluteRatchet.test.ts",
+    "pass": 15,
+    "fail": 0,
+    "assertions": 44,
+    "coverage": [
+      "基线缺失/损坏判红",
+      "实测>基线判红",
+      "实测=基线判绿",
+      "实测<基线判绿并给下调建议",
+      "history 回抬判红",
+      "baseline 与 history 末条不同源判红",
+      "planFetchAbsoluteBaselineUpdate 拒绝抬基线",
+      "模块源码不得复制基线数值（防洗白）",
+      "现网基线文件须过结构校验"
+    ]
+  },
+  "readings": {
+    "scanFilesInGate": "4582",
+    "requestLayerFiles": "1207",
+    "otherAbsolutePaths": "9",
+    "historicalPrefixLiterals": "0"
+  }
+}
