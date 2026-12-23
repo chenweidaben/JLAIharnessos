@@ -10,7 +10,7 @@
     { "sha": "7ac84686", "subject": "feat(profile): 画像来源可信度趋势/时间轴只读端点（零 PHI · 失败不当 0）", "files": 9 },
     { "sha": "5520ee3a", "subject": "docs(patrol): 第 8 批简报 + 待拍板附记 + 门禁摘要", "files": 4 }
   ],
-  "heads": {
+  "headsAfterBatchCommits": {
     "local": "5520ee3ae0c600bd6dcfabc16e65d2a405a159b3",
     "origin": "5520ee3ae0c600bd6dcfabc16e65d2a405a159b3",
     "mirror": "5520ee3ae0c600bd6dcfabc16e65d2a405a159b3"
@@ -26,6 +26,7 @@
   "notes": [
     "git add 采用精确路径列举，未使用 git add -A。",
     "提交为常规 commit（非 amend、非强推），origin 与 mirror 均为 fast-forward a19125f8..5520ee3a。",
-    "三端 SHA 由 git rev-parse HEAD 与 git ls-remote origin/mirror 实时读取，非记忆值。"
+    "三端 SHA 由 git rev-parse HEAD 与 git ls-remote origin/mirror 实时读取，非记忆值。",
+    "本快照覆盖第 8 批四个语义提交后的读数；此后仓库只追加不含代码与证据变更的记账提交（即本快照自身的提交与其说明修正），HEAD 会因此前进，最终三端一致性以 ls-remote 实时读数为准。"
   ]
 }
