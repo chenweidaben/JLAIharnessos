@@ -215,6 +215,14 @@ jobs:
       # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 16 条。
       - name: 审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env）
         run: bun run scripts/ci/auditChainIntegrityGate.ts --gate
+      # r81/S62 第 6 批（第 17 条）：历史 /api/v1 前缀字面量门禁 —— 上一批把 web/src 的 1162 处历史写法
+      # 一次性收敛到 web/src/api/apiPath.ts 单一实现，但「人手跑脚本次」不等于守门；本条让每轮门禁自动判定。
+      # 判据：①自检（内存夹具证明会红且不越界）②扫面文件数 ≥ 4000（防「没扫到东西」冒充零违规）
+      # ③web/src 任何「走请求层 + 历史前缀」字面量即 exit=1。只判定不改写（--gate 与 --apply 互斥）。
+      # 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。
+      # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 17 条。
+      - name: 历史 API 前缀字面量门禁（web/src 零直连 /api/v1，自检 + 扫面下限 + 候选即失败）
+        run: bun run scripts/ci/legacyApiPrefixCodemod.ts --gate
       - name: 运行后端单元测试
         run: bun run test:unit
 

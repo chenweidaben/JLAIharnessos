@@ -1,0 +1,45 @@
+{
+  "schema": "legacy-api-prefix-gate-negative-proof@1",
+  "generatedAt": "2026-12-22T13:52:30.000Z",
+  "head": "b07c622b041c2b6c4ac6628ad78edb119c98fedd",
+  "gateStep": {
+    "id": "gate-17",
+    "run": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
+    "job": "unit-test"
+  },
+  "purpose": "证明该步不是恒真判据：植入一处历史前缀字面量必须判红，回滚后必须判绿。",
+  "planted": {
+    "file": "web/src/__gate_probe__/negProbe.ts",
+    "content": "import { get } from '@/services/request';\nexport const negProbe = () => get('/api/v1/neg-probe');\n",
+    "scannedFiles": 4583,
+    "requestLayerFiles": 1178,
+    "candidateLiterals": 1,
+    "residuals": 0,
+    "hitFile": "web/src/__gate_probe__/negProbe.ts",
+    "hitSample": "/api/v1/neg-probe",
+    "selfTest": "PASS",
+    "exitCode": 1,
+    "verdict": "RED"
+  },
+  "afterRollback": {
+    "plantedFileRemoved": true,
+    "scannedFiles": 4582,
+    "requestLayerFiles": 1177,
+    "candidateLiterals": 0,
+    "residuals": 0,
+    "absoluteFetchLiterals": 1783,
+    "otherAbsoluteLiterals": 9,
+    "selfTest": "PASS",
+    "exitCode": 0,
+    "verdict": "GREEN"
+  },
+  "cleanup": {
+    "gitStatusEntriesMatchingProbe": 0,
+    "note": "植入文件与其目录已删除，工作区无残留（git status 无 __gate_probe__ 条目）。"
+  },
+  "guards": {
+    "scanFileFloor": 4000,
+    "floorCase": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate --root=web/src/components → 扫到 156 个文件 < 4000 → exit 1（防『没扫到东西』冒充零违规）",
+    "mutexCase": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate --apply → exit 2（门禁只判定，不许改写源码）"
+  }
+}

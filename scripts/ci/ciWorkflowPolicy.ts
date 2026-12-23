@@ -197,6 +197,20 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     mustPrecede: ['bun run test:unit'],
     blockedExitCodes: [3],
   },
+  {
+    // r81 / S62 第 6 批（第 17 条）：历史 `/api/v1` 前缀字面量门禁 —— 上一批把 web/src 的 1162 处历史写法
+    // 一次性收敛到 `web/src/api/apiPath.ts` 单一实现，但只做到「脚本复扫为 0」；人手不复跑就等于没有守门。
+    // 本条把它变成每轮 gate:all 自动执行的一步：
+    //  ① 自检（防恒真判据）：内存夹具证明判据「会红」且「不越界」（fetch 直连不动、非请求层同名函数不误伤）；
+    //  ② 扫面下限：扫到的源文件数低于 4000 即红（根目录写错 / 过滤规则坏了不许冒充「零违规」）；
+    //  ③ 候选即红：`web/src` 里任何「走请求层 + 历史前缀」的字面量都让本步 exit=1。
+    // 只判定、不改写（--gate 与 --apply 互斥，门禁里绝不改源码）。
+    // 基线变动（显式声明）：GATE_STEPS 16 → 17，GATE_PIPELINE_STEPS 34 → 35（计划 35、入表 34 由 pipelineStepCounts() 派生）。
+    job: 'unit-test',
+    name: '历史 API 前缀字面量门禁（web/src 零直连 /api/v1，自检 + 扫面下限 + 候选即失败）',
+    run: 'bun run scripts/ci/legacyApiPrefixCodemod.ts --gate',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */
@@ -285,7 +299,8 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     dependsOn: ['typecheck-root'],
     inReport: true,
   },
-  // 全部 CI 前置门禁（r75 起 16 条）：顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
+  // 全部 CI 前置门禁（r75 起 16 条；r81/S62 第 6 批追加第 17 条历史前缀门禁）：
+  // 顺序与 GATE_STEPS 完全一致（编号即简报里的第 N 条）
   ...GATE_STEPS.map((rule, index) => ({
     id: `gate-${index + 1}`,
     kind: 'gate' as const,

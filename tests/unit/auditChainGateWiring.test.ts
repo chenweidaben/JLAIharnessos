@@ -34,15 +34,21 @@ const CONTEXT: GateContext = {
 };
 
 describe('第 16 条审计链完整性门禁：登记与 CI 接线', () => {
-  test('GATE_STEPS 条数与流水线 gate 步同源，最后一条就是审计链完整性门禁且登记 blockedExitCodes=[3]', () => {
+  test('GATE_STEPS 条数与流水线 gate 步同源，审计链完整性门禁已登记 blockedExitCodes=[3]', () => {
     // 条数由注册表单一来源派生（pipelineStepCounts().gates），不手抄魔数
     expect(GATE_STEPS.length).toBe(pipelineStepCounts().gates);
+    // r81/S62 第 6 批追加第 17 条（历史 API 前缀门禁）后，审计链门禁不再是「最后一条」：
+    // 这里按 run 定位（更强的等价断言），不再把「当时正好在末尾」当成不变量。
+    const auditGate = GATE_STEPS.find((rule) => rule.run === CHAIN_GATE_RUN);
+    expect(auditGate).toBeDefined();
+    expect(auditGate?.job).toBe('unit-test');
+    expect(auditGate?.name).toContain('审计链完整性门禁');
+    expect(auditGate?.mustPrecede).toContain('bun run test:unit');
+    expect([...(auditGate?.blockedExitCodes ?? [])]).toEqual([3]);
+    // 末尾一条只断言「也是 unit-test 作业内的前置门禁」，不绑定具体是哪条
     const last = GATE_STEPS[GATE_STEPS.length - 1]!;
-    expect(last.run).toBe(CHAIN_GATE_RUN);
     expect(last.job).toBe('unit-test');
-    expect(last.name).toContain('审计链完整性门禁');
     expect(last.mustPrecede).toContain('bun run test:unit');
-    expect([...(last.blockedExitCodes ?? [])]).toEqual([3]);
   });
 
   test('GATE_PIPELINE_STEPS 计划步数与注册表同源，gate-16 命令与 GATE_STEPS 同源', () => {

@@ -19,6 +19,7 @@
  *   bun run scripts/ci/legacyApiPrefixCodemod.ts                 # 干跑：只出清单，有残留 exit 1
  *   bun run scripts/ci/legacyApiPrefixCodemod.ts --apply         # 落盘改写
  *   bun run scripts/ci/legacyApiPrefixCodemod.ts --json=<path>   # 清单落盘
+ *   bun run scripts/ci/legacyApiPrefixCodemod.ts --gate          # 门禁模式（自检 + 扫面下限 + 候选即红）
  */
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -165,6 +166,77 @@ export function rewriteLegacyRequestLiterals(
   return { text: out, hits };
 }
 
+/**
+ * 扫面下限（防伪绿）：`web/src` 当前约 4500 个源文件。
+ * 若根路径写错 / 目录被移走导致「扫到 0 个文件也零候选」，门禁必须判红而不是绿。
+ * 下限取得比实测低一档（留页面增删余量），但足以区分「真零违规」与「没扫到东西」。
+ */
+export const SCAN_FILE_FLOOR = 4000;
+
+/**
+ * 门禁自检（防恒真判据）：用**内存夹具**证明这套判据真的会红、也真的不越界。
+ *
+ * 为什么必须有：如果哪天正则被改坏成「永远匹配不到」，真实仓库里 candidates 依然是 0，
+ * 门禁会一路绿到底，等于没有门禁。自检把四个方向钉死：
+ *  ① 走请求层 + 历史前缀 → 必须命中（会红）；
+ *  ② 改写后再扫必须为 0（幂等，不误报）；
+ *  ③ 同文件里的 `fetch('/api/v1/...')` 一律不动（按设计直连绝对路径）；
+ *  ④ 没 import 请求层的同名函数 / 只写 resource 路径 → 一律不命中（不越界）。
+ */
+export function codemodSelfTest(): string[] {
+  const problems: string[] = [];
+
+  const withPrefix = [
+    "import { get, post as postJson } from '@/services/request';",
+    "export const a = () => get<{ ok: boolean }>('/api/v1/patients');",
+    "export const b = () => postJson('/api/v1/patients?x=1', {});",
+  ].join('\n');
+  const hits1 = findLegacyRequestLiterals(withPrefix, collectRequestBindings(withPrefix));
+  if (hits1.length !== 2) {
+    problems.push(`自检①失败：走请求层的历史前缀应命中 2 处，实得 ${hits1.length} 处（判据可能失效）`);
+  }
+  if (!hits1.some((h) => h.before === '/api/v1/patients' && h.after === '/patients')) {
+    problems.push('自检①失败：/api/v1/patients 应改写为 /patients');
+  }
+  if (!hits1.some((h) => h.before === '/api/v1/patients?x=1' && h.after === '/patients?x=1')) {
+    problems.push('自检①失败：带查询串的历史前缀应保留查询串');
+  }
+
+  const rewritten = rewriteLegacyRequestLiterals(withPrefix, collectRequestBindings(withPrefix));
+  const hits2 = findLegacyRequestLiterals(rewritten.text, collectRequestBindings(rewritten.text));
+  if (hits2.length !== 0) problems.push(`自检②失败：改写后复扫应 0 处，实得 ${hits2.length} 处（不幂等）`);
+
+  const fetchFile = [
+    "import { get } from '@/services/request';",
+    "export const c = () => fetch('/api/v1/patients');",
+    "export const d = () => get('/patients');",
+  ].join('\n');
+  const hits3 = findLegacyRequestLiterals(fetchFile, collectRequestBindings(fetchFile));
+  if (hits3.length !== 0) {
+    problems.push(`自检③失败：fetch 直连绝对路径与已规范路径都不应命中，实得 ${hits3.length} 处（越界）`);
+  }
+
+  const foreign = [
+    "import { get } from 'react';",
+    "export const e = () => get('/api/v1/patients');",
+  ].join('\n');
+  const hits4 = findLegacyRequestLiterals(foreign, collectRequestBindings(foreign));
+  if (hits4.length !== 0) {
+    problems.push(`自检④失败：非请求层的同名导入不应命中，实得 ${hits4.length} 处（越界）`);
+  }
+
+  const instanceFile = [
+    "import request from '@/api/client';",
+    "export const f = () => request.get('/api/v1/patients/1');",
+  ].join('\n');
+  const hits5 = findLegacyRequestLiterals(instanceFile, collectRequestBindings(instanceFile));
+  if (hits5.length !== 1) {
+    problems.push(`自检⑤失败：默认实例 request.get 的历史前缀应命中 1 处，实得 ${hits5.length} 处`);
+  }
+
+  return problems;
+}
+
 interface FileResult {
   readonly file: string;
   readonly hits: number;
@@ -208,13 +280,28 @@ function countMatches(source: string, re: RegExp): number {
 }
 
 function main(argv: readonly string[]): void {
+  const gate = argv.includes('--gate');
   const apply = argv.includes('--apply');
   const jsonArg = argv.find((a) => a.startsWith('--json='));
   const rootArg = argv.find((a) => a.startsWith('--root='));
+  if (gate && apply) {
+    console.error('[codemod] --gate 与 --apply 互斥：门禁只判定，不许在门禁里改写源码');
+    process.exit(2);
+  }
   const root = rootArg === undefined ? WEB_SRC : join(REPO_ROOT, rootArg.slice('--root='.length));
   if (!existsSync(root)) {
     console.error(`[codemod] 根目录不存在：${root}`);
     process.exit(2);
+  }
+
+  if (gate) {
+    const problems = codemodSelfTest();
+    console.log(
+      problems.length === 0
+        ? '[codemod] 自检 PASS：①会红 ②幂等 ③fetch 不动 ④不越界 ⑤默认实例会红'
+        : `[codemod] 自检 FAIL：${problems.join('；')}`,
+    );
+    if (problems.length > 0) process.exit(1);
   }
 
   const files: string[] = [];
@@ -292,7 +379,18 @@ function main(argv: readonly string[]): void {
     for (const r of residuals.slice(0, 10)) console.log(`  ${r.file}:${r.line}  ${r.literal}`);
   }
 
+  if (gate && scanned < SCAN_FILE_FLOOR) {
+    console.error(
+      `[codemod] 扫面文件数 ${scanned} 低于下限 ${SCAN_FILE_FLOOR}：疑似根目录/过滤规则坏了，判红` +
+        '（不许「没扫到东西」冒充零违规）',
+    );
+    process.exit(1);
+  }
+
   const remaining = apply ? residuals.length : candidates;
+  if (gate && remaining === 0) {
+    console.log(`[codemod] 门禁 PASS：零历史前缀直连字面量（自检 PASS + 扫面 ${scanned} ≥ 下限 ${SCAN_FILE_FLOOR}）`);
+  }
   process.exit(remaining === 0 ? 0 : 1);
 }
 
