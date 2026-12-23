@@ -25,7 +25,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
 
 import {
@@ -50,6 +50,7 @@ export const GATE_REPORT_PROBLEM_CODES = [
   'REPORT_BLOCK_STALE',
   'REPORT_HAND_COPIED_NUMBERS',
   'REPORT_STEP_COUNT_HARDCODED',
+  'REPORT_PROSE_FORBIDDEN_TOKEN',
   'REPORT_COUNT_UNTRACEABLE',
   'REPORT_TIME_UNTRACEABLE',
   'REPORT_CLAIM_CONTRADICTS_RED',
@@ -94,6 +95,16 @@ export interface ReportCheckResult {
       readonly explanation: string;
       readonly candidates: readonly string[];
       readonly skipped: readonly string[];
+    } | null;
+    /**
+     * r81/S62 第 7 批：批次豁免的审计凭据。
+     * 只有「简报早于规则生效日」或「显式登记在 PROSE_RULE_EXEMPT_REPORTS」时才会出现；
+     * 出现即说明该文件里有被抑制的禁写 token，条数如实记入。
+     */
+    proseExemption?: {
+      readonly applied: boolean;
+      readonly reason: string;
+      readonly suppressed: number;
     } | null;
   };
 }
@@ -292,6 +303,174 @@ const HAND_COPIED_RE = /\|\s*(?:第\s*\d+\s*条|gate-\d+)\s*\|[^|\n]*\|[^\n]*exi
  */
 const STEP_COUNT_HARDCODE_RE = /(?:steps\s*=\s*\d+)|(?:\d+\s*步)/;
 const ALL_GREEN_RE = /全\s*PASS|全部\s*PASS|全绿|门禁全绿/;
+
+// ============================================================================
+// r81/S62 第 7 批：把「正文禁手写数字」从文档教训升级为**可判定的机检规则**
+// ============================================================================
+//
+// 事故回顾（gate-all-20261223-0513 唯一红因）：简报正文写了 `steps=34` 与「第 2/24 分片」，
+// 前者被 STEP_COUNT_HARDCODE_RE 抓到，后者是「被顺带抓到」——`2/24 分片` 里的「24 分」命中了
+// 耗时(分钟)模式，于是报了一条语义错位的 `REPORT_COUNT_UNTRACEABLE`。
+// 教训只用文字写在文档里，换个人（或换模型）写简报照样踩。故本批补三件事：
+//   1) 为每个禁写形态登记**独立规则**（命中即红，且报错文案指向正确原因）；
+//   2) 计算「带单位数字主张」之前**先遮蔽**这些已被判红的 token，避免同处报两条互相矛盾的问题；
+//   3) 提供**全简报普查**入口（`--all-prose`），让"现网所有简报是否合规"可一次跑出来。
+//
+// 白名单口径（**只允许一种**豁免，且是「sha 冻结」式的，不是「按日期整篇放过」）：
+//  - 规则自 2026-12-23 起生效。此前的历史简报若**已被 git 提交且不可改写**，其违规只能登记进
+//    `reports/ci/prose-token-baseline-20261223.json`，并**把该文件的 sha256 一起冻结**：
+//      基线登记 + sha 一致 → 豁免（记进 facts.proseExemption，条数如实入账）；
+//      基线登记但 sha 不一致 → 视同"有人改写了历史简报"，**按新写口径判红**（基线不可用来洗稿）；
+//      基线未登记 → 一律受约束（历史简报本无违规，若已判红请改正文，而不是加白）。
+//  - 生效日当批及以后的简报**在任何情况下都不接受豁免**（基线写入器直接拒绝收录这类文件，
+//    `--all-prose` 与单测各再校验一次），避免"下次换个人换个模型就偷偷放水"。
+//  - 豁免只作用于**正文 token 规则**，不影响这些文件被其他检查项（区块/回溯/摘要一致性）约束；
+//    更不存在"整篇跳过校验"的开关。
+
+/** 正文禁写 token 规则的生效日（简报文件名日期 ≥ 此日即无条件受约束） */
+export const PROSE_RULE_EFFECTIVE_FROM = '2026-12-23';
+
+/** 历史违规基线（sha 冻结白名单）；文件不存在等价于"没有任何历史豁免"，不是"跳过校验" */
+export const PROSE_BASELINE_PATH = 'reports/ci/prose-token-baseline-20261223.json';
+
+export interface ProseBaselineEntry {
+  /** 相对 `reports/patrol/` 的文件名 */
+  readonly report: string;
+  /** 冻结时的文件 sha256（文件被改写即失配 → 豁免失效并判红） */
+  readonly sha256: string;
+  /** 冻结时的违规明细（按规则计数；与磁盘复算必须逐值相等） */
+  readonly violations: readonly { readonly ruleId: string; readonly count: number }[];
+}
+
+export interface ProseBaseline {
+  readonly effectiveFrom: string;
+  readonly note: string;
+  readonly entries: readonly ProseBaselineEntry[];
+}
+
+export interface ProseTokenRule {
+  readonly id: string;
+  readonly re: RegExp;
+  readonly hint: string;
+}
+
+/**
+ * 正文（gate-summary 区块之外）禁写的 token 形态。
+ *
+ * 覆盖对照（三条禁写形态各自落到哪个 problem code，避免"同一处报两条"）：
+ *  - `steps=<数字>` 与 `<数字> 步` → 既有 `REPORT_STEP_COUNT_HARDCODED`（STEP_COUNT_HARDCODE_RE 已管，此处不重复登记）
+ *  - `N/M 分片` → 本表 `SHARD_FRACTION`，报 `REPORT_PROSE_FORBIDDEN_TOKEN`
+ *  - `计划=N` / `入表=N`（及英文 planned/inReport）→ 本表 `STEP_TABLE_HARDCODE`，同样报 `REPORT_PROSE_FORBIDDEN_TOKEN`
+ *
+ * 判据取向：宁可在正文写「中文数字 / 逐值见摘要 JSON / 见摘要区块步数口径行」，也不许把某次运行的
+ * 具体数字手抄进散文——手抄数字是「摘要与正文二次来源」的唯一入口，必然漂移。
+ */
+export const PROSE_TOKEN_RULES: readonly ProseTokenRule[] = [
+  {
+    id: 'SHARD_FRACTION',
+    re: /\d+\s*\/\s*\d+\s*分片/u,
+    hint: '禁写 `N/M 分片`：分片进度属过程读数，正文请写「某分片」或「逐值见摘要 JSON」',
+  },
+  {
+    id: 'STEP_TABLE_HARDCODE',
+    re: /(?:计划|入表|planned|inReport)\s*[=：:]\s*\d+/u,
+    hint: '禁写「计划=N / 入表=N」：计划与入表步数只许由摘要区块的步数口径行给出',
+  },
+];
+
+export interface ProseTokenViolation {
+  readonly ruleId: string;
+  readonly hit: string;
+  readonly hint: string;
+  readonly snippet: string;
+}
+
+/** 从简报正文里抽禁写 token（调用方负责先剥掉 gate-summary 区块） */
+export function extractProseTokenViolations(text: string): ProseTokenViolation[] {
+  const lines = text.split('\n');
+  const out: ProseTokenViolation[] = [];
+  for (const rule of PROSE_TOKEN_RULES) {
+    // 每条规则独立实例化，避免 /g 状态在多次调用间泄漏
+    const re = new RegExp(rule.re.source, rule.re.flags.includes('g') ? rule.re.flags : `${rule.re.flags}g`);
+    for (const m of text.matchAll(re)) {
+      out.push({
+        ruleId: rule.id,
+        hit: m[0]!.trim(),
+        hint: rule.hint,
+        snippet: snippetAround(lines, m.index ?? 0),
+      });
+    }
+  }
+  return out;
+}
+
+/** 把已判红的禁写 token 从文本中遮蔽掉，避免它们再被"带单位数字主张"重复误判 */
+export function maskProseTokenViolations(text: string): string {
+  let masked = text;
+  for (const rule of PROSE_TOKEN_RULES) {
+    const flags = rule.re.flags.includes('g') ? rule.re.flags : `${rule.re.flags}g`;
+    masked = masked.replace(new RegExp(rule.re.source, flags), (hit) => '﹤禁写token﹥'.padEnd(hit.length, '·'));
+  }
+  return masked;
+}
+
+/** 简报文件名里的批次日期（`patrol-YYYYMMDD-…`），取不到返回 null */
+export function reportBatchDate(reportRelPath: string): string | null {
+  const name = reportRelPath.split(/[\\/]/).pop() ?? reportRelPath;
+  const m = /^patrol-(\d{4})(\d{2})(\d{2})(?:-|\.)/u.exec(name);
+  if (!m) return null;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+/** 读基线；文件缺失视为"无历史豁免"，返回 entries=[] 且 missing=true */
+export function loadProseBaseline(repoRoot: string): { baseline: ProseBaseline; path: string; missing: boolean } {
+  const path = join(repoRoot, PROSE_BASELINE_PATH);
+  if (!existsSync(path)) {
+    return {
+      baseline: { effectiveFrom: PROSE_RULE_EFFECTIVE_FROM, note: '（基线文件缺失：无任何历史豁免）', entries: [] },
+      path,
+      missing: true,
+    };
+  }
+  return { baseline: JSON.parse(readFileSync(path, 'utf8')) as ProseBaseline, path, missing: false };
+}
+
+export function sha256File(absPath: string): string {
+  return createHash('sha256').update(readFileSync(absPath)).digest('hex');
+}
+
+/**
+ * 简报是否受正文 token 规则约束（只作用于正文 token 规则，不跳过任何其它检查）。
+ *
+ * 判定顺序：生效日之后的文件无条件受约束 → 历史文件查 sha 冻结基线（一致才豁免）。
+ */
+export function proseRulesApplyTo(
+  reportRelPath: string,
+  opts: { readonly repoRoot?: string; readonly baseline?: ProseBaseline } = {},
+): { readonly apply: boolean; readonly reason: string } {
+  const repoRoot = opts.repoRoot ?? REPO_ROOT;
+  const name = reportRelPath.split(/[\\/]/).pop() ?? reportRelPath;
+  const dated = reportBatchDate(reportRelPath);
+  if (!dated) return { apply: true, reason: '文件名无批次日期，按受约束处理（不接受豁免）' };
+  if (dated >= PROSE_RULE_EFFECTIVE_FROM) {
+    return { apply: true, reason: `受约束：${dated} ≥ 生效日 ${PROSE_RULE_EFFECTIVE_FROM}（此日及以后不接受任何豁免）` };
+  }
+  const baseline = opts.baseline ?? loadProseBaseline(repoRoot).baseline;
+  const entry = baseline.entries.find((e) => e.report === name);
+  if (!entry) {
+    return { apply: true, reason: `历史简报 ${dated} 未登记基线 → 按受约束处理（本应无违规，请改正文而不是加白）` };
+  }
+  const abs = join(repoRoot, 'reports', 'patrol', name);
+  if (!existsSync(abs)) {
+    return { apply: true, reason: `基线登记了 ${name} 但文件已不存在 → 基线失效，按受约束处理` };
+  }
+  const sha = sha256File(abs);
+  if (sha !== entry.sha256) {
+    return { apply: true, reason: `基线登记的 sha256 与磁盘不一致（文件被改写）→ 豁免失效，按新写口径判红` };
+  }
+  const rules = entry.violations.map((v) => `${v.ruleId}×${v.count}`).join('、') || '无';
+  return { apply: false, reason: `sha 冻结豁免（历史批次 ${dated}，基线登记违规：${rules}）` };
+}
 
 /**
  * r77 / S58-C3：把"人工写死数字"从步数扩到**全类计数**。
@@ -495,7 +674,7 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
       ? resolve(repoRoot, selection.reportPath)
       : null;
 
-  const facts = {
+  const facts: ReportCheckResult['facts'] = {
     reportPath: reportPath ? relative(repoRoot, reportPath) : null,
     summaryPath: summaryPath ? relative(repoRoot, summaryPath) : null,
     linesCompared: 0,
@@ -645,6 +824,21 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
     problems.push({ code: 'REPORT_CLAIM_CONTRADICTS_RED', message: '摘要为 FAIL，简报却在区块外宣称全 PASS/全绿' });
   }
 
+  // r81/S62 第 7 批：禁写 token 的独立规则（命中即红，且报错文案指向正确原因）。
+  // 只在「规则对这份简报生效」时报；批次豁免只作用于本节，不影响上下的其它检查项。
+  const proseScope = proseRulesApplyTo(facts.reportPath ?? '', { repoRoot });
+  const proseViolations = extractProseTokenViolations(region.outside);
+  if (proseScope.apply) {
+    for (const violation of proseViolations) {
+      problems.push({
+        code: 'REPORT_PROSE_FORBIDDEN_TOKEN',
+        message: `正文出现禁写形态（规则 ${violation.ruleId} 命中「${violation.hit}」）：${violation.hint}｜原文：${violation.snippet}`,
+      });
+    }
+  } else if (proseViolations.length > 0) {
+    facts.proseExemption = { applied: true, reason: proseScope.reason, suppressed: proseViolations.length };
+  }
+
   // r77 / S58-C3：正文里带单位的数字（耗时/文件/用例/条数/时刻）必须能在事实集里找到同值。
   // 正向对照：正确引用（值取自摘要/基线/看门狗/显式证据）一律不罚。
   const factRelPaths = [
@@ -672,7 +866,7 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
     for (const t of book.utcTimes) facts_.utcTimes.add(t);
     for (const t of book.cstTimes) facts_.cstTimes.add(t);
   }
-  const claims = extractCountClaims(region.outside);
+  const claims = extractCountClaims(maskProseTokenViolations(region.outside));
   const untraceable: CountClaim[] = [];
   const untraceableTime: CountClaim[] = [];
   for (const claim of claims) {
@@ -707,6 +901,130 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
   return { ok: problems.length === 0, problems, facts };
 }
 
+export interface ProseSweepEntry {
+  readonly report: string;
+  readonly apply: boolean;
+  readonly reason: string;
+  readonly violations: readonly ProseTokenViolation[];
+  readonly ok: boolean;
+}
+
+export interface ProseSweepResult {
+  readonly entries: readonly ProseSweepEntry[];
+  readonly baselinePath: string;
+  readonly baselineMissing: boolean;
+  /** 基线自身的问题（登记了生效日之后的文件、sha 失配、计数与盘上复算不等、文件已删） */
+  readonly integrity: readonly string[];
+}
+
+function proseViolationCounts(violations: readonly ProseTokenViolation[]): { ruleId: string; count: number }[] {
+  const map = new Map<string, number>();
+  for (const v of violations) map.set(v.ruleId, (map.get(v.ruleId) ?? 0) + 1);
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([ruleId, count]) => ({ ruleId, count }));
+}
+
+/**
+ * 全简报普查（r81/S62 第 7 批）：对 reports/patrol 下每份 patrol-*.md 只跑「正文禁写 token」规则。
+ *
+ * 用途：回答「现网所有简报在新增规则口径下是否合规」，且**不**依赖摘要比对（历史简报引用的是旧摘要，
+ * 用 checkReportAgainstSummary 逐份比对必然因「摘要不是最新」全红，那等于把普查口径废掉）。
+ * 注意：这只是**附加**的一条普查，不替代 `--check`；每份简报仍要过 `--check`（区块/回溯/口径）才进流水线。
+ *
+ * 同时校验基线本身：登记文件必须仍存在、sha 与冻结值一致、盘上复算的违规计数与冻结计数逐值相等、
+ * 且不得登记生效日之后的文件（否则就是"用基線洗新稿"）。
+ */
+export function sweepProseRules(opts: { readonly repoRoot?: string } = {}): ProseSweepResult {
+  const repoRoot = opts.repoRoot ?? REPO_ROOT;
+  const patrolDir = join(repoRoot, 'reports', 'patrol');
+  const loaded = loadProseBaseline(repoRoot);
+  const integrity: string[] = [];
+  const byName = new Map<string, ProseTokenViolation[]>();
+  const texts = new Map<string, string>();
+  for (const name of readdirSync(patrolDir)) {
+    if (!/^patrol-.*\.md$/u.test(name)) continue;
+    const text = readFileSync(join(patrolDir, name), 'utf8');
+    texts.set(name, text);
+    const region = extractGateSummaryBlock(text);
+    byName.set(name, extractProseTokenViolations(region ? region.outside : text));
+  }
+
+  const entries: ProseSweepEntry[] = [];
+  for (const [name, violations] of byName) {
+    const scope = proseRulesApplyTo(name, { repoRoot, baseline: loaded.baseline });
+    entries.push({ report: name, apply: scope.apply, reason: scope.reason, violations, ok: !scope.apply || violations.length === 0 });
+  }
+
+  for (const entry of loaded.baseline.entries) {
+    const dated = reportBatchDate(entry.report);
+    if (!dated) {
+      integrity.push(`基线登记了文件名无批次日期的 ${entry.report}（不允许）`);
+      continue;
+    }
+    if (dated >= PROSE_RULE_EFFECTIVE_FROM) {
+      integrity.push(`基线登记了生效日之后的 ${entry.report}（${dated}）→ 用基线洗新稿，不允许`);
+      continue;
+    }
+    const abs = join(patrolDir, entry.report);
+    if (!existsSync(abs)) {
+      integrity.push(`基线登记的 ${entry.report} 已不存在（基线失效，须同步删除该条）`);
+      continue;
+    }
+    const sha = sha256File(abs);
+    if (sha !== entry.sha256) {
+      integrity.push(`基线登记的 ${entry.report} sha256 失配（文件被改写）→ 豁免失效`);
+      continue;
+    }
+    const recomputed = proseViolationCounts(byName.get(entry.report) ?? []);
+    const frozen = [...entry.violations].sort((a, b) => a.ruleId.localeCompare(b.ruleId));
+    const same =
+      recomputed.length === frozen.length &&
+      recomputed.every((r, i) => r.ruleId === frozen[i]!.ruleId && r.count === frozen[i]!.count);
+    if (!same) {
+      integrity.push(
+        `基线登记的 ${entry.report} 违规计数与盘上复算不等（冻结 ${frozen.map((v) => `${v.ruleId}×${v.count}`).join('、') || '无'}｜复算 ${recomputed.map((v) => `${v.ruleId}×${v.count}`).join('、') || '无'}）`,
+      );
+    }
+  }
+
+  return { entries, baselinePath: loaded.path, baselineMissing: loaded.missing, integrity };
+}
+
+/**
+ * 生成/刷新历史违规基线（**只收**生效日之前、且盘上确实有违规的简报；生效日当批及之后一律拒收）。
+ *
+ * 这是唯一的"加白"入口，且必须与文件 sha 一起冻结——改写历史简报会让豁免失效并判红。
+ */
+export function buildProseBaseline(repoRoot: string): { baseline: ProseBaseline; rejected: readonly string[] } {
+  const patrolDir = join(repoRoot, 'reports', 'patrol');
+  const entries: ProseBaselineEntry[] = [];
+  const rejected: string[] = [];
+  for (const name of readdirSync(patrolDir)) {
+    if (!/^patrol-.*\.md$/u.test(name)) continue;
+    const abs = join(patrolDir, name);
+    const text = readFileSync(abs, 'utf8');
+    const region = extractGateSummaryBlock(text);
+    const violations = extractProseTokenViolations(region ? region.outside : text);
+    if (violations.length === 0) continue;
+    const dated = reportBatchDate(name);
+    if (!dated || dated >= PROSE_RULE_EFFECTIVE_FROM) {
+      rejected.push(`${name}（${dated ?? '无日期'}：生效日当批及以后必须改稿，不得登记基线）`);
+      continue;
+    }
+    entries.push({ report: name, sha256: sha256File(abs), violations: proseViolationCounts(violations) });
+  }
+  entries.sort((a, b) => a.report.localeCompare(b.report));
+  return {
+    baseline: {
+      effectiveFrom: PROSE_RULE_EFFECTIVE_FROM,
+      note:
+        'r81/S62 第 7 批：正文禁写 token 规则的历史违规基线（sha 冻结）。只允许收录生效日之前、且已提交不可改写的简报；' +
+        '文件被改写即失配 → 豁免失效并判红。生效日当批及以后一律不得登记。',
+      entries,
+    },
+    rejected,
+  };
+}
+
 function main(): void {
   const argv = process.argv.slice(2);
   const reportArg = argv.find((arg) => arg.startsWith('--report='));
@@ -714,9 +1032,81 @@ function main(): void {
   const factsArg = argv.find((arg) => arg.startsWith('--facts='));
   const wantLatest = argv.includes('--latest');
   const wantCheck = argv.includes('--check');
+  const wantAllProse = argv.includes('--all-prose');
+  const wantProseOnly = argv.includes('--prose-only');
+  const wantBaselineWrite = argv.includes('--prose-baseline-write');
+
+  if (wantBaselineWrite) {
+    if (wantCheck || wantAllProse || wantProseOnly) {
+      console.error('[gate-report] --prose-baseline-write 必须单独运行（不与校验混用）');
+      process.exit(2);
+    }
+    const { baseline, rejected } = buildProseBaseline(REPO_ROOT);
+    for (const r of rejected) console.error(`[gate-report] ✗ 拒绝登记 ${r}`);
+    writeFileSync(join(REPO_ROOT, PROSE_BASELINE_PATH), `${JSON.stringify(baseline, null, 2)}\n`, 'utf8');
+    console.log(
+      `[gate-report] 已写基线 ${PROSE_BASELINE_PATH}：${baseline.entries.length} 份历史违规简报（sha 冻结）｜拒收 ${rejected.length} 份`,
+    );
+    if (rejected.length > 0) process.exit(1);
+    return;
+  }
+
+  // r81/S62 第 7 批：正文禁写 token 的两种新入口（与 --check 互斥，避免"用普查冒充整份校验"）
+  if (wantAllProse || wantProseOnly) {
+    if (wantCheck) {
+      console.error('[gate-report] --all-prose / --prose-only 不能与 --check 混用（普查 ≠ 整份校验）');
+      process.exit(2);
+    }
+    const sweep = wantProseOnly
+      ? (() => {
+          if (!reportArg) {
+            console.error('[gate-report] --prose-only 需要 --report=<path>');
+            process.exit(2);
+          }
+          const one = resolve(reportArg.slice('--report='.length));
+          const name = one.split(/[\\/]/).pop() ?? one;
+          const text = readFileSync(one, 'utf8');
+          const region = extractGateSummaryBlock(text);
+          const scope = proseRulesApplyTo(name, { repoRoot: REPO_ROOT });
+          const violations = extractProseTokenViolations(region ? region.outside : text);
+          return {
+            entries: [{ report: name, apply: scope.apply, reason: scope.reason, violations, ok: !scope.apply || violations.length === 0 }],
+            baselinePath: join(REPO_ROOT, PROSE_BASELINE_PATH),
+            baselineMissing: loadProseBaseline(REPO_ROOT).missing,
+            integrity: [],
+          } satisfies ProseSweepResult;
+        })()
+      : sweepProseRules({ repoRoot: REPO_ROOT });
+
+    let failed = 0;
+    let exempted = 0;
+    for (const entry of sweep.entries) {
+      if (entry.ok && entry.apply) continue;
+      const verdict = entry.ok ? 'EXEMPT' : 'FAIL';
+      if (!entry.ok) failed += 1;
+      if (!entry.apply) exempted += 1;
+      console.log(`[gate-report] prose ${verdict} ${entry.report}｜${entry.reason}`);
+      for (const v of entry.violations) {
+        console.log(`[gate-report]   ${entry.ok ? '·' : '✗'} ${v.ruleId}「${v.hit}」${v.hint}｜原文：${v.snippet}`);
+      }
+    }
+    for (const problem of sweep.integrity) {
+      failed += 1;
+      console.log(`[gate-report] prose FAIL(基线) ${problem}`);
+    }
+    const constrained = sweep.entries.filter((e) => e.apply).length;
+    console.log(
+      `[gate-report] 正文禁写 token 普查：共 ${sweep.entries.length} 份｜受约束 ${constrained} 份｜sha 冻结豁免 ${exempted} 份｜违规 ${failed} 份｜基线=${relative(REPO_ROOT, sweep.baselinePath)}${sweep.baselineMissing ? '（缺失=无历史豁免）' : ''}`,
+    );
+    if (failed > 0) process.exit(1);
+    console.log('[gate-report] PASS：受约束简报正文均无禁写 token（N/M 分片、计划/入表硬写），且基线未登记任何新批次');
+    return;
+  }
 
   if (!wantCheck) {
-    console.error('[gate-report] 只支持 --check（可选 --latest / --report=<path> / --summary=<path> / --facts=<a,b>）');
+    console.error(
+      '[gate-report] 用法：--check（可选 --latest / --report=<path> / --summary=<path> / --facts=<a,b>）｜普查：--all-prose｜单份：--prose-only --report=<path>｜生成基线：--prose-baseline-write',
+    );
     process.exit(2);
   }
   void wantLatest;
