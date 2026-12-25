@@ -1,31 +1,42 @@
 {
   "schema": "three-end-sha/v1",
   "batch": "r81/S62-c9",
-  "generatedAt": "2026-12-25T03:34:04.097Z",
   "host": "local-windows",
   "repo": "D:\\jianlan-repos\\JLAIharnessos",
   "branch": "consult-agent-m86",
-  "localHead": "d04e2f6630022a874a203bb418680c0041e809f4",
-  "origin": {
-    "name": "origin",
-    "url": "git@gitcode.com:weixin_46642356/JLMEDAIOS.git",
-    "sha": "d04e2f6630022a874a203bb418680c0041e809f4"
+  "measurements": [
+    {
+      "measuredAt": "2026-12-25T03:35:39.822Z",
+      "localHead": "e4e0878861bca40d19e20a13006b28b5d4cb0ce0",
+      "origin": "e4e0878861bca40d19e20a13006b28b5d4cb0ce0",
+      "mirror": "e4e0878861bca40d19e20a13006b28b5d4cb0ce0",
+      "equal": true
+    },
+    {
+      "measuredAt": "2026-12-25T03:34:04.097Z",
+      "localHead": "d04e2f6630022a874a203bb418680c0041e809f4",
+      "origin": "d04e2f6630022a874a203bb418680c0041e809f4",
+      "mirror": "d04e2f6630022a874a203bb418680c0041e809f4",
+      "equal": true
+    }
+  ],
+  "closureGate": {
+    "tier": "closure",
+    "verdict": "GREEN",
+    "exitCode": 0,
+    "checkedAtHead": "e4e0878861bca40d19e20a13006b28b5d4cb0ce0",
+    "command": "bun run scripts/ci/gateClosureCheck.ts --summary=reports/gate-runs/gate-all-20261225-0316.json --tier=closure"
   },
-  "mirror": {
-    "name": "mirror",
-    "url": "git@ssh.github.com:chenweidaben/JLAIharnessos.git",
-    "sha": "d04e2f6630022a874a203bb418680c0041e809f4"
-  },
-  "equal": true,
+  "note": "三端一致性以收口门禁的 ls-remote 复核为准（每次收口重算）；本文件是实测快照，其后的记账提交（仅 reports/**、docs/**）会推进 HEAD，不影响代码树与门禁结论。",
   "raw": {
     "origin": [
       "** WARNING: connection is not using a post-quantum key exchange algorithm.",
       "** This session may be vulnerable to \"store now, decrypt later\" attacks.",
       "** The server may need to be upgraded. See https://openssh.com/pq.html",
-      "d04e2f6630022a874a203bb418680c0041e809f4\trefs/heads/consult-agent-m86"
+      "e4e0878861bca40d19e20a13006b28b5d4cb0ce0\trefs/heads/consult-agent-m86"
     ],
     "mirror": [
-      "d04e2f6630022a874a203bb418680c0041e809f4\trefs/heads/consult-agent-m86"
+      "e4e0878861bca40d19e20a13006b28b5d4cb0ce0\trefs/heads/consult-agent-m86"
     ]
   }
 }
