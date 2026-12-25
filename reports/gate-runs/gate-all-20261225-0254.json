@@ -1,0 +1,406 @@
+{
+  "schemaVersion": "gate-all/v1",
+  "generatedAt": "2026-12-25T02:54:36.354Z",
+  "head": "fc29dd0d3425c77e27c3a1c804adeff490828503",
+  "branch": "consult-agent-m86",
+  "dirty": false,
+  "range": "f3a1d0482db895ebdeadac5c6ee04ff5d5dbd86e..fc29dd0d3425c77e27c3a1c804adeff490828503",
+  "partial": false,
+  "keepGoing": true,
+  "steps": [
+    {
+      "id": "typecheck-root",
+      "kind": "toolchain",
+      "name": "根 tsc --noEmit",
+      "run": "node node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "durationMs": 35046.2634,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "typecheck-web",
+      "kind": "toolchain",
+      "name": "web tsc --noEmit",
+      "run": "node ../node_modules/typescript/bin/tsc --noEmit",
+      "exitCode": 0,
+      "durationMs": 66227.1898,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-1",
+      "kind": "gate",
+      "name": "权限旁路扫描（authz 单一出口棘轮）",
+      "run": "bun run scripts/ci/authz-bypass-scan.ts",
+      "exitCode": 0,
+      "durationMs": 10111.5821,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-2",
+      "kind": "gate",
+      "name": "画像契约文档同源门禁（生成器 --check，漂移即失败）",
+      "run": "bun run scripts/ci/gen-health-profile-contract-doc.ts --check",
+      "exitCode": 0,
+      "durationMs": 412.6039,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-3",
+      "kind": "gate",
+      "name": "测试库预检（对象存在性 + 迁移文件一致性，只读）",
+      "run": "bun run scripts/ci/check-test-db.ts",
+      "exitCode": 1,
+      "durationMs": 413.0441,
+      "status": "fail",
+      "inReport": true
+    },
+    {
+      "id": "gate-4",
+      "kind": "gate",
+      "name": "权限旁路扫描（Python 侧，与 TS 同源策略）",
+      "run": "bun run scripts/ci/authz-bypass-scan.ts --only=python",
+      "exitCode": 0,
+      "durationMs": 10225.4122,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-5",
+      "kind": "gate",
+      "name": "数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败）",
+      "run": "bun run scripts/ci/healthProfileSwitchDrill.ts",
+      "exitCode": 0,
+      "durationMs": 502.4349,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-6",
+      "kind": "gate",
+      "name": "画像事件条数比对固定夹具（进程内，不连库）",
+      "run": "bun run scripts/ci/profileAccessLogCountCheck.ts --fixture",
+      "exitCode": 0,
+      "durationMs": 413.9743,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-7",
+      "kind": "gate",
+      "name": "画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值）",
+      "run": "bun run scripts/ci/healthProfileContractCompat.ts --check",
+      "exitCode": 0,
+      "durationMs": 536.326,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-8",
+      "kind": "gate",
+      "name": "画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败）",
+      "run": "bun run scripts/ci/healthProfileInvariantSmoke.ts",
+      "exitCode": 0,
+      "durationMs": 558.7346,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-9",
+      "kind": "gate",
+      "name": "画像契约产物随生成器同批（提交图机检，缺生成器即失败）",
+      "run": "bun run scripts/ci/healthProfileContractBaselineSync.ts --range=f3a1d0482db895ebdeadac5c6ee04ff5d5dbd86e..fc29dd0d3425c77e27c3a1c804adeff490828503",
+      "exitCode": 0,
+      "durationMs": 3622.3842,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-10",
+      "kind": "gate",
+      "name": "画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败）",
+      "run": "bun run scripts/ci/healthProfilePiiScan.ts --check",
+      "exitCode": 0,
+      "durationMs": 846.4385,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-11",
+      "kind": "gate",
+      "name": "画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败）",
+      "run": "bun run scripts/ci/healthProfileSwitchPlanCheck.ts --check",
+      "exitCode": 0,
+      "durationMs": 391.1254,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-12",
+      "kind": "gate",
+      "name": "画像切换闸执行器（15 场景表 + fail-closed 零装配不变式）",
+      "run": "bun run scripts/ci/healthProfileSwitchDispatchCheck.ts --check",
+      "exitCode": 0,
+      "durationMs": 428.8926,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-13",
+      "kind": "gate",
+      "name": "PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码）",
+      "run": "bun run scripts/ci/healthProfilePhiAuthzAudit.ts --check",
+      "exitCode": 0,
+      "durationMs": 7853.8477,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-14",
+      "kind": "gate",
+      "name": "环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败）",
+      "run": "bun run scripts/ci/envIsolationGuard.ts",
+      "exitCode": 0,
+      "durationMs": 523.4526,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-15",
+      "kind": "gate",
+      "name": "PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败）",
+      "run": "bun run scripts/ci/pgClientTarget.ts --gate",
+      "exitCode": 0,
+      "durationMs": 2638.3714,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "gate-16",
+      "kind": "gate",
+      "name": "审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env）",
+      "run": "bun run scripts/ci/auditChainIntegrityGate.ts --gate",
+      "exitCode": null,
+      "durationMs": 2600.7525,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "环境不可用（观测到 exit=3，按步骤登记口径记为 blocked:env，不计通过；摘要按 blocked 记 exit=null）",
+      "inReport": true
+    },
+    {
+      "id": "gate-17",
+      "kind": "gate",
+      "name": "历史 API 前缀字面量门禁（web/src 零直连 /api/v1，自检 + 扫面下限 + 候选即失败）",
+      "run": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
+      "exitCode": 0,
+      "durationMs": 9191.6955,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "profile-fuzz-evidence",
+      "kind": "toolchain",
+      "name": "画像 Fuzz 证据门禁（r81 证据自洽 + 零出网零库连 + HEAD 归属，篡改即判红）",
+      "run": "bun run scripts/ci/profileFuzzEvidenceGate.ts",
+      "exitCode": 0,
+      "durationMs": 3657.9377,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "lint-baseline",
+      "kind": "toolchain",
+      "name": "lint 基线（1291 error / 511 文件，只许持平或下降）",
+      "run": "node scripts/ci/eslint-gate.mjs",
+      "exitCode": 0,
+      "durationMs": 193370.6907,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "unit-full",
+      "kind": "toolchain",
+      "name": "根全量单测（run-unit-tests.mjs）",
+      "run": "node scripts/ci/run-unit-tests.mjs",
+      "exitCode": 1,
+      "durationMs": 206122.7343,
+      "status": "fail",
+      "inReport": true
+    },
+    {
+      "id": "web-vitest-profile",
+      "kind": "toolchain",
+      "name": "前端画像域定向测试（页面级 + 组件级）",
+      "run": "bun x vitest run src/pages/patient-profile src/components/healthProfile",
+      "exitCode": 0,
+      "durationMs": 96172.0285,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "pytest",
+      "kind": "toolchain",
+      "name": "Python 单测（services-python；解释器不可用记 blocked:env，不算测试失败）",
+      "run": "bun run scripts/ci/pyPytestStep.ts",
+      "exitCode": 0,
+      "durationMs": 6315.8445,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "mvn-compile",
+      "kind": "toolchain",
+      "name": "Java 编译（services-java，15 模块，JDK17）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B compile -DskipTests",
+      "exitCode": 0,
+      "durationMs": 19039.2535,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "monolith-compile",
+      "kind": "toolchain",
+      "name": "monolith clean compile（JDK17）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B clean compile -DskipTests -Dmaven.compiler.release=17",
+      "exitCode": 0,
+      "durationMs": 47006.0362,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "monolith-test-compile",
+      "kind": "toolchain",
+      "name": "monolith test-compile（JDK17）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B test-compile -DskipTests -Dmaven.compiler.release=17",
+      "exitCode": 0,
+      "durationMs": 28463.9819,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "contract-freeze",
+      "kind": "toolchain",
+      "name": "契约冻结（366 行 + 前 177 行指纹 + 基线文件未改）",
+      "run": "bun run scripts/ci/healthProfileContractFreezeCheck.ts --check",
+      "exitCode": 0,
+      "durationMs": 1536.2251,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "bench-build",
+      "kind": "toolchain",
+      "name": "构建性能断言（3× 基线）",
+      "run": "bun run scripts/perf/healthProfileBuildBench.ts --assert",
+      "exitCode": 0,
+      "durationMs": 450.9391,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "bench-concurrency",
+      "kind": "toolchain",
+      "name": "并发性能断言（8 配置，3× 基线）",
+      "run": "bun run scripts/perf/healthProfileConcurrencyBench.ts --assert",
+      "exitCode": 0,
+      "durationMs": 1994.6408,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "golden",
+      "kind": "toolchain",
+      "name": "golden 评测门禁（P0 阻断）",
+      "run": "bun run eval:golden --dataset evals/golden/clinic-gate-v1.dataset.jsonl --observations evals/golden/clinic-gate-v1.observations.jsonl --baseline evals/golden/clinic-gate-v1.baseline.json",
+      "exitCode": 0,
+      "durationMs": 566.3819,
+      "status": "pass",
+      "inReport": true
+    },
+    {
+      "id": "java-monolith-it",
+      "kind": "blocked",
+      "name": "java-monolith-it（集成批次）",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B verify -DskipTests=false",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "本机无 JDK21（monolith 集成批次要求 JDK21 运行时），本轮不跑，不得写成通过",
+      "inReport": true
+    },
+    {
+      "id": "monolith-mvn-test",
+      "kind": "blocked",
+      "name": "monolith mvn -B test",
+      "run": "\"C:\\Users\\lenovo\\Tools\\apache-maven-3.9.9\\bin\\mvn.cmd\" -B test",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "同上：无 JDK21",
+      "inReport": true
+    },
+    {
+      "id": "pg-integration",
+      "kind": "blocked",
+      "name": "PG 集成三批（anchor-a/b/profile）",
+      "run": "bun run scripts/ci/run-integration-tests.ts --batch=anchor-b --timeout 20000",
+      "exitCode": null,
+      "durationMs": 0,
+      "status": "blocked",
+      "blocked": "env",
+      "blockedReason": "Smart App Control 拦 C:/postgres/pgsql/lib/plpgsql.dll，本机不可解；最多一次取证复跑，不盲跑",
+      "inReport": true
+    }
+  ],
+  "ok": false,
+  "failed": [
+    "gate-3",
+    "unit-full"
+  ],
+  "blocked": [
+    "gate-16",
+    "java-monolith-it",
+    "monolith-mvn-test",
+    "pg-integration"
+  ],
+  "totals": {
+    "steps": 34,
+    "pass": 28,
+    "fail": 2,
+    "blocked": 4,
+    "skipped": 0,
+    "durationMs": 757241.2199000001
+  },
+  "stepCounts": {
+    "planned": 35,
+    "inReport": 34,
+    "selfReferential": 1,
+    "gates": 17,
+    "blocked": 3
+  },
+  "reportSync": {
+    "reportPath": "D:\\jianlan-repos\\JLAIharnessos\\reports\\patrol\\patrol-20261225-r81-s62-c9-closure-gate-and-api-batch2.md",
+    "reportPathRepo": "reports/patrol/patrol-20261225-r81-s62-c9-closure-gate-and-api-batch2.md",
+    "status": "fail",
+    "message": "exit=1｜0.6s｜sha256=628462c73512…",
+    "reportSha256": "628462c73512b90e91c0d002fa732ecbcd51001ce50fbf964a0de2ffa206c0cf",
+    "reportBytes": 13385
+  },
+  "auditWatch": {
+    "schema": "audit-watch/v1",
+    "enabled": true,
+    "target": "postgres://***@127.0.0.1:5433/jlmedaios",
+    "reason": null,
+    "baselineSeq": null,
+    "baselineCode": "WATCH_UNAVAILABLE",
+    "finalSeq": null,
+    "finalCode": "WATCH_UNAVAILABLE",
+    "hits": [],
+    "zeroWrite": false
+  }
+}
