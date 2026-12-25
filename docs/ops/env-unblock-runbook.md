@@ -275,6 +275,45 @@ CiTool.exe -r
 
 ## 3. PG 启动与三批集成复跑
 
+### 3.0 测试库自举（每批开工前的第一件事，2026-12-25 定稿）
+
+`gate-3`（测试库预检）与 `pg-integration`（anchor-b 集成批次）都跑在真实 `jl_s10_it` 上。
+`pg-integration` 自 2026-12-25 起是**必跑步骤**（不再是 `blocked:env`），因此**实例没起 = 门禁真红**，
+不是"环境原因可豁免"。所以每批开工先自举，四步：
+
+```powershell
+# ① 起实例（手工进程；非 Windows 服务，机器重启即失效，不开机自启）
+& 'C:\postgres\pgsql\bin\pg_ctl.exe' -D 'C:\postgres\data2' -l 'C:\postgres\data2\startup.log' start -w
+
+# ② 探活（必须带 -U，否则会回落 OS 用户 lenovo 并留下 角色不存在 的假就绪）
+& 'C:\postgres\pgsql\bin\pg_isready.exe' -h 127.0.0.1 -p 5433 -U postgres -d jl_s10_it
+
+# ③ 预检（对象齐备 + 迁移文件一致）
+$env:TEST_DATABASE_URL='postgres://postgres@127.0.0.1:5433/jl_s10_it'; $env:PGSSLMODE='disable'
+bun run scripts/ci/check-test-db.ts
+
+# ④ 收工不放：它不是服务，别指望下次还在；下一批重复 ①
+& 'C:\postgres\pgsql\bin\pg_ctl.exe' -D 'C:\postgres\data2' status
+```
+
+**事实基线（本轮实测，供下批复用）**：
+
+| 项 | 值 |
+| --- | --- |
+| `postgres.exe` | 8,687,616 字节；`--version` = `PostgreSQL 16.15, compiled by Visual C++ build 1944, 64-bit` |
+| `pg_ctl.exe` | 124,928 字节 |
+| 数据目录 | `C:\postgres\data2`（`PG_VERSION`=16、`port = 5433`、`listen_addresses='localhost'`） |
+| 监听 | `::1:5433` 与 `127.0.0.1:5433`（手工进程，实测 PID 37060） |
+| 库 | `jl_s10_it`、`jlmedaios`、`postgres` 均存在，`jl_s10_it` 可用 |
+
+**纪律**：
+
+1. 连不上库 → `gate-3` / `pg-integration` **如实记红**，并在简报写明"实例未起"；**不许**回退成
+   `blocked:env` 豁免（这条豁免已被 2026-12-25 的纠偏删除，见 §2 末尾）。
+2. **不注册 Windows 服务**、不改 SAC、不改系统启动项——手工 `pg_ctl start` 即可，重启后重新自举。
+3. 曾经有一版 runbook 把"二进制被 Smart App Control 换成 1 字节"当成事实，那是探针查错路径
+   （把不存在的 `C:\postgres\pgsql\data` 当数据目录）导致的误判，已在 §2 末尾更正并留痕。
+
 ### 3.1 做什么：启动 5433 实例
 
 **数据目录如何确定：**
