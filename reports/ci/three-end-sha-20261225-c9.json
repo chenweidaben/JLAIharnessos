@@ -1,0 +1,31 @@
+{
+  "schema": "three-end-sha/v1",
+  "batch": "r81/S62-c9",
+  "generatedAt": "2026-12-25T03:34:04.097Z",
+  "host": "local-windows",
+  "repo": "D:\\jianlan-repos\\JLAIharnessos",
+  "branch": "consult-agent-m86",
+  "localHead": "d04e2f6630022a874a203bb418680c0041e809f4",
+  "origin": {
+    "name": "origin",
+    "url": "git@gitcode.com:weixin_46642356/JLMEDAIOS.git",
+    "sha": "d04e2f6630022a874a203bb418680c0041e809f4"
+  },
+  "mirror": {
+    "name": "mirror",
+    "url": "git@ssh.github.com:chenweidaben/JLAIharnessos.git",
+    "sha": "d04e2f6630022a874a203bb418680c0041e809f4"
+  },
+  "equal": true,
+  "raw": {
+    "origin": [
+      "** WARNING: connection is not using a post-quantum key exchange algorithm.",
+      "** This session may be vulnerable to \"store now, decrypt later\" attacks.",
+      "** The server may need to be upgraded. See https://openssh.com/pq.html",
+      "d04e2f6630022a874a203bb418680c0041e809f4\trefs/heads/consult-agent-m86"
+    ],
+    "mirror": [
+      "d04e2f6630022a874a203bb418680c0041e809f4\trefs/heads/consult-agent-m86"
+    ]
+  }
+}
