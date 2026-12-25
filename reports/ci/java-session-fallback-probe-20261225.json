@@ -1,0 +1,94 @@
+{
+  "schema": "java-session-fallback-probe/v1",
+  "generatedAt": "2026-12-25T04:19:34.644Z",
+  "host": "local-windows",
+  "repoHeadRef": "ref: refs/heads/consult-agent-m86",
+  "target": "services-java/jlmedaios-monolith（Spring Security + JwtAuthenticationFilter）",
+  "scopeNote": "本探针判定「受保护端点是否存在 Cookie/会话兜底」；BFF 侧结论见 reports/ci/cookie-fallback-probe-20261223.json",
+  "assertions": [
+    {
+      "id": "A1_SESSION_STATELESS",
+      "ok": true,
+      "detail": "SecurityConfig 显式声明 SessionCreationPolicy.STATELESS"
+    },
+    {
+      "id": "A2_NO_STATEFUL_SESSION_POLICY",
+      "ok": true,
+      "detail": "未出现 ALWAYS/IF_REQUIRED"
+    },
+    {
+      "id": "A3_AUTH_ONLY_FROM_BEARER_HEADER",
+      "ok": true,
+      "detail": "JwtAuthenticationFilter 只从 Authorization 头取 Bearer 令牌"
+    },
+    {
+      "id": "A4_NO_COOKIE_IN_AUTH_ASSEMBLY",
+      "ok": true,
+      "detail": "认证装配文件 1 个，均无 Cookie/会话读取"
+    },
+    {
+      "id": "A5_NO_COOKIE_SESSION_ANYWHERE",
+      "ok": true,
+      "detail": "扫描 655 个 .java 文件，零 Cookie/会话读取点"
+    },
+    {
+      "id": "A6_LEGACY_INTERCEPTOR_SHELL_AND_UNREGISTERED",
+      "ok": true,
+      "detail": "AuthInterceptor 为空壳且未在 WebConfig 注册"
+    },
+    {
+      "id": "A7_PROTECTED_PATH_REQUIRES_AUTHENTICATION",
+      "ok": true,
+      "detail": "/api/** 走 authenticated()，无 Bearer 即无 authentication"
+    }
+  ],
+  "negativeControl": {
+    "fixtureKind": "合成：ALWAYS 会话 + 读 JSESSIONID + 拦截器里 setAuthentication",
+    "allRed": true,
+    "assertions": [
+      {
+        "id": "A1_SESSION_STATELESS",
+        "ok": false,
+        "detail": "SecurityConfig 未声明 STATELESS —— 会话可能被容器创建并参与鉴权"
+      },
+      {
+        "id": "A2_NO_STATEFUL_SESSION_POLICY",
+        "ok": false,
+        "detail": "SecurityConfig 出现 ALWAYS/IF_REQUIRED 会话策略"
+      },
+      {
+        "id": "A3_AUTH_ONLY_FROM_BEARER_HEADER",
+        "ok": false,
+        "detail": "未在 JWT 过滤器里找到「只取 Authorization: Bearer」的取令牌逻辑"
+      },
+      {
+        "id": "A4_NO_COOKIE_IN_AUTH_ASSEMBLY",
+        "ok": false,
+        "detail": "认证装配文件里出现 Cookie/会话读取：C:\\Users\\lenovo\\AppData\\Local\\Temp\\jlsession-neg-IslYl1\\common\\JwtAuthenticationFilter.java:3, C:\\Users\\lenovo\\AppData\\Local\\Temp\\jlsession-neg-IslYl1\\common\\JwtAuthenticationFilter.java:4, C:\\Users\\lenovo\\AppData\\Local\\Temp\\jlsession-neg-IslYl1\\common\\JwtAuthenticationFilter.java:5"
+      },
+      {
+        "id": "A5_NO_COOKIE_SESSION_ANYWHERE",
+        "ok": false,
+        "detail": "出现 3 处 Cookie/会话读取：C:\\Users\\lenovo\\AppData\\Local\\Temp\\jlsession-neg-IslYl1\\common\\JwtAuthenticationFilter.java:3(getCookies(), C:\\Users\\lenovo\\AppData\\Local\\Temp\\jlsession-neg-IslYl1\\common\\JwtAuthenticationFilter.java:4(JSESSIONID), C:\\Users\\lenovo\\AppData\\Local\\Temp\\jlsession-neg-IslYl1\\common\\JwtAuthenticationFilter.java:5(getSession()"
+      },
+      {
+        "id": "A6_LEGACY_INTERCEPTOR_SHELL_AND_UNREGISTERED",
+        "ok": false,
+        "detail": "AuthInterceptor shell=false｜registered=true"
+      },
+      {
+        "id": "A7_PROTECTED_PATH_REQUIRES_AUTHENTICATION",
+        "ok": false,
+        "detail": "未找到 /api/** 的 authenticated() 规则"
+      }
+    ]
+  },
+  "runtime": {
+    "verdict": "NOT_EXECUTED",
+    "requiredJava": "21",
+    "availableJava": "C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot\\",
+    "reason": "monolith pom 要求 Java 21；本机仅装 JDK17（C:\\Program Files\\Microsoft\\jdk-17.0.19.10-hotspot）。未装 JDK、未伪造运行态证据，故记 NOT_EXECUTED，不写成通过。"
+  },
+  "verdict": "PASS",
+  "meaning": "PASS 的含义：在**源码事实**层面，monolith 的会话策略为 STATELESS、认证只来自 Authorization: Bearer、全源码零 Cookie/会话读取、受保护路径走 authenticated()；且负样本能被判红（断言非空转）。它**不等于**「已在真实进程上观测到 401」——运行态仍是 NOT_EXECUTED。"
+}
