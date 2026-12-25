@@ -203,7 +203,9 @@ describe('Ⅰ 计划反证：单一真相 + 顺序 + 阻塞语义', () => {
 
   it('反证：标了 blocked 却不给原因 → PLAN_BLOCKED_WITHOUT_REASON', () => {
     const tampered = clonePlan(base);
-    const target = stepById(tampered, 'pg-integration');
+    // 2026-12-25 纠偏：pg-integration 已改为必跑（不再是 blocked 步），
+    // 这条反证改用仍然是 blocked 的 java-monolith-it（无 JDK21），语义不变。
+    const target = stepById(tampered, 'java-monolith-it');
     target.blockedReason = null;
     expect(codes(tampered)).toContain('PLAN_BLOCKED_WITHOUT_REASON');
   });
@@ -402,10 +404,13 @@ describe('Ⅲ 执行反证：红即整体非 0 且 fail-fast', () => {
       log: () => {},
       logError: () => {},
     });
-    expect(calls).not.toContain('pg-integration');
+    // 2026-12-25 纠偏：pg-integration 不再是 blocked 步（「SAC 拦 plpgsql.dll」的理由实测不成立，
+    // 实例可用、批次 6 pass/0 fail），改为必跑；因此它必须**被执行**而不是被跳过。
+    expect(calls).toContain('pg-integration');
     expect(calls).not.toContain('java-monolith-it');
+    expect(calls).not.toContain('monolith-mvn-test');
     const blocked = records.filter((item) => item.status === 'blocked').map((item) => item.id);
-    expect(blocked).toEqual(['java-monolith-it', 'monolith-mvn-test', 'pg-integration']);
+    expect(blocked).toEqual(['java-monolith-it', 'monolith-mvn-test']);
     expect(computeOverall(records).blocked).toEqual(blocked);
   });
 

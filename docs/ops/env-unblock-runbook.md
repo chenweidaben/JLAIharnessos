@@ -423,7 +423,8 @@ $env:TEST_DATABASE_URL = '<本地回环连接串>'
 - 其中三批因环境阻塞标 `blocked:env`，解封前不得记通过：
   - `java-monolith-it`：本机无 JDK21（monolith 集成批次要求 JDK21 运行时）；
   - `monolith-mvn-test`：同上，无 JDK21；
-  - `pg-integration`：SAC 拦 `C:/postgres/pgsql/lib/plpgsql.dll`，本机不可解；最多一次取证复跑，不盲跑。
+  - ~~`pg-integration`：SAC 拦 `C:/postgres/pgsql/lib/plpgsql.dll`，本机不可解；最多一次取证复跑，不盲跑。~~
+    **2026-12-25 纠偏（该条已作废）**：实测 `postgres.exe` 8,687,616 字节、`pg_ctl.exe` 124,928 字节、`postgres.exe --version`=PostgreSQL 16.15（Visual C++ 1944, 64-bit）；数据目录是 `C:\postgres\data2`（`PG_VERSION`=16，`port = 5433`，`listen_addresses='localhost'`），实例在 `::1:5433` / `127.0.0.1:5433` 监听。`bun run scripts/ci/check-test-db.ts`（`TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/jl_s10_it`、`PGSSLMODE=disable`）预检通过，`run-integration-tests.ts --batch=anchor-b` 实跑通过。原「1 字节占位 / 数据目录不存在」是探针查错路径导致的误判。`pg-integration` 已改为**必跑步骤**（`kind=toolchain`），不再计入 `blocked:env`。
 - 编排纪律：任一红即 fail-fast（`--keep-going` 仅调试用，该次运行不得当验收证据）；阻塞步骤在摘要里 `status=blocked`、`exitCode=null`；简报里的门禁数字只许来自摘要区块，禁止手抄。
 - **全类计数反手抄（r77 / S58-C3 起）**：简报正文里**任何带单位的数字**都要能回溯到事实集，找不到即红。
   - 机检码：`REPORT_COUNT_UNTRACEABLE`（耗时/文件数/用例数/条数·次数）、`REPORT_TIME_UNTRACEABLE`（`HH:MMZ` / `HH:MM CST`）；步数仍由 `REPORT_STEP_COUNT_HARDCODED` 单独管。

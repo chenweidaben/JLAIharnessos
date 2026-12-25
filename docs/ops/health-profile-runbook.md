@@ -278,7 +278,8 @@
 2. **一条命令**：`bun run gate:all`（等价 `bun run scripts/ci/gateAll.ts`）。先用 `--dry-run` 看计划，确认 32 步顺序与阻塞标注。
 3. **第 9 条区间自动注入**：编排器用 `git merge-base origin/<branch> HEAD`（兜底 `HEAD~1`）拼出 `--range=<base>..HEAD`。取不到区间时该步标 `blocked:context`，**整体结论必然非 PASS**（没跑过的门禁不算通过）—— 绝不许手填假区间。
 4. **红即停**：任一条非 0 立即停（后续标 `fail-fast`），整体 exit=1，摘要 `ok=false`。`--keep-going` **只用于调试**，用了它的那次运行不得当作验收证据。
-5. **阻塞显式**：`java-monolith-it` / `monolith-mvn-test`（无 JDK21）、`pg-integration`（SAC 拦 `plpgsql.dll`）在计划里标 `blocked:env` 并写原因，摘要记 `status=blocked`、`exitCode=null`。它们不是红，但**也不计通过**，简报必须原样披露「未跑」。
+5. **阻塞显式**：`java-monolith-it` / `monolith-mvn-test`（无 JDK21）在计划里标 `blocked:env` 并写原因，摘要记 `status=blocked`、`exitCode=null`。它们不是红，但**也不计通过**，简报必须原样披露「未跑」。
+   - **2026-12-25 纠偏**：`pg-integration` 原先也按 `blocked:env` 记，理由是「Smart App Control 拦 `plpgsql.dll`」。该理由**实测不成立**（PG 16.15 二进制完整、实例在 127.0.0.1:5433 监听、`check-test-db` 预检通过、anchor-b 批次实跑通过），误判源于探针查错路径（把不存在的 `C:\postgres\pgsql\data` 当数据目录）。现在它是**必跑步骤**：跑红即红，不再有「环境不可用」旁路。
 6. **摘要落盘**：`reports/gate-runs/gate-all-<YYYYMMDD-HHmm>.json`（`gate-all/v1`），含每步 id/命令/exit/耗时/status、HEAD、branch、dirty、区间、totals。写盘前先过 `validateGateSummary` 自校验，不通过则 exit=2（不落盘）。
 7. **简报只许引用摘要**：`--report=reports/patrol/patrol-*.md` 时，编排器把 `<!-- gate-summary:begin/end -->` 区块注入简报（标记外人类文字一字不动），最后一步 `report-sync` 跑 `gateSummaryReportCheck --check --latest`：区块与最新摘要不一致、区块外手抄数字、摘要为红却写「全 PASS」→ 全部 exit=1。**简报里任何门禁数字都必须来自该区块**。
 8. **调试过滤**：`--only=` / `--skip=` 会把其余步骤标 `filteredOut`（摘要 `partial=true`）。注意：过滤掉被依赖的步骤（如 `gate-2`、`typecheck-root`）会被计划校验判 `PLAN_DEP_SKIPPED` 并拒绝执行 —— 这是有意的，防止「只跑一条就宣布全绿」。

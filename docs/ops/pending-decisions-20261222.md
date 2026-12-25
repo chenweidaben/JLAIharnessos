@@ -152,6 +152,13 @@
 
 ## 9. 环境级阻塞二：Smart App Control 拦 `plpgsql.dll`，`pg-integration` 长期 blocked:env
 
+> **2026-12-25 结论：本项撤销（不成立，无需拍板）。**
+> 实测 `C:\postgres\pgsql\bin\postgres.exe` = 8,687,616 字节、`pg_ctl.exe` = 124,928 字节、`postgres.exe --version` = `PostgreSQL 16.15, compiled by Visual C++ build 1944, 64-bit`；数据目录为 `C:\postgres\data2`（`PG_VERSION`=16，`port = 5433`，`listen_addresses='localhost'`；**`C:\postgres\pgsql\data` 不存在**）。实例由用户手工 `pg_ctl -D C:\postgres\data2 start` 拉起（PID 37060，监听 `::1:5433` 与 `127.0.0.1:5433`，非 Windows 服务，符合「禁止注册 PG 服务」约束）。
+> `bun run scripts/ci/check-test-db.ts`（`TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5433/jl_s10_it`、`PGSSLMODE=disable`）预检通过；`run-integration-tests.ts --batch=anchor-b` 实跑通过。
+> 因此「SAC 拦 `plpgsql.dll`」是**误判**（探针查错路径），`pg-integration` 已从 `blocked:env` 改为必跑步骤；下方原文保留作为纠错痕迹，不再作为当前口径。
+
+**原文（已作废，仅留痕）**
+
 **现状事实（实测）**
 - `pg-integration` 批次需要加载 `C:\postgres\pgsql\lib\plpgsql.dll`，被本机 Smart App Control（SAC）拦截，本机**不可自行解除**。
 - 该批次同样以 `kind=blocked` 记，不计红；口径是「最多一次取证复跑，不盲跑」。

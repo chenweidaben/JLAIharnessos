@@ -447,14 +447,21 @@ export const GATE_PIPELINE_STEPS: readonly PipelineStepRule[] = [
     inReport: true,
   },
   {
+    // 2026-12-25 纠偏：本步此前登记为 blocked:env，理由是「SAC 拦 plpgsql.dll」。
+    // 该理由**不成立** —— 实测 postgres.exe 8,687,616 字节（16.15）、pg_ctl.exe 124,928 字节、
+    // 实例在 127.0.0.1/::1:5433 正常监听、gate-3 预检通过、本步 6 pass / 0 fail 实跑通过。
+    // 上一轮的「二进制被替换为 1 字节 / 数据目录不存在」是探针查错路径导致的误判，
+    // 误判被写进计划后长期掩盖了一条真能跑的门禁，故这里改为**必跑步骤**：
+    // 跑红即红（不登记 blockedExitCodes），不再留「环境不可用」的旁路。
+    // 实例由用户手工拉起（非 Windows 服务，符合「禁止注册 PG 服务」约束），
+    // 因此本步在实例未起时会真红而不是静默跳过 —— 这是有意的。
     id: 'pg-integration',
-    kind: 'blocked',
-    name: 'PG 集成三批（anchor-a/b/profile）',
+    kind: 'toolchain',
+    name: 'PG 集成批次（anchor-b，真实测试库）',
     run:
       'bun run scripts/ci/run-integration-tests.ts --batch=anchor-b --timeout 20000',
     env: { TEST_DATABASE_URL: 'postgres://postgres@127.0.0.1:5433/jl_s10_it', PGSSLMODE: 'disable' },
     dependsOn: ['gate-3'],
-    envBlockedReason: 'Smart App Control 拦 C:/postgres/pgsql/lib/plpgsql.dll，本机不可解；最多一次取证复跑，不盲跑',
     inReport: true,
   },
   {
