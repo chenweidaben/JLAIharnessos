@@ -32,6 +32,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -115,13 +116,7 @@ export default function InfectionDeepPage() {
       qs.set('compliant', String(compliant));
       qs.set('threshold', String(threshold));
 
-      const resp = await fetch(`/api/v1/infection/deep?${qs.toString()}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '拉取院感管理数据失败');
-        return;
-      }
-      setData(json.data as DeepData);
+      setData(await get<DeepData>(`/infection/deep?${qs.toString()}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
     } finally {

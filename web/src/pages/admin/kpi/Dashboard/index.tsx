@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, Row, Spin, Table, Tag, Typography } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -108,14 +109,7 @@ export default function HospitalKpiDashboardPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/kpi?period=2026&prevPeriod=2025');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as KpiResponse);
+      setData(await get<KpiResponse>('/admin/kpi?period=2026&prevPeriod=2025'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);

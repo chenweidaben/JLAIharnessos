@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, Progress, Row, Spin, Table, Tag, Typography } from 'antd';
 import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -134,14 +135,7 @@ export default function ConsumableSpdPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/consumable/spd');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as DeepConsumableMgmt);
+      setData(await get<DeepConsumableMgmt>('/consumable/spd'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);

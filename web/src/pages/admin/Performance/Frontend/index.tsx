@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, List, Progress, Row, Spin, Statistic, Table, Tag, Typography } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -83,14 +84,7 @@ export default function FrontendPerformancePage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/performance/frontend');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as FrontendPerformanceView);
+      setData(await get<FrontendPerformanceView>('/admin/performance/frontend'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);

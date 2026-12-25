@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, List, Row, Space, Spin, Statistic, Tag, Timeline, Typography } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -106,14 +107,7 @@ export default function AIBrainV2OutpatientPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/ai-brain/v2/outpatient');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || 'AI 大脑 2.0 门诊试点加载失败');
-        setData(null);
-      } else {
-        setData(json.data as OutpatientView);
-      }
+      setData(await get<OutpatientView>('/ai-brain/v2/outpatient'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络错误');
       setData(null);

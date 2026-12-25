@@ -1,13 +1,14 @@
 {
   "schema": "fetch-absolute-ratchet@1",
-  "baseline": 1695,
-  "updatedAt": "2026-12-23T10:33:27.598Z",
+  "baseline": 1666,
+  "updatedAt": "2026-12-25T05:28:58.349Z",
   "scope": "web/src 里 raw fetch 直连 /api/v1 的字面量个数（即 `legacyApiPrefixCodemod --gate` 打印的 absoluteFetchLiterals）；单调不增，只许降不许升",
   "evidence": {
     "measuredBy": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
     "inventoryJson": "reports/ci/legacy-prefix-inventory-20261223.json",
     "inventoryDoc": "docs/ops/legacy-prefix-inventory-20261223.md",
     "batch1MigrationDoc": "docs/ops/api-layer-consolidation-batch1-20261223.md",
+    "batch3MigrationDoc": "docs/ops/api-layer-consolidation-batch3-20261225.md",
     "negateEvidenceJson": "reports/ci/fetch-absolute-ratchet-evidence-20261223.json"
   },
   "history": [
@@ -28,6 +29,12 @@
       "at": "2026-12-23",
       "note": "第二批迁移 27 个 pages/admin 文件落到 @/api/client：raw fetch 减少 27 处（1722→1695，实测 legacyApiPrefixCodemod --gate 读数 1695 与基线同值）；补丁内 26 处落地后实测 1696，落地时补迁 AuditLog 1 处使实测=基线；Blob 下载 / rawBody 透传保留点升级为可判定豁免清单，未计入下降",
       "value": 1695
+    },
+    {
+      "batch": "r81/S62 第 10 批",
+      "value": 1666,
+      "at": "2026-12-25",
+      "note": "第三批迁移 28 个受管 pages/admin 文件 + 1 个被 web/.gitignore 的 logs 规则误忽略的历史页面（pages/admin/Logs）= 29 个 raw fetch 调用点全部改走 @/api/client 的 get<T>：raw fetch 绝对路径减少 29 处（1695→1666，实测 legacyApiPrefixCodemod --gate 读数 1666 与基线同值，差额 0）；HEAD 受管文件快照口径实测 1694，与磁盘口径 1695 的 1 处差即上述忽略页；本批零手写 Authorization、零 signal、零 Blob/SSE/rawBody/upload，豁免清单仍 3 条、命中 3、漂移 0"
     }
   ]
 }

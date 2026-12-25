@@ -31,6 +31,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -116,10 +117,7 @@ export default function EquipmentDeepPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/equipment/deep');
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '加载失败');
-      setData(json.data as DeepEquipmentMgmt);
+      setData(await get<DeepEquipmentMgmt>('/equipment/deep'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载失败');
     } finally {

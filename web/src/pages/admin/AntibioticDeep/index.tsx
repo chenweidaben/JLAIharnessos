@@ -37,6 +37,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -147,13 +148,7 @@ export default function AntibioticDeepPage() {
       qs.set('therapeutic', purpose === 'therapeutic' ? '1' : '0');
       if (cultureSent) qs.set('cultureSent', '1');
 
-      const resp = await fetch(`/api/v1/pharmacy/antibiotic/deep?${qs.toString()}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '拉取抗菌药物管理数据失败');
-        return;
-      }
-      setData(json.data as DeepData);
+      setData(await get<DeepData>(`/pharmacy/antibiotic/deep?${qs.toString()}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
     } finally {

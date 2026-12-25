@@ -33,6 +33,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -143,10 +144,7 @@ export default function AnesthesiaDeepPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/surgery/anesthesia/deep');
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '加载失败');
-      setData(json.data as DeepAnesthesiaMgmt);
+      setData(await get<DeepAnesthesiaMgmt>('/surgery/anesthesia/deep'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载失败');
     } finally {
