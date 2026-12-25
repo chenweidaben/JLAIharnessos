@@ -1,0 +1,589 @@
+{
+  "schema": "admin-api-migration-batch2-probe@1",
+  "generatedAt": "2026-12-25T02:41:41.634Z",
+  "host": "local-windows",
+  "dataSource": "demo-memory",
+  "realDataSourceConnected": false,
+  "bff": {
+    "baseUrl": "http://127.0.0.1:18500",
+    "demoMode": true,
+    "auditStore": "memory",
+    "databaseConnected": false,
+    "note": "DEMO_MODE=1 / AUDIT_STORE=memory / 无 DATABASE_URL；零院内库、零真实出网。"
+  },
+  "endpoints": [
+    {
+      "file": "web/src/pages/admin/Alerts/index.tsx",
+      "rel": "/admin/alerts",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"alerts\":[{\"id\":\"ALT_my2dwob3_mixifd\",\"level\":\"red\",\"source\":\"memory\",\"message\":\"内存使用率 94.59% 超过红线 85.00%\",\"value\":0.9458963188"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.387Z\",\"traceId\":\"trc_my2dwoaz_0ll8v7\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.395Z\",\"traceId\":\"trc_my2dwob6_20jzkr\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/Dashboard/index.tsx",
+      "rel": "/admin/dashboard",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"demo\":true,\"metrics\":[{\"key\":\"todayOutpatient\",\"title\":\"今日门诊量\",\"value\":10246,\"unit\":\"人次\",\"status\":\"good\",\"detail\":\"当日累计挂号就诊\"},"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.398Z\",\"traceId\":\"trc_my2dwoba_zjosqo\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.405Z\",\"traceId\":\"trc_my2dwobg_dojrhg\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/Health/index.tsx",
+      "rel": "/admin/health",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"dashboard\":{\"dbStatus\":\"down\",\"llmStatus\":\"up\",\"diskUsage\":21.9,\"memoryUsage\":94.6,\"todayRequests\":69,\"errorRate\":53.6,\"lastBa"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.406Z\",\"traceId\":\"trc_my2dwobi_t186dl\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.503Z\",\"traceId\":\"trc_my2dwoe6_ug0y87\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/DataAsset/index.tsx",
+      "rel": "/admin/data-asset/inventory",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"inventory\":{\"asOf\":\"2026-12-25T02:41:41.505Z\",\"demo\":true,\"items\":[{\"key\":\"patient_basic\",\"name\":\"基本信息\",\"category\":\"patient\",\""
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.504Z\",\"traceId\":\"trc_my2dwoe7_gegw3u\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.507Z\",\"traceId\":\"trc_my2dwoeb_kspmmf\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/DataGovernance/index.tsx",
+      "rel": "/admin/data/governance",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"system\":{\"generatedAt\":\"2026-12-25T02:41:41.509Z\",\"domains\":[{\"code\":\"standard\",\"name\":\"数据标准\",\"principle\":\"先立标准再用数：命名统一、类型统一、值"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.508Z\",\"traceId\":\"trc_my2dwoec_bx2qvz\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.510Z\",\"traceId\":\"trc_my2dwoee_3v6spi\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/Errors/index.tsx",
+      "rel": "/admin/errors",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"errors\":[{\"id\":1,\"errorType\":\"DB_DOWN\",\"message\":\"DEMO_MODE：PostgreSQL 未启动，本错误为演示占位\",\"stackTrace\":\"\",\"route\":\"/api/v1/admin/er"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.511Z\",\"traceId\":\"trc_my2dwoef_qtpklh\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.513Z\",\"traceId\":\"trc_my2dwoeh_j8tigd\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/FeedbackAnalysis/index.tsx",
+      "rel": "/admin/feedback/analysis",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"deptSatisfactionRank\":[{\"deptCode\":\"INTERNAL\",\"avgRating\":5,\"count\":1},{\"deptCode\":\"CARDIO\",\"avgRating\":3,\"count\":1}],\"topIssu"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.514Z\",\"traceId\":\"trc_my2dwoei_2z89cn\"}"
+      },
+      "nurse": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"deptSatisfactionRank\":[{\"deptCode\":\"INTERNAL\",\"avgRating\":5,\"count\":1},{\"deptCode\":\"CARDIO\",\"avgRating\":3,\"count\":1}],\"topIssu"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/IntelligenceScore/index.tsx",
+      "rel": "/admin/intelligence-score?days=30",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"score\":{\"hospitalId\":\"demo-hospital\",\"totalScore\":76.7,\"tier\":\"good\",\"tierLabel\":\"良好\",\"dimensions\":[{\"key\":\"experienceAccumula"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.518Z\",\"traceId\":\"trc_my2dwoel_dq5xud\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.521Z\",\"traceId\":\"trc_my2dwoep_ad17y4\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/InfectionAlerts/index.tsx",
+      "rel": "/admin/infection/alerts",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"generatedAt\":\"2026-12-25T02:41:41.523Z\",\"totalWards\":4,\"redWards\":2,\"summary\":{\"critical\":1,\"high\":1,\"medium\":1,\"low\":1},\"aler"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.522Z\",\"traceId\":\"trc_my2dwoeq_1z6ea9\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.524Z\",\"traceId\":\"trc_my2dwoer_zubrvw\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/AutoLearn/index.tsx",
+      "rel": "/admin/auto-learn/report?days=7",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"period\":{\"days\":7,\"generatedAt\":\"2026-12-25T02:41:41.525Z\"},\"summary\":{\"totalEvents\":42,\"doctorDecisions\":30,\"satisfactionSamp"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.525Z\",\"traceId\":\"trc_my2dwoes_kg2hga\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.527Z\",\"traceId\":\"trc_my2dwoeu_bq4h88\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/EmergencyDeep/index.tsx",
+      "rel": "/admin/emergency/deep",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"system\":[{\"scenario\":\"fire\",\"scenarioName\":\"火灾疏散\",\"riskLevel\":\"high\",\"command\":{\"chief\":\"院长 / 值班院领导\",\"onScene\":\"保卫处处长\",\"groups"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.528Z\",\"traceId\":\"trc_my2dwoev_ypr3bn\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.532Z\",\"traceId\":\"trc_my2dwoez_wkmriy\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/Errors/Monitor/index.tsx",
+      "rel": "/admin/errors/stats?minutes=60",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"period\":{\"from\":\"2026-12-25T01:41:41.535Z\",\"to\":\"2026-12-25T02:41:41.535Z\",\"minutes\":60},\"total\":0,\"byLevel\":{\"error\":0,\"warn\""
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.533Z\",\"traceId\":\"trc_my2dwof1_0vxv3i\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.536Z\",\"traceId\":\"trc_my2dwof3_3n7xee\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/AutoLearnDeep/index.tsx",
+      "rel": "/admin/auto-learn/deep?days=7",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"period\":{\"days\":7,\"generatedAt\":\"2026-12-25T02:41:41.538Z\"},\"learning\":{\"diagnosis\":{\"samples\":10,\"accuracy\":0.9,\"missRate\":0."
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.537Z\",\"traceId\":\"trc_my2dwof4_voxw5k\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.540Z\",\"traceId\":\"trc_my2dwof8_r090xe\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/AuthFix/index.tsx",
+      "rel": "/admin/security/auth-verify",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"csrf\":{\"standard\":\"OWASP CSRF Prevention Cheat Sheet (Double-Submit Cookie)\",\"totalEndpoints\":15,\"protectedCount\":15,\"unprotec"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.541Z\",\"traceId\":\"trc_my2dwof9_98jmq9\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:security:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.543Z\",\"traceId\":\"trc_my2dwofb_zmagm2\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/PerfDeep/index.tsx",
+      "rel": "/admin/performance/deep-audit",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"audit\":{\"slowQueryTop10\":[{\"id\":\"sq-01-cockpit-kpi-agg\",\"table\":\"dw.agg_daily_kpi\",\"pattern\":\"驾驶舱首屏实时 COUNT/SUM 扫描 visit + ord"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.544Z\",\"traceId\":\"trc_my2dwofc_cq5nlc\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:performance:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.550Z\",\"traceId\":\"trc_my2dwofh_19g8rs\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/PerfOptimize/index.tsx",
+      "rel": "/admin/performance/deep-optimize",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"optimization\":{\"slowQueryTop10\":[{\"rank\":1,\"id\":\"t1-visit-timeline\",\"table\":\"clinical.visit\",\"pattern\":\"病历时间线按 visit_id 循环拉取检查"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.551Z\",\"traceId\":\"trc_my2dwofj_xgn3di\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:performance:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.555Z\",\"traceId\":\"trc_my2dwofn_5n1t98\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/PerfOptV2/index.tsx",
+      "rel": "/admin/performance/v2",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"optimization\":{\"indexing\":{\"slowQueryTop10\":[{\"rank\":1,\"id\":\"v2-t1-visit-timeline\",\"table\":\"clinical.visit\",\"pattern\":\"病历时间线按 "
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.556Z\",\"traceId\":\"trc_my2dwofo_onjtv5\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:performance:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.561Z\",\"traceId\":\"trc_my2dwofs_gbwso3\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/QualityDeep/index.tsx",
+      "rel": "/admin/quality/deep?dept=IN",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"system\":{\"generatedAt\":\"2026-12-25T02:41:41.564Z\",\"domains\":[{\"code\":\"medical\",\"name\":\"医疗质量\",\"metrics\":[{\"code\":\"MR_GRADE_A_RA"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.562Z\",\"traceId\":\"trc_my2dwoft_qecq19\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.567Z\",\"traceId\":\"trc_my2dwofz_bofp9i\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/QualityMonitor/index.tsx",
+      "rel": "/admin/quality/monitor",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"counts\":{\"green\":6,\"yellow\":0,\"red\":0},\"overall\":\"green\",\"currentMonth\":\"2026-10\",\"indicators\":[{\"key\":\"level3SurgeryRatio\",\"n"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.569Z\",\"traceId\":\"trc_my2dwog0_nbx3kh\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要角色 admin\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.572Z\",\"traceId\":\"trc_my2dwog4_3dex8l\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/Roadmap/index.tsx",
+      "rel": "/admin/roadmap",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"roadmap\":{\"currentVersion\":\"v3.9.0\",\"phases\":[{\"phase\":\"near\",\"label\":\"近期\",\"versionRange\":\"v4.0 - v4.2\",\"goal\":\"夯实体验底座：多语言、移动端"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.573Z\",\"traceId\":\"trc_my2dwog5_ry5q7w\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:roadmap:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.577Z\",\"traceId\":\"trc_my2dwog9_3c8f5i\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/CodeQuality/index.tsx",
+      "rel": "/admin/quality/code",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"coverage\":{\"current\":92,\"target\":99,\"gap\":7,\"achieved\":false,\"milestones\":[{\"order\":1,\"stage\":\"安全模块补测\",\"from\":92,\"to\":94.8,\"fo"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.578Z\",\"traceId\":\"trc_my2dwoga_10ov6w\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:code:quality:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.582Z\",\"traceId\":\"trc_my2dwogd_qzxnyk\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/CodeQualityDeep/index.tsx",
+      "rel": "/admin/code/deep-quality",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"scan\":{\"file\":\"services/orderRouter.ts\",\"summary\":{\"score\":76,\"grade\":\"B\",\"functionCount\":3,\"issueTotal\":7},\"complexFunctions\""
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.583Z\",\"traceId\":\"trc_my2dwogf_oulz55\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:code:quality:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.590Z\",\"traceId\":\"trc_my2dwogm_ak8aib\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/code/Quality/index.tsx",
+      "rel": "/admin/code/quality",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"scan\":{\"scope\":\"src/bff（BFF 聚合层 + 路由）代码质量治理台账\",\"totalFiles\":6,\"overallScore\":60,\"grade\":\"C\",\"totals\":{\"open\":5,\"fixed\":1,\"byCa"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.592Z\",\"traceId\":\"trc_my2dwogn_ynma8m\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:code:quality:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.595Z\",\"traceId\":\"trc_my2dwogq_z1931c\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/QualityGate/index.tsx",
+      "rel": "/admin/quality-gate",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"gate\":{\"version\":\"200\",\"overallStatus\":\"warn\",\"passed\":true,\"counts\":{\"pass\":2,\"warn\":4,\"risk\":0},\"dimensions\":[{\"key\":\"smoke\""
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.596Z\",\"traceId\":\"trc_my2dwogs_wk2i64\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:quality:gate:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.601Z\",\"traceId\":\"trc_my2dwogx_e3odpp\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/QualityGateV2/index.tsx",
+      "rel": "/admin/quality-gate/v2",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"gate\":{\"version\":\"300\",\"overallStatus\":\"risk\",\"passed\":false,\"counts\":{\"pass\":2,\"warn\":4,\"risk\":2},\"dimensions\":[{\"key\":\"smoke"
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.602Z\",\"traceId\":\"trc_my2dwogy_q6k5cp\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 system:quality:gate:view\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.608Z\",\"traceId\":\"trc_my2dwoh3_n22215\"}"
+      },
+      "ok": true
+    },
+    {
+      "file": "web/src/pages/admin/DataQuality/index.tsx",
+      "rel": "/admin/data-quality/report?table=patients&period=today",
+      "method": "GET",
+      "adminBearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"table\":\"clinical.patients\",\"period\":\"today\",\"generatedAt\":\"2026-12-25T02:41:41.626Z\",\"overallScore\":100,\"summary\":{\"total\":5,\""
+      },
+      "noToken": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.609Z\",\"traceId\":\"trc_my2dwoh5_pzg2xv\"}"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 data_quality:read\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.628Z\",\"traceId\":\"trc_my2dwoho_0w259t\"}"
+      },
+      "ok": true
+    }
+  ],
+  "counterexamples": {
+    "noToken": "受保护端点无 Authorization → 401/40100（见各端点 noToken 列）",
+    "nurseRole": "nurse 访问 admin 管理端点 → 403/40300 或 401/40100（见各端点 nurse 列）；权限码对护士开放的端点除外",
+    "phi": {
+      "endpoint": "/api/v1/patient-profile/provenance-summary?patientRef=P100001",
+      "admin": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"memory\",\"realDataSourceConnected\":false,\"summary\":{\"version\":\"v1\",\"asOf\":\"2026-12-25T02:41:41.630Z\",\"mappingMode\":\"of"
+      },
+      "nurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 patient_profile:read\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:41.631Z\",\"traceId\":\"trc_my2dwohq_lcg2t0\"}"
+      },
+      "note": "PHI 需 patient_profile:read；admin(*) 200/code0，nurse 403/40300"
+    }
+  },
+  "summary": {
+    "total": 26,
+    "adminBearer200Code0": 26,
+    "noToken401": 26,
+    "nurseDenied": 25,
+    "phiAdminOk": true,
+    "phiNurse403": true
+  },
+  "ok": true
+}

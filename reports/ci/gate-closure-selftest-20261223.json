@@ -1,0 +1,198 @@
+{
+  "schema": "gate-closure-selftest/v1",
+  "generatedAt": "2026-12-25T02:09:42.738Z",
+  "repoRoot": "D:\\jianlan-repos\\JLAIharnessos",
+  "tier": "closure",
+  "noRemote": true,
+  "ok": true,
+  "cases": [
+    {
+      "id": "real-negative-20261223-0752",
+      "description": "现成真实负样本：dirty=true，head=a19125f8…（副本对象库缺该提交，另记 HEAD_MISSING）",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_DIRTY_TREE"
+      ],
+      "actualCodes": [
+        "CLOSURE_DIRTY_TREE",
+        "CLOSURE_FORBIDDEN_PATH",
+        "CLOSURE_DIRTY_WORKTREE"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_DIRTY_TREE",
+          "criterion": 2,
+          "message": "摘要记录 dirty=true（脏树摘要不可作为收口证据）"
+        },
+        {
+          "code": "CLOSURE_FORBIDDEN_PATH",
+          "criterion": 4,
+          "message": "head..HEAD 含 39 条非记账路径：scripts/ci/fetchAbsoluteRatchet.ts〔scripts/〕、scripts/ci/legacyApiPrefixCodemod.ts〔scripts/〕、scripts/ci/profileTrendE2E.ts〔scripts/〕、src/bff/agents/healthProfileTrend.ts〔src/〕、src/bff/routes/healthProfile.ts〔src/〕、tests/unit/fetchAbsoluteRatchet.test.ts〔tests/〕、tests/unit/healthProfileEndpointAuthz.test.ts〔tests/〕、tests/unit/healthProfileTrend.test.ts〔tests/〕、web/src/pages/admin/APIGateway/index.tsx〔web/〕、web/src/pages/admin/ApiKeys/index.tsx〔web/〕、web/src/pages/admin/Backup/index.tsx〔web/〕、web/src/pages/admin/CDSSDeep/index.tsx〔web/〕、web/src/pages/admin/Config/index.tsx〔web/〕、web/src/pages/admin/DigitalTwinDeep/index.tsx〔web/〕、web/src/pages/admin/Emergency/index.tsx〔web/〕、web/src/pages/admin/I18nManage/index.tsx〔web/〕、web/src/pages/admin/Import/index.tsx〔web/〕、web/src/pages/admin/InsuranceReview/index.tsx〔web/〕、web/src/pages/admin/IntegrationDeep/index.tsx〔web/〕、web/src/pages/admin/OpsPredict/index.tsx〔web/〕、web/src/pages/admin/RecordQuality/index.tsx〔web/〕、web/src/pages/admin/ResourceOptimize/index.tsx〔web/〕、web/src/pages/admin/StatReport/index.tsx〔web/〕、web/src/pages/admin/SurgerySchedule/index.tsx〔web/〕、web/src/pages/admin/Webhooks/index.tsx〔web/〕、web/src/pages/admin/dispute/List/index.tsx〔web/〕、web/src/pages/admin/equipment/List/index.tsx〔web/〕、web/src/pages/admin/infectionControl/Monitor/index.tsx〔web/〕、web/src/pages/admin/logistics/Request/index.tsx〔web/〕、web/src/pages/admin/logistics/index.tsx〔web/〕、web/src/pages/admin/partyUnion/List/index.tsx〔web/〕、web/src/pages/admin/referral/List/index.tsx〔web/〕、web/src/pages/admin/regionalCoop/Map/index.tsx〔web/〕、web/src/pages/admin/remoteConsult/List/index.tsx〔web/〕、web/src/pages/admin/research/List/index.tsx〔web/〕、web/src/pages/admin/schedule/Calendar/index.tsx〔web/〕、web/src/pages/admin/supply/List/index.tsx〔web/〕、web/src/pages/admin/teaching/List/index.tsx〔web/〕、web/src/pages/admin/vaccination/Records/index.tsx〔web/〕"
+        },
+        {
+          "code": "CLOSURE_DIRTY_WORKTREE",
+          "criterion": 6,
+          "message": "工作区不干净：50 条未提交改动（git status --porcelain 非空）"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-head-missing",
+      "description": "合成负样本：head 提交在对象库中不存在",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_HEAD_MISSING"
+      ],
+      "actualCodes": [
+        "CLOSURE_HEAD_MISSING"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_HEAD_MISSING",
+          "criterion": 3,
+          "message": "head=bbbbbbbb 在对象库中不存在（git cat-file -e <head>^{commit} 失败）"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-head-not-ancestor",
+      "description": "合成负样本：head 存在但不是当前 HEAD 的祖先",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_HEAD_NOT_ANCESTOR"
+      ],
+      "actualCodes": [
+        "CLOSURE_HEAD_NOT_ANCESTOR"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_HEAD_NOT_ANCESTOR",
+          "criterion": 3,
+          "message": "head=bbbbbbbb 不是当前 HEAD 的祖先（含相等）：门禁跑在别的树上"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-forbidden-src-web",
+      "description": "合成负样本：head..HEAD 改动落在 src/、web/ 下（非记账路径）",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_FORBIDDEN_PATH"
+      ],
+      "actualCodes": [
+        "CLOSURE_FORBIDDEN_PATH"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_FORBIDDEN_PATH",
+          "criterion": 4,
+          "message": "head..HEAD 含 2 条非记账路径：src/bff/routes/healthProfile.ts〔src/〕、web/src/pages/admin/Index.tsx〔web/〕"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-dirty-worktree",
+      "description": "合成负样本：当前工作区存在未提交改动",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_DIRTY_WORKTREE"
+      ],
+      "actualCodes": [
+        "CLOSURE_DIRTY_WORKTREE"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_DIRTY_WORKTREE",
+          "criterion": 6,
+          "message": "工作区不干净：1 条未提交改动（git status --porcelain 非空）"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-remote-mismatch",
+      "description": "合成负样本：origin 读数与本地 HEAD 不一致",
+      "tier": "closure",
+      "noRemote": false,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_REMOTE_MISMATCH"
+      ],
+      "actualCodes": [
+        "CLOSURE_REMOTE_MISMATCH"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_REMOTE_MISMATCH",
+          "criterion": 5,
+          "message": "本地 HEAD=aaaaaaaa，origin=bbbbbbbb，mirror=aaaaaaaa（三方必须一致）"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-waiver-present",
+      "description": "合成负样本：摘要携带 dirtyWaiver=true（收口档拒绝任何豁免）",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": false,
+      "actualOk": false,
+      "expectedCodes": [
+        "CLOSURE_WAIVER_PRESENT"
+      ],
+      "actualCodes": [
+        "CLOSURE_DIRTY_TREE",
+        "CLOSURE_WAIVER_PRESENT"
+      ],
+      "issues": [
+        {
+          "code": "CLOSURE_DIRTY_TREE",
+          "criterion": 2,
+          "message": "摘要记录 dirty=true（脏树摘要不可作为收口证据）"
+        },
+        {
+          "code": "CLOSURE_WAIVER_PRESENT",
+          "criterion": 2,
+          "message": "摘要携带 dirtyWaiver=true（豁免摘要仅为开发中间态留痕，收口档一律拒绝）"
+        }
+      ],
+      "pass": true
+    },
+    {
+      "id": "synthetic-positive",
+      "description": "合成正样本：仅记账路径改动、干净树、head 为祖先、三方一致",
+      "tier": "closure",
+      "noRemote": true,
+      "expectedOk": true,
+      "actualOk": true,
+      "expectedCodes": [],
+      "actualCodes": [],
+      "issues": [],
+      "pass": true
+    }
+  ],
+  "notes": [
+    "远端一致性判据（判据 5）在本工作副本跳过：无 mirror 远端、origin 为 HTTPS 无凭据；收口判定须在本地 D 盘副本联网复跑。",
+    "真实负样本 a19125f8… 不在本副本对象库，判据 3 记 CLOSURE_HEAD_MISSING；「head 为祖先但 diff 含 web/src 改动」的真实局面待本地 D 盘副本复跑确认 CLOSURE_FORBIDDEN_PATH。"
+  ]
+}

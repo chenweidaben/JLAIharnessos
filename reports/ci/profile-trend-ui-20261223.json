@@ -1,0 +1,642 @@
+{
+  "schema": "profile-trend-ui-probe@1",
+  "generatedAt": "2026-12-25T02:48:09.370Z",
+  "host": "local-windows",
+  "build": "win32",
+  "toolchain": {
+    "node": "v24.15.0",
+    "playwright": "1.61.0",
+    "browser": "chromium"
+  },
+  "ports": {
+    "bff": 18502,
+    "proxy": 18503,
+    "mockFhir": 18504
+  },
+  "bffSource": "fhir-gateway",
+  "asOf": "2026-12-25T00:00:00.000Z",
+  "pages": [
+    {
+      "label": "present",
+      "path": "/patient-profile/P100001",
+      "title": "健澜AI原生医院操作系统OS",
+      "apiStatus": 200,
+      "series": [
+        {
+          "windowIndex": 0,
+          "status": "present",
+          "coverage": {
+            "present": 6,
+            "absent": 0,
+            "total": 6
+          },
+          "fields": {
+            "declared": 25,
+            "present": 23,
+            "attributed": 22,
+            "unattributed": 1
+          },
+          "trustLevel": "partial",
+          "reasonCodes": [
+            "FIELDS_UNATTRIBUTED"
+          ],
+          "degradedReason": null
+        },
+        {
+          "windowIndex": 1,
+          "status": "present",
+          "coverage": {
+            "present": 6,
+            "absent": 0,
+            "total": 6
+          },
+          "fields": {
+            "declared": 25,
+            "present": 23,
+            "attributed": 22,
+            "unattributed": 1
+          },
+          "trustLevel": "partial",
+          "reasonCodes": [
+            "FIELDS_UNATTRIBUTED"
+          ],
+          "degradedReason": null
+        },
+        {
+          "windowIndex": 2,
+          "status": "present",
+          "coverage": {
+            "present": 6,
+            "absent": 0,
+            "total": 6
+          },
+          "fields": {
+            "declared": 25,
+            "present": 23,
+            "attributed": 22,
+            "unattributed": 1
+          },
+          "trustLevel": "partial",
+          "reasonCodes": [
+            "FIELDS_UNATTRIBUTED"
+          ],
+          "degradedReason": null
+        }
+      ],
+      "cardText": "来源可信度趋势（服务端时间轴 · 前端不重算）\n窗口 3 · 步长 30 天 · 时点 2026-12-25T02:47:27.335Z\n数据源：fhir-gateway · realDataSourceConnected=false：仅承载结构与契约演示\n有数据\n窗口 2026-11-25T02:47:27.335Z ~ 2026-12-25T02:47:27.335Z\n覆盖 6 / 6\n字段 23 · 归因 22 · 未归因 1\n档位 部分可信（partial）\n原因码：\nFIELDS_UNATTRIBUTED\n有数据\n窗口 2026-10-26T02:47:27.335Z ~ 2026-11-25T02:47:27.335Z\n覆盖 6 / 6\n字段 23 · 归因 22 · 未归因 1\n档位 部分可信（partial）\n原因码：\nFIELDS_UNATTRIBUTED\n有数据\n窗口 2026-09-26T02:47:27.335Z ~ 2026-10-26T02:47:27.335Z\n覆盖 6 / 6\n字段 23 · 归因 22 · 未归因 1\n档位 部分可信（partial）\n原因码：\nFIELDS_UNATTRIBUTED",
+      "screenshots": [
+        "reports/ci/browser-shots-trend/present.png"
+      ]
+    },
+    {
+      "label": "absent",
+      "path": "/patient-profile/P-ABSENT",
+      "title": "健澜AI原生医院操作系统OS",
+      "apiStatus": 200,
+      "series": [
+        {
+          "windowIndex": 0,
+          "status": "absent",
+          "coverage": {
+            "present": 0,
+            "absent": 6,
+            "total": 6
+          },
+          "fields": {
+            "declared": 0,
+            "present": 0,
+            "attributed": 0,
+            "unattributed": 0
+          },
+          "trustLevel": "unattributed",
+          "reasonCodes": [
+            "NO_FIELDS"
+          ],
+          "degradedReason": null
+        },
+        {
+          "windowIndex": 1,
+          "status": "absent",
+          "coverage": {
+            "present": 0,
+            "absent": 6,
+            "total": 6
+          },
+          "fields": {
+            "declared": 0,
+            "present": 0,
+            "attributed": 0,
+            "unattributed": 0
+          },
+          "trustLevel": "unattributed",
+          "reasonCodes": [
+            "NO_FIELDS"
+          ],
+          "degradedReason": null
+        },
+        {
+          "windowIndex": 2,
+          "status": "absent",
+          "coverage": {
+            "present": 0,
+            "absent": 6,
+            "total": 6
+          },
+          "fields": {
+            "declared": 0,
+            "present": 0,
+            "attributed": 0,
+            "unattributed": 0
+          },
+          "trustLevel": "unattributed",
+          "reasonCodes": [
+            "NO_FIELDS"
+          ],
+          "degradedReason": null
+        }
+      ],
+      "cardText": "来源可信度趋势（服务端时间轴 · 前端不重算）\n窗口 3 · 步长 30 天 · 时点 2026-12-25T02:47:30.070Z\n数据源：fhir-gateway · realDataSourceConnected=false：仅承载结构与契约演示\n无数据\n窗口 2026-11-25T02:47:30.070Z ~ 2026-12-25T02:47:30.070Z\n无数据：该时段内没有可归因的画像记录；覆盖数与字段账本留空，不补读数。\n原因码：\nNO_FIELDS\n无数据\n窗口 2026-10-26T02:47:30.070Z ~ 2026-11-25T02:47:30.070Z\n无数据：该时段内没有可归因的画像记录；覆盖数与字段账本留空，不补读数。\n原因码：\nNO_FIELDS\n无数据\n窗口 2026-09-26T02:47:30.070Z ~ 2026-10-26T02:47:30.070Z\n无数据：该时段内没有可归因的画像记录；覆盖数与字段账本留空，不补读数。\n原因码：\nNO_FIELDS",
+      "screenshots": [
+        "reports/ci/browser-shots-trend/absent.png"
+      ]
+    },
+    {
+      "label": "degraded",
+      "path": "/patient-profile/P-DOWN",
+      "title": "健澜AI原生医院操作系统OS",
+      "apiStatus": 200,
+      "series": [
+        {
+          "windowIndex": 0,
+          "status": "degraded",
+          "coverage": null,
+          "fields": null,
+          "trustLevel": null,
+          "reasonCodes": [
+            "EVIDENCE_READ_DEGRADED"
+          ],
+          "degradedReason": "CONNECTION"
+        },
+        {
+          "windowIndex": 1,
+          "status": "degraded",
+          "coverage": null,
+          "fields": null,
+          "trustLevel": null,
+          "reasonCodes": [
+            "EVIDENCE_READ_DEGRADED"
+          ],
+          "degradedReason": "CONNECTION"
+        },
+        {
+          "windowIndex": 2,
+          "status": "degraded",
+          "coverage": null,
+          "fields": null,
+          "trustLevel": null,
+          "reasonCodes": [
+            "EVIDENCE_READ_DEGRADED"
+          ],
+          "degradedReason": "CONNECTION"
+        }
+      ],
+      "cardText": "来源可信度趋势（服务端时间轴 · 前端不重算）\n窗口 3 · 步长 30 天 · 时点 2026-12-25T02:47:32.992Z\n数据源：fhir-gateway · realDataSourceConnected=false：仅承载结构与契约演示\n降级\n窗口 2026-11-25T02:47:32.992Z ~ 2026-12-25T02:47:32.992Z\n降级：CONNECTION\n该窗口读取失败，账本与档位置空，不计入趋势覆盖。\n原因码：\nEVIDENCE_READ_DEGRADED\n降级\n窗口 2026-10-26T02:47:32.992Z ~ 2026-11-25T02:47:32.992Z\n降级：CONNECTION\n该窗口读取失败，账本与档位置空，不计入趋势覆盖。\n原因码：\nEVIDENCE_READ_DEGRADED\n降级\n窗口 2026-09-26T02:47:32.992Z ~ 2026-10-26T02:47:32.992Z\n降级：CONNECTION\n该窗口读取失败，账本与档位置空，不计入趋势覆盖。\n原因码：\nEVIDENCE_READ_DEGRADED",
+      "screenshots": [
+        "reports/ci/browser-shots-trend/degraded.png"
+      ]
+    },
+    {
+      "label": "dashboard",
+      "path": "/dashboard",
+      "title": "工作台 · 健澜AI原生医院操作系统OS",
+      "cardText": "",
+      "screenshots": [
+        "reports/ci/browser-shots-trend/dashboard.png"
+      ],
+      "smoke": {
+        "navigated": true,
+        "cardTextLength": 0
+      }
+    },
+    {
+      "label": "outpatient",
+      "path": "/outpatient",
+      "title": "健澜AI原生医院操作系统OS",
+      "cardText": "",
+      "screenshots": [
+        "reports/ci/browser-shots-trend/outpatient.png"
+      ],
+      "smoke": {
+        "navigated": true,
+        "cardTextLength": 0
+      }
+    }
+  ],
+  "assertions": [
+    {
+      "page": "present",
+      "id": "api-status",
+      "ok": true,
+      "status": "passed",
+      "detail": "HTTP 200"
+    },
+    {
+      "page": "present",
+      "id": "present-windows",
+      "ok": true,
+      "status": "passed",
+      "detail": "statuses=present+present+present"
+    },
+    {
+      "page": "present",
+      "id": "win-0-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "coverage=6/6 fields=23/22/1"
+    },
+    {
+      "page": "present",
+      "id": "win-0-numbers",
+      "ok": true,
+      "status": "passed",
+      "detail": "页面文本对齐 coverage.present/total"
+    },
+    {
+      "page": "present",
+      "id": "win-0-trust",
+      "ok": true,
+      "status": "passed",
+      "detail": "档位=partial"
+    },
+    {
+      "page": "present",
+      "id": "win-1-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "coverage=6/6 fields=23/22/1"
+    },
+    {
+      "page": "present",
+      "id": "win-1-numbers",
+      "ok": true,
+      "status": "passed",
+      "detail": "页面文本对齐 coverage.present/total"
+    },
+    {
+      "page": "present",
+      "id": "win-1-trust",
+      "ok": true,
+      "status": "passed",
+      "detail": "档位=partial"
+    },
+    {
+      "page": "present",
+      "id": "win-2-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "coverage=6/6 fields=23/22/1"
+    },
+    {
+      "page": "present",
+      "id": "win-2-numbers",
+      "ok": true,
+      "status": "passed",
+      "detail": "页面文本对齐 coverage.present/total"
+    },
+    {
+      "page": "present",
+      "id": "win-2-trust",
+      "ok": true,
+      "status": "passed",
+      "detail": "档位=partial"
+    },
+    {
+      "page": "absent",
+      "id": "api-status",
+      "ok": true,
+      "status": "passed",
+      "detail": "HTTP 200"
+    },
+    {
+      "page": "absent",
+      "id": "absent-windows",
+      "ok": true,
+      "status": "passed",
+      "detail": "statuses=absent+absent+absent"
+    },
+    {
+      "page": "absent",
+      "id": "win-0-no-zero-reading",
+      "ok": true,
+      "status": "passed",
+      "detail": "剥离 ISO 时点后文本不含数字 0；实测=\"无数据 窗口 ~\""
+    },
+    {
+      "page": "absent",
+      "id": "win-0-no-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "absent 窗口不渲染覆盖数/字段账本"
+    },
+    {
+      "page": "absent",
+      "id": "win-1-no-zero-reading",
+      "ok": true,
+      "status": "passed",
+      "detail": "剥离 ISO 时点后文本不含数字 0；实测=\"无数据 窗口 ~\""
+    },
+    {
+      "page": "absent",
+      "id": "win-1-no-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "absent 窗口不渲染覆盖数/字段账本"
+    },
+    {
+      "page": "absent",
+      "id": "win-2-no-zero-reading",
+      "ok": true,
+      "status": "passed",
+      "detail": "剥离 ISO 时点后文本不含数字 0；实测=\"无数据 窗口 ~\""
+    },
+    {
+      "page": "absent",
+      "id": "win-2-no-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "absent 窗口不渲染覆盖数/字段账本"
+    },
+    {
+      "page": "degraded",
+      "id": "api-status",
+      "ok": true,
+      "status": "passed",
+      "detail": "HTTP 200"
+    },
+    {
+      "page": "degraded",
+      "id": "degraded-windows",
+      "ok": true,
+      "status": "passed",
+      "detail": "statuses=degraded+degraded+degraded"
+    },
+    {
+      "page": "degraded",
+      "id": "win-0-reason-code",
+      "ok": true,
+      "status": "passed",
+      "detail": "原因码 CONNECTION 原样上屏"
+    },
+    {
+      "page": "degraded",
+      "id": "win-0-no-fabricated-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "降级窗口账本 null，不渲染覆盖数/字段账本"
+    },
+    {
+      "page": "degraded",
+      "id": "win-0-ledger-null",
+      "ok": true,
+      "status": "passed",
+      "detail": "coverage=null fields=null"
+    },
+    {
+      "page": "degraded",
+      "id": "win-1-reason-code",
+      "ok": true,
+      "status": "passed",
+      "detail": "原因码 CONNECTION 原样上屏"
+    },
+    {
+      "page": "degraded",
+      "id": "win-1-no-fabricated-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "降级窗口账本 null，不渲染覆盖数/字段账本"
+    },
+    {
+      "page": "degraded",
+      "id": "win-1-ledger-null",
+      "ok": true,
+      "status": "passed",
+      "detail": "coverage=null fields=null"
+    },
+    {
+      "page": "degraded",
+      "id": "win-2-reason-code",
+      "ok": true,
+      "status": "passed",
+      "detail": "原因码 CONNECTION 原样上屏"
+    },
+    {
+      "page": "degraded",
+      "id": "win-2-no-fabricated-ledger",
+      "ok": true,
+      "status": "passed",
+      "detail": "降级窗口账本 null，不渲染覆盖数/字段账本"
+    },
+    {
+      "page": "degraded",
+      "id": "win-2-ledger-null",
+      "ok": true,
+      "status": "passed",
+      "detail": "coverage=null fields=null"
+    },
+    {
+      "page": "dashboard",
+      "id": "render-smoke",
+      "ok": true,
+      "status": "passed",
+      "detail": "页面已挂载，无崩溃壳"
+    },
+    {
+      "page": "outpatient",
+      "id": "render-smoke",
+      "ok": true,
+      "status": "passed",
+      "detail": "页面已挂载，无崩溃壳"
+    }
+  ],
+  "counterEvidence": {
+    "absent": {
+      "rule": "absent 空窗页面文本剥离 ISO 时点后不得出现 0 读数；账本留空不补零",
+      "assertions": [
+        {
+          "page": "absent",
+          "id": "api-status",
+          "ok": true,
+          "status": "passed",
+          "detail": "HTTP 200"
+        },
+        {
+          "page": "absent",
+          "id": "absent-windows",
+          "ok": true,
+          "status": "passed",
+          "detail": "statuses=absent+absent+absent"
+        },
+        {
+          "page": "absent",
+          "id": "win-0-no-zero-reading",
+          "ok": true,
+          "status": "passed",
+          "detail": "剥离 ISO 时点后文本不含数字 0；实测=\"无数据 窗口 ~\""
+        },
+        {
+          "page": "absent",
+          "id": "win-0-no-ledger",
+          "ok": true,
+          "status": "passed",
+          "detail": "absent 窗口不渲染覆盖数/字段账本"
+        },
+        {
+          "page": "absent",
+          "id": "win-1-no-zero-reading",
+          "ok": true,
+          "status": "passed",
+          "detail": "剥离 ISO 时点后文本不含数字 0；实测=\"无数据 窗口 ~\""
+        },
+        {
+          "page": "absent",
+          "id": "win-1-no-ledger",
+          "ok": true,
+          "status": "passed",
+          "detail": "absent 窗口不渲染覆盖数/字段账本"
+        },
+        {
+          "page": "absent",
+          "id": "win-2-no-zero-reading",
+          "ok": true,
+          "status": "passed",
+          "detail": "剥离 ISO 时点后文本不含数字 0；实测=\"无数据 窗口 ~\""
+        },
+        {
+          "page": "absent",
+          "id": "win-2-no-ledger",
+          "ok": true,
+          "status": "passed",
+          "detail": "absent 窗口不渲染覆盖数/字段账本"
+        }
+      ]
+    },
+    "degraded": {
+      "rule": "degraded 窗口必须出现原因码字面量；账本/档位为 null，不读成 0",
+      "assertions": [
+        {
+          "page": "degraded",
+          "id": "api-status",
+          "ok": true,
+          "status": "passed",
+          "detail": "HTTP 200"
+        },
+        {
+          "page": "degraded",
+          "id": "degraded-windows",
+          "ok": true,
+          "status": "passed",
+          "detail": "statuses=degraded+degraded+degraded"
+        },
+        {
+          "page": "degraded",
+          "id": "win-0-reason-code",
+          "ok": true,
+          "status": "passed",
+          "detail": "原因码 CONNECTION 原样上屏"
+        },
+        {
+          "page": "degraded",
+          "id": "win-0-no-fabricated-ledger",
+          "ok": true,
+          "status": "passed",
+          "detail": "降级窗口账本 null，不渲染覆盖数/字段账本"
+        },
+        {
+          "page": "degraded",
+          "id": "win-0-ledger-null",
+          "ok": true,
+          "status": "passed",
+          "detail": "coverage=null fields=null"
+        },
+        {
+          "page": "degraded",
+          "id": "win-1-reason-code",
+          "ok": true,
+          "status": "passed",
+          "detail": "原因码 CONNECTION 原样上屏"
+        },
+        {
+          "page": "degraded",
+          "id": "win-1-no-fabricated-ledger",
+          "ok": true,
+          "status": "passed",
+          "detail": "降级窗口账本 null，不渲染覆盖数/字段账本"
+        },
+        {
+          "page": "degraded",
+          "id": "win-1-ledger-null",
+          "ok": true,
+          "status": "passed",
+          "detail": "coverage=null fields=null"
+        },
+        {
+          "page": "degraded",
+          "id": "win-2-reason-code",
+          "ok": true,
+          "status": "passed",
+          "detail": "原因码 CONNECTION 原样上屏"
+        },
+        {
+          "page": "degraded",
+          "id": "win-2-no-fabricated-ledger",
+          "ok": true,
+          "status": "passed",
+          "detail": "降级窗口账本 null，不渲染覆盖数/字段账本"
+        },
+        {
+          "page": "degraded",
+          "id": "win-2-ledger-null",
+          "ok": true,
+          "status": "passed",
+          "detail": "coverage=null fields=null"
+        }
+      ]
+    }
+  },
+  "consoleErrors": [
+    "login: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "present: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "present: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "absent: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "present: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "absent: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "degraded: Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "degraded: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "absent: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "degraded: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "present: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "dashboard: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "degraded: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "dashboard: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "absent: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "dashboard: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "degraded: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "present: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "dashboard: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "absent: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "degraded: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "dashboard: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "outpatient: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "outpatient: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "outpatient: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "present: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "outpatient: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "absent: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "degraded: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "dashboard: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED",
+    "outpatient: WebSocket connection to 'wss://ws.jianlan.tech/ws/chat' failed: Error in connection establishment: net::ERR_NAME_NOT_RESOLVED"
+  ],
+  "failedRequests": [],
+  "ok": true,
+  "note": "VM/本地自检佐证；最终门禁与三端 SHA 以本地复跑为准。token 不写入证据。"
+}

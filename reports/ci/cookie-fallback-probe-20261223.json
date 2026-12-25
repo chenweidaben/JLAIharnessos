@@ -1,0 +1,423 @@
+{
+  "schema": "cookie-fallback-probe@1",
+  "generatedAt": "2026-12-25T02:41:36.525Z",
+  "host": "local-windows",
+  "dataSource": "demo-memory",
+  "realDataSourceConnected": false,
+  "bff": {
+    "baseUrl": "http://127.0.0.1:18500",
+    "demoMode": true,
+    "auditStore": "memory",
+    "databaseConnected": false,
+    "note": "DEMO_MODE=1 / AUDIT_STORE=memory / 无 DATABASE_URL；零院内库、零真实出网。"
+  },
+  "proxy": {
+    "origin": "http://127.0.0.1:18501",
+    "upstream": "http://127.0.0.1:18500",
+    "port": 18501
+  },
+  "columns": {
+    "cookieFallback": "无 Authorization；先种同源 Cookie（验证后端是否存在 Cookie 会话兜底）",
+    "noCookie": "无 Authorization、无 Cookie（裸请求基线）",
+    "bearer": "真 Bearer（admin demo-login JWT）",
+    "unified": "统一层 @/api/client 等价请求（Bearer + X-CSRF-Token 语义；GET 只读不强制 CSRF）"
+  },
+  "endpoints": [
+    {
+      "path": "/api/v1/admin/alerts",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:35.821Z\",\"traceId\":\"trc_my2dwk07_pyychc\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:35.833Z\",\"traceId\":\"trc_my2dwk0o_1y2vm7\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"alerts\":[{\"id\":\"ALT_my2dwk14_j1jaro\",\"level\":\"red\",\"source\":\"memory\",\"message\":\"内存使用率 95.32% 超过红线 85.00%\",\"value\":0.9531564212"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"alerts\":[{\"id\":\"ALT_my2dwk1e_pjbova\",\"level\":\"red\",\"source\":\"memory\",\"message\":\"内存使用率 95.31% 超过红线 85.00%\",\"value\":0.9530943545"
+      }
+    },
+    {
+      "path": "/api/v1/admin/dashboard",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:35.867Z\",\"traceId\":\"trc_my2dwk1m_ndij5x\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:35.875Z\",\"traceId\":\"trc_my2dwk1u_2xhcft\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"demo\":true,\"metrics\":[{\"key\":\"todayOutpatient\",\"title\":\"今日门诊量\",\"value\":10246,\"unit\":\"人次\",\"status\":\"good\",\"detail\":\"当日累计挂号就诊\"},"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"demo\":true,\"metrics\":[{\"key\":\"todayOutpatient\",\"title\":\"今日门诊量\",\"value\":10246,\"unit\":\"人次\",\"status\":\"good\",\"detail\":\"当日累计挂号就诊\"},"
+      }
+    },
+    {
+      "path": "/api/v1/admin/health",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:35.900Z\",\"traceId\":\"trc_my2dwk2j_t4bcbj\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:35.906Z\",\"traceId\":\"trc_my2dwk2p_5ue1bk\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"dashboard\":{\"dbStatus\":\"down\",\"llmStatus\":\"up\",\"diskUsage\":21.9,\"memoryUsage\":95.3,\"todayRequests\":12,\"errorRate\":50,\"lastBack"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"dashboard\":{\"dbStatus\":\"down\",\"llmStatus\":\"up\",\"diskUsage\":21.9,\"memoryUsage\":95.3,\"todayRequests\":13,\"errorRate\":46.2,\"lastBa"
+      }
+    },
+    {
+      "path": "/api/v1/admin/data-asset/inventory",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.201Z\",\"traceId\":\"trc_my2dwkaw_ol6xyp\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.206Z\",\"traceId\":\"trc_my2dwkb2_s2ty4f\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"inventory\":{\"asOf\":\"2026-12-25T02:41:36.210Z\",\"demo\":true,\"items\":[{\"key\":\"patient_basic\",\"name\":\"基本信息\",\"category\":\"patient\",\""
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"inventory\":{\"asOf\":\"2026-12-25T02:41:36.222Z\",\"demo\":true,\"items\":[{\"key\":\"patient_basic\",\"name\":\"基本信息\",\"category\":\"patient\",\""
+      }
+    },
+    {
+      "path": "/api/v1/admin/data/governance",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.228Z\",\"traceId\":\"trc_my2dwkbo_rh4o0p\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.233Z\",\"traceId\":\"trc_my2dwkbs_6mjjei\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"system\":{\"generatedAt\":\"2026-12-25T02:41:36.238Z\",\"domains\":[{\"code\":\"standard\",\"name\":\"数据标准\",\"principle\":\"先立标准再用数：命名统一、类型统一、值"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"system\":{\"generatedAt\":\"2026-12-25T02:41:36.245Z\",\"domains\":[{\"code\":\"standard\",\"name\":\"数据标准\",\"principle\":\"先立标准再用数：命名统一、类型统一、值"
+      }
+    },
+    {
+      "path": "/api/v1/admin/data-mart/catalog",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.252Z\",\"traceId\":\"trc_my2dwkcb_0indv6\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.257Z\",\"traceId\":\"trc_my2dwkch_0eoo8j\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"generatedAt\":\"2026-12-25T02:41:36.264Z\",\"tables\":[{\"schema\":\"dwd\",\"table\":\"visit_detail\",\"tableName\":\"就诊明细表\",\"layer\":\"DWD\",\"ow"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"generatedAt\":\"2026-12-25T02:41:36.270Z\",\"tables\":[{\"schema\":\"dwd\",\"table\":\"visit_detail\",\"tableName\":\"就诊明细表\",\"layer\":\"DWD\",\"ow"
+      }
+    },
+    {
+      "path": "/api/v1/admin/quality/code",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.279Z\",\"traceId\":\"trc_my2dwkd2_bupkwd\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.284Z\",\"traceId\":\"trc_my2dwkd8_uzmlsh\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"coverage\":{\"current\":92,\"target\":99,\"gap\":7,\"achieved\":false,\"milestones\":[{\"order\":1,\"stage\":\"安全模块补测\",\"from\":92,\"to\":94.8,\"fo"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"coverage\":{\"current\":92,\"target\":99,\"gap\":7,\"achieved\":false,\"milestones\":[{\"order\":1,\"stage\":\"安全模块补测\",\"from\":92,\"to\":94.8,\"fo"
+      }
+    },
+    {
+      "path": "/api/v1/admin/errors",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.302Z\",\"traceId\":\"trc_my2dwkdq_gjx4yd\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.307Z\",\"traceId\":\"trc_my2dwkdv_3mlfzw\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"errors\":[{\"id\":1,\"errorType\":\"DB_DOWN\",\"message\":\"DEMO_MODE：PostgreSQL 未启动，本错误为演示占位\",\"stackTrace\":\"\",\"route\":\"/api/v1/admin/er"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"errors\":[{\"id\":1,\"errorType\":\"DB_DOWN\",\"message\":\"DEMO_MODE：PostgreSQL 未启动，本错误为演示占位\",\"stackTrace\":\"\",\"route\":\"/api/v1/admin/er"
+      }
+    },
+    {
+      "path": "/api/v1/admin/feedback/analysis",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.325Z\",\"traceId\":\"trc_my2dwkec_w5h3qn\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.330Z\",\"traceId\":\"trc_my2dwkeh_rvxu2w\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"deptSatisfactionRank\":[{\"deptCode\":\"INTERNAL\",\"avgRating\":5,\"count\":1},{\"deptCode\":\"CARDIO\",\"avgRating\":3,\"count\":1}],\"topIssu"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"deptSatisfactionRank\":[{\"deptCode\":\"INTERNAL\",\"avgRating\":5,\"count\":1},{\"deptCode\":\"CARDIO\",\"avgRating\":3,\"count\":1}],\"topIssu"
+      }
+    },
+    {
+      "path": "/api/v1/admin/intelligence-score",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.349Z\",\"traceId\":\"trc_my2dwkf1_ehtpjy\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.355Z\",\"traceId\":\"trc_my2dwkf7_xr7ypn\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"score\":{\"hospitalId\":\"demo-hospital\",\"totalScore\":76.7,\"tier\":\"good\",\"tierLabel\":\"良好\",\"dimensions\":[{\"key\":\"experienceAccumula"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"score\":{\"hospitalId\":\"demo-hospital\",\"totalScore\":76.7,\"tier\":\"good\",\"tierLabel\":\"良好\",\"dimensions\":[{\"key\":\"experienceAccumula"
+      }
+    },
+    {
+      "path": "/api/v1/admin/infection/alerts",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.374Z\",\"traceId\":\"trc_my2dwkfq_zl71dx\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.380Z\",\"traceId\":\"trc_my2dwkfv_n59uhe\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"generatedAt\":\"2026-12-25T02:41:36.387Z\",\"totalWards\":4,\"redWards\":2,\"summary\":{\"critical\":1,\"high\":1,\"medium\":1,\"low\":1},\"aler"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"generatedAt\":\"2026-12-25T02:41:36.392Z\",\"totalWards\":4,\"redWards\":2,\"summary\":{\"critical\":1,\"high\":1,\"medium\":1,\"low\":1},\"aler"
+      }
+    },
+    {
+      "path": "/api/v1/admin/auto-learn/report?days=7",
+      "method": "GET",
+      "classification": "BEARER_ONLY_401",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.399Z\",\"traceId\":\"trc_my2dwkgf_xzj6pz\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.405Z\",\"traceId\":\"trc_my2dwkgl_hopypt\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"period\":{\"days\":7,\"generatedAt\":\"2026-12-25T02:41:36.411Z\"},\"summary\":{\"totalEvents\":42,\"doctorDecisions\":30,\"satisfactionSamp"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"period\":{\"days\":7,\"generatedAt\":\"2026-12-25T02:41:36.420Z\"},\"summary\":{\"totalEvents\":42,\"doctorDecisions\":30,\"satisfactionSamp"
+      }
+    },
+    {
+      "path": "/api/v1/patient-profile/provenance-summary?patientRef=P100001",
+      "method": "GET",
+      "classification": "FORBIDDEN_403",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.434Z\",\"traceId\":\"trc_my2dwkh7_3t1icy\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.441Z\",\"traceId\":\"trc_my2dwkhl_6qsapj\"}"
+      },
+      "bearer": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"memory\",\"realDataSourceConnected\":false,\"summary\":{\"version\":\"v1\",\"asOf\":\"2026-12-25T02:41:36.448Z\",\"mappingMode\":\"of"
+      },
+      "unified": {
+        "status": 200,
+        "code": 0,
+        "bodyHead": "{\"code\":0,\"message\":\"ok\",\"data\":{\"source\":\"memory\",\"realDataSourceConnected\":false,\"summary\":{\"version\":\"v1\",\"asOf\":\"2026-12-25T02:41:36.456Z\",\"mappingMode\":\"of"
+      },
+      "bearerNurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 patient_profile:read\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.463Z\",\"traceId\":\"trc_my2dwki5_vv949f\"}"
+      }
+    },
+    {
+      "path": "/api/v1/patient-profile/provenance-trend?patientRef=P100001",
+      "method": "GET",
+      "classification": "FORBIDDEN_403",
+      "cookieFallback": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.471Z\",\"traceId\":\"trc_my2dwkie_pc0787\"}"
+      },
+      "noCookie": {
+        "status": 401,
+        "code": 40100,
+        "bodyHead": "{\"code\":40100,\"message\":\"未登录或登录已过期\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.478Z\",\"traceId\":\"trc_my2dwkil_bg8n4i\"}"
+      },
+      "bearer": {
+        "status": 400,
+        "code": 40000,
+        "bodyHead": "{\"code\":40000,\"message\":\"查询参数非法[ASOF_INVALID]：asOf 必须是带时区的 ISO-8601 时刻，例如 2026-12-13T10:00:00Z 或 2026-12-13T18:00:00+08:00\",\"data\":null,\"timestamp\":\"2026-12-25T"
+      },
+      "unified": {
+        "status": 400,
+        "code": 40000,
+        "bodyHead": "{\"code\":40000,\"message\":\"查询参数非法[ASOF_INVALID]：asOf 必须是带时区的 ISO-8601 时刻，例如 2026-12-13T10:00:00Z 或 2026-12-13T18:00:00+08:00\",\"data\":null,\"timestamp\":\"2026-12-25T"
+      },
+      "bearerNurse": {
+        "status": 403,
+        "code": 40300,
+        "bodyHead": "{\"code\":40300,\"message\":\"权限不足：需要 patient_profile:read\",\"data\":null,\"timestamp\":\"2026-12-25T02:41:36.498Z\",\"traceId\":\"trc_my2dwkj4_bouwva\"}"
+      }
+    },
+    {
+      "path": "/health",
+      "method": "GET",
+      "classification": "PUBLIC_200",
+      "cookieFallback": {
+        "status": 200,
+        "code": null,
+        "bodyHead": "ok"
+      },
+      "noCookie": {
+        "status": 200,
+        "code": null,
+        "bodyHead": "ok"
+      },
+      "bearer": {
+        "status": 200,
+        "code": null,
+        "bodyHead": "ok"
+      },
+      "unified": {
+        "status": 200,
+        "code": null,
+        "bodyHead": "ok"
+      }
+    }
+  ],
+  "summary": {
+    "byClass": {
+      "COOKIE_FALLBACK_OK": 0,
+      "BEARER_ONLY_401": 12,
+      "FORBIDDEN_403": 2,
+      "PUBLIC_200": 1,
+      "OTHER": 0
+    },
+    "total": 15
+  },
+  "ok": true
+}

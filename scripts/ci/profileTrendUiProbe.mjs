@@ -21,6 +21,13 @@
  *   PROBE_HOST       证据 host 字段（默认 local-windows；VM 自检传 cloud-vm）
  *   BUN_BIN          bun 可执行文件路径（缺省按 PATH / ~/.bun/bin 解析）
  *
+ * 前置（缺一不可，本机实测踩过）：
+ *   ① 用 **node** 跑本脚本，不要用 bun：Playwright 的 --remote-debugging-pipe 在 bun 下
+ *      启动后 CDP 永不连上（实测 launch 180s 超时），node 下 0.9s 正常。
+ *   ② web 生产包必须同源构建：`VITE_API_BASE_URL=/api/v1 vite build`。
+ *      `.env.production` 默认把基址写成 https://api.jianlan.tech/api/v1，会绕过本探针的静态反代，
+ *      表现为“登录表单提交后仍停留在 /login”（前端 Network Error）。
+ *
  * 退出码：0 = 全部断言通过；1 = 存在失败/跳过项或链路未就绪。
  * 纪律：不 commit/push、不跑 gate:all；token 仅用于内存请求，不写入证据；未跑的项标 skipped。
  */
@@ -37,7 +44,7 @@ import {
 import { tmpdir, homedir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer as createHttpServer } from 'node:http';
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
@@ -315,7 +322,7 @@ async function main() {
     }
 
     // ④ Playwright
-    const pw = await import(join(REPO_ROOT, 'web', 'node_modules', 'playwright', 'index.mjs'));
+    const pw = await import(pathToFileURL(join(REPO_ROOT, 'web', 'node_modules', 'playwright', 'index.mjs')).href);
     const playwrightVersion = JSON.parse(
       readFileSync(join(REPO_ROOT, 'web', 'node_modules', 'playwright', 'package.json'), 'utf8'),
     ).version;

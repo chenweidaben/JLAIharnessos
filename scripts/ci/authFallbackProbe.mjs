@@ -15,14 +15,16 @@
  *   COOKIE_FALLBACK_OK / BEARER_ONLY_401 / FORBIDDEN_403 / PUBLIC_200 / OTHER
  *
  * 用法：
- *   bun run scripts/ci/authFallbackProbe.mjs --json=reports/ci/cookie-fallback-probe-20261223.json
+ *   node scripts/ci/authFallbackProbe.mjs --json=reports/ci/cookie-fallback-probe-20261223.json
+ *   （必须用 node：Playwright 的 --remote-debugging-pipe 在 bun 下 CDP 连不上，launch 会 180s 超时。）
+ * 前置：演示 BFF 已在 BFF_BASE 起好（HTTP_PORT=18500 DEMO_MODE=1 AUDIT_STORE=memory，移除 DATABASE_URL）。
  * 环境变量：BFF_BASE（默认 http://127.0.0.1:18500）、PROXY_PORT（默认 18501）、PROBE_HOST（写入证据 host 字段，默认 local-windows）。
  */
 
 import { createServer as createHttpServer } from 'node:http';
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const SCRIPT_DIR = dirname(SCRIPT_PATH);
@@ -135,7 +137,7 @@ async function main() {
   const server = await startProxy();
   let browser;
   try {
-    const pw = await import(join(REPO_ROOT, 'web', 'node_modules', 'playwright', 'index.mjs'));
+    const pw = await import(pathToFileURL(join(REPO_ROOT, 'web', 'node_modules', 'playwright', 'index.mjs')).href);
     const chromium = pw.chromium;
     browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
     const context = await browser.newContext({ baseURL: PROXY_ORIGIN });
