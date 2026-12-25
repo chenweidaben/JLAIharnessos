@@ -95,6 +95,12 @@ export interface GateSummary {
   head: string;
   branch: string;
   dirty: boolean;
+  /**
+   * 脏树豁免（仅 `gate:all --allow-dirty` 写入）。
+   * 自洽不变式：`dirty === false || dirtyWaiver === true` —— 脏树摘要必须显式带豁免；
+   * 收口门禁档拒绝任何带豁免的摘要（豁免只在开发中间态留痕使用，不能充当收口证据）。
+   */
+  dirtyWaiver?: boolean;
   range: string | null;
   partial: boolean;
   keepGoing: boolean;
@@ -131,6 +137,7 @@ export const GATE_SUMMARY_PROBLEM_CODES = [
   'SUMMARY_RED_AS_GREEN',
   'SUMMARY_STEP_COUNTS_MISSING',
   'SUMMARY_STEP_COUNTS_MISMATCH',
+  'SUMMARY_DIRTY_WAIVER_INCONSISTENT',
 ] as const;
 
 const HEAD_RE = /^[0-9a-f]{40}$/;
@@ -186,6 +193,12 @@ export function validateGateSummary(raw: unknown): { ok: boolean; problems: Summ
   }
   if (typeof summary.generatedAt !== 'string' || Number.isNaN(Date.parse(summary.generatedAt))) {
     push('SUMMARY_TIMESTAMP_INVALID', `generatedAt=${String(summary.generatedAt)} 不可解析`);
+  }
+  if (summary.dirtyWaiver !== undefined && typeof summary.dirtyWaiver !== 'boolean') {
+    push('SUMMARY_DIRTY_WAIVER_INCONSISTENT', `dirtyWaiver=${String(summary.dirtyWaiver)} 不是布尔值`);
+  }
+  if (summary.dirty === true && summary.dirtyWaiver !== true) {
+    push('SUMMARY_DIRTY_WAIVER_INCONSISTENT', '摘要记录 dirty=true 却没有 dirtyWaiver=true（脏树必须显式豁免；收口档不接受任何豁免）');
   }
   if (!Array.isArray(summary.steps) || summary.steps.length === 0) {
     push('SUMMARY_NO_STEPS', '摘要没有 steps（空跑不许写成通过）');
@@ -312,9 +325,10 @@ export function renderGateSummaryBlock(
 ): string {
   const lines: string[] = [];
   lines.push(GATE_SUMMARY_BLOCK_BEGIN);
+  const dirtySegment = `dirty=${summary.dirty}${summary.dirtyWaiver === true ? '｜dirtyWaiver=true' : ''}`;
   lines.push(
     `摘要：\`${summaryRelPath}\`｜HEAD \`${summary.head.slice(0, 8)}\`｜` +
-      `branch \`${summary.branch}\`｜dirty=${summary.dirty}｜partial=${summary.partial}｜` +
+      `branch \`${summary.branch}\`｜${dirtySegment}｜partial=${summary.partial}｜` +
       `steps=${summary.totals.steps}｜pass=${summary.totals.pass}｜fail=${summary.totals.fail}｜` +
       `blocked=${summary.totals.blocked}｜skipped=${summary.totals.skipped}｜总耗时=${(summary.totals.durationMs / 1000).toFixed(1)}s｜` +
       `区间=${summary.range ?? 'n/a'}｜开始于 ${summary.generatedAt}`,

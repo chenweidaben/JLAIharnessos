@@ -24,6 +24,7 @@
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
 
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve } from 'node:path';
@@ -66,6 +67,10 @@ export const GATE_REPORT_PROBLEM_CODES = [
   'REPORT_SHA_MISSING_IN_SUMMARY',
   /** r78/S59-C2：简报文件名里的时钟戳与摘要戳不一致 */
   'REPORT_PATH_STAMP_MISMATCH',
+  /** 收口档要求干净树：摘要 dirty=true 且无 dirtyWaiver 豁免 */
+  'REPORT_SUMMARY_DIRTY_TREE',
+  /** 收口档要求摘要 head 与当前 HEAD 一致 */
+  'REPORT_SUMMARY_HEAD_MISMATCH',
   'NO_SUMMARY',
   'NO_PATROL_REPORT',
 ] as const;
@@ -154,6 +159,12 @@ export interface LatestPatrolSelection {
 
 function toPosix(path: string): string {
   return path.split('\\').join('/');
+}
+
+/** 读取当前 HEAD；失败返回空串（调用侧据此跳过 head 比对，不伪造读数） */
+function readCurrentHead(repoRoot: string): string {
+  const result = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' });
+  return (result.stdout ?? '').trim();
 }
 
 function fileMtimeMs(path: string): number {
@@ -640,6 +651,10 @@ export interface CheckReportOptions {
   repoRoot?: string;
   /** 额外事实来源（证据文件绝对/相对路径），用于正文引用"摘要里没有的读数"（如 pytest 汇总行） */
   factPaths?: readonly string[];
+  /** 开启干净树/head 一致性复核（默认 off，避免误伤历史复核） */
+  requireCleanTree?: boolean;
+  /** 注入当前 HEAD（单测用）；缺省时读 git rev-parse HEAD */
+  currentHead?: string | null;
 }
 
 /** 默认事实来源：审计基线 + 登记 guard + 最新看门狗快照（这三份是简报里最常见的"外部读数"） */
@@ -722,6 +737,24 @@ export function checkReportAgainstSummary(options: CheckReportOptions = {}): Rep
   if (!validation.ok) {
     for (const problem of validation.problems) {
       problems.push({ code: 'REPORT_SUMMARY_INVALID', message: `${problem.code}：${problem.message}` });
+    }
+  }
+
+  // 收口档要求：摘要记录的树必须干净、head 必须就是当前 HEAD。
+  // 默认 off（历史复核不误伤）；gate:all 的 report-sync 链路显式开启。
+  if (options.requireCleanTree) {
+    const currentHead = options.currentHead ?? readCurrentHead(repoRoot);
+    if (summary.dirty === true && summary.dirtyWaiver !== true) {
+      problems.push({
+        code: 'REPORT_SUMMARY_DIRTY_TREE',
+        message: '摘要记录 dirty=true（无 dirtyWaiver 豁免）：脏树摘要不可作为收口证据',
+      });
+    }
+    if (typeof summary.head === 'string' && currentHead.length > 0 && summary.head !== currentHead) {
+      problems.push({
+        code: 'REPORT_SUMMARY_HEAD_MISMATCH',
+        message: `摘要 head=${summary.head.slice(0, 8)} 与当前 HEAD=${currentHead.slice(0, 8)} 不一致（门禁必须跑在待收口的树上）`,
+      });
     }
   }
 
@@ -1035,6 +1068,7 @@ function main(): void {
   const wantAllProse = argv.includes('--all-prose');
   const wantProseOnly = argv.includes('--prose-only');
   const wantBaselineWrite = argv.includes('--prose-baseline-write');
+  const requireCleanTree = argv.includes('--require-clean-tree');
 
   if (wantBaselineWrite) {
     if (wantCheck || wantAllProse || wantProseOnly) {
@@ -1117,6 +1151,7 @@ function main(): void {
     reportPath: reportArg ? reportArg.slice('--report='.length) : null,
     summaryPath: summaryArg ? summaryArg.slice('--summary='.length) : null,
     factPaths: [...cliFacts, ...envFacts],
+    requireCleanTree,
   });
 
   console.log(

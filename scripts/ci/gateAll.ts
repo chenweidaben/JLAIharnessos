@@ -69,6 +69,7 @@ interface CliOptions {
   baseRef: string | null;
   timeoutMs: number;
   outDir: string;
+  allowDirty: boolean;
 }
 
 function parseArgs(argv: readonly string[]): CliOptions {
@@ -81,9 +82,11 @@ function parseArgs(argv: readonly string[]): CliOptions {
     baseRef: null,
     timeoutMs: 0,
     outDir: GATE_RUNS_DIR,
+    allowDirty: false,
   };
   for (const arg of argv) {
     if (arg === '--keep-going') options.keepGoing = true;
+    else if (arg === '--allow-dirty') options.allowDirty = true;
     else if (arg === '--dry-run') options.dryRun = true;
     else if (arg.startsWith('--only=')) options.only = arg.slice('--only='.length).split(',').filter(Boolean);
     else if (arg.startsWith('--skip=')) options.skip = arg.slice('--skip='.length).split(',').filter(Boolean);
@@ -93,7 +96,7 @@ function parseArgs(argv: readonly string[]): CliOptions {
     else if (arg.startsWith('--out=')) options.outDir = resolve(REPO_ROOT, arg.slice('--out='.length));
     else if (arg === '--help' || arg === '-h') {
       console.log(
-        '用法：bun run scripts/ci/gateAll.ts [--keep-going] [--only=id,id] [--skip=id,id] [--dry-run] [--report=<path>] [--base=<ref>]',
+        '用法：bun run scripts/ci/gateAll.ts [--keep-going] [--allow-dirty] [--only=id,id] [--skip=id,id] [--dry-run] [--report=<path>] [--base=<ref>]',
       );
       process.exit(0);
     } else {
@@ -459,6 +462,8 @@ function main(): void {
       head: context.head,
       branch: context.branch,
       dirty: context.dirty,
+      // 仅 --allow-dirty 且确为脏树时落豁免标记；干净树不写该字段（undefined 被 JSON.stringify 丢弃）
+      dirtyWaiver: options.allowDirty && context.dirty ? true : undefined,
       range: plan.range,
       partial: annotations.filtered.length > 0,
       keepGoing: options.keepGoing,
@@ -543,7 +548,7 @@ function main(): void {
       persist();
       const startedAt = process.hrtime.bigint();
       const outcome = executeStep(
-        { ...reportSyncStep, run: `${reportSyncStep.run} --report=${options.reportPath}` },
+        { ...reportSyncStep, run: `${reportSyncStep.run} --report=${options.reportPath} --require-clean-tree` },
         options.timeoutMs,
       );
       const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
