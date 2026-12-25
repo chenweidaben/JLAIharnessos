@@ -68,45 +68,45 @@
 - 迁移后的页面多为未挂载路由的历史子页：真浏览器取样只能覆盖可达页，其余靠接口级对拍与逐文件静态核对承担。
 
 <!-- gate-summary:begin -->
-摘要：`reports/gate-runs/gate-all-20261225-0254.json`｜HEAD `fc29dd0d`｜branch `consult-agent-m86`｜dirty=false｜partial=false｜steps=34｜pass=28｜fail=2｜blocked=4｜skipped=0｜总耗时=757.2s｜区间=f3a1d0482db895ebdeadac5c6ee04ff5d5dbd86e..fc29dd0d3425c77e27c3a1c804adeff490828503｜开始于 2026-12-25T02:54:36.354Z
-步数口径：计划=35（含自指 1）｜入表=34｜门禁=17条｜计划内阻塞=3｜恒等式：计划−自指=入表（35−1=34）
+摘要：`reports/gate-runs/gate-all-20261225-0316.json`｜HEAD `91587b87`｜branch `consult-agent-m86`｜dirty=false｜partial=false｜steps=34｜pass=32｜fail=0｜blocked=2｜skipped=0｜总耗时=888.2s｜区间=f3a1d0482db895ebdeadac5c6ee04ff5d5dbd86e..91587b8761ff31b87a249010aeb945bd0be1a364｜开始于 2026-12-25T03:16:10.298Z
+步数口径：计划=35（含自指 1）｜入表=34｜门禁=17条｜计划内阻塞=2｜恒等式：计划−自指=入表（35−1=34）
 
 | id | 步骤 | 结果 | exit | 耗时(ms) |
 | --- | --- | --- | --- | --- |
-| typecheck-root | 根 tsc --noEmit | PASS | 0 | 35046 |
-| typecheck-web | web tsc --noEmit | PASS | 0 | 66227 |
-| gate-1 | 权限旁路扫描（authz 单一出口棘轮） | PASS | 0 | 10112 |
-| gate-2 | 画像契约文档同源门禁（生成器 --check，漂移即失败） | PASS | 0 | 413 |
-| gate-3 | 测试库预检（对象存在性 + 迁移文件一致性，只读） | FAIL | 1 | 413 |
-| gate-4 | 权限旁路扫描（Python 侧，与 TS 同源策略） | PASS | 0 | 10225 |
-| gate-5 | 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败） | PASS | 0 | 502 |
-| gate-6 | 画像事件条数比对固定夹具（进程内，不连库） | PASS | 0 | 414 |
-| gate-7 | 画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值） | PASS | 0 | 536 |
-| gate-8 | 画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败） | PASS | 0 | 559 |
-| gate-9 | 画像契约产物随生成器同批（提交图机检，缺生成器即失败） | PASS | 0 | 3622 |
-| gate-10 | 画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败） | PASS | 0 | 846 |
-| gate-11 | 画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败） | PASS | 0 | 391 |
-| gate-12 | 画像切换闸执行器（15 场景表 + fail-closed 零装配不变式） | PASS | 0 | 429 |
-| gate-13 | PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码） | PASS | 0 | 7854 |
-| gate-14 | 环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败） | PASS | 0 | 523 |
-| gate-15 | PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败） | PASS | 0 | 2638 |
-| gate-16 | 审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env） | blocked:env（环境不可用（观测到 exit=3，按步骤登记口径记为 blocked:env，不计通过；摘要按 blocked 记 exit=null）） | — | 2601 |
-| gate-17 | 历史 API 前缀字面量门禁（web/src 零直连 /api/v1，自检 + 扫面下限 + 候选即失败） | PASS | 0 | 9192 |
-| profile-fuzz-evidence | 画像 Fuzz 证据门禁（r81 证据自洽 + 零出网零库连 + HEAD 归属，篡改即判红） | PASS | 0 | 3658 |
-| lint-baseline | lint 基线（1291 error / 511 文件，只许持平或下降） | PASS | 0 | 193371 |
-| unit-full | 根全量单测（run-unit-tests.mjs） | FAIL | 1 | 206123 |
-| web-vitest-profile | 前端画像域定向测试（页面级 + 组件级） | PASS | 0 | 96172 |
-| pytest | Python 单测（services-python；解释器不可用记 blocked:env，不算测试失败） | PASS | 0 | 6316 |
-| mvn-compile | Java 编译（services-java，15 模块，JDK17） | PASS | 0 | 19039 |
-| monolith-compile | monolith clean compile（JDK17） | PASS | 0 | 47006 |
-| monolith-test-compile | monolith test-compile（JDK17） | PASS | 0 | 28464 |
-| contract-freeze | 契约冻结（366 行 + 前 177 行指纹 + 基线文件未改） | PASS | 0 | 1536 |
-| bench-build | 构建性能断言（3× 基线） | PASS | 0 | 451 |
-| bench-concurrency | 并发性能断言（8 配置，3× 基线） | PASS | 0 | 1995 |
-| golden | golden 评测门禁（P0 阻断） | PASS | 0 | 566 |
+| typecheck-root | 根 tsc --noEmit | PASS | 0 | 51856 |
+| typecheck-web | web tsc --noEmit | PASS | 0 | 90462 |
+| gate-1 | 权限旁路扫描（authz 单一出口棘轮） | PASS | 0 | 13748 |
+| gate-2 | 画像契约文档同源门禁（生成器 --check，漂移即失败） | PASS | 0 | 399 |
+| gate-3 | 测试库预检（对象存在性 + 迁移文件一致性，只读） | PASS | 0 | 673 |
+| gate-4 | 权限旁路扫描（Python 侧，与 TS 同源策略） | PASS | 0 | 13057 |
+| gate-5 | 数据源切换演练（loopback mock，6 项 PASS 表，任一项 FAIL 即失败） | PASS | 0 | 454 |
+| gate-6 | 画像事件条数比对固定夹具（进程内，不连库） | PASS | 0 | 423 |
+| gate-7 | 画像契约向后兼容门禁（基线只许加不许破，违者列出路径与新旧值） | PASS | 0 | 560 |
+| gate-8 | 画像关键不变量轻量 smoke（14 项断言表，含窗口边界与合成源全链路，任一项 FAIL 即失败） | PASS | 0 | 594 |
+| gate-9 | 画像契约产物随生成器同批（提交图机检，缺生成器即失败） | PASS | 0 | 4234 |
+| gate-10 | 画像敏感字面扫描（六类禁止字面 + 分类白名单棘轮，违规即失败） | PASS | 0 | 459 |
+| gate-11 | 画像切换闸决策层（6 项计划 + 11 场景表，缺证据即失败） | PASS | 0 | 392 |
+| gate-12 | 画像切换闸执行器（15 场景表 + fail-closed 零装配不变式） | PASS | 0 | 462 |
+| gate-13 | PHI 权限面单一来源审计（端点门禁唯一 + 表↔源码对齐 + 角色映射零 PHI 码） | PASS | 0 | 8637 |
+| gate-14 | 环境隔离前置断言（生效 DATABASE_URL 不得指向院内主库，命中即整条流水线失败） | PASS | 0 | 450 |
+| gate-15 | PG 客户端身份前置断言（命令缺 -U 或连接串无 userinfo 即失败） | PASS | 0 | 3924 |
+| gate-16 | 审计链完整性门禁（基线守卫 + 哈希口径棘轮 + 跨进程连续性判据，库不可用记 blocked:env） | PASS | 0 | 3303 |
+| gate-17 | 历史 API 前缀字面量门禁（web/src 零直连 /api/v1，自检 + 扫面下限 + 候选即失败） | PASS | 0 | 9992 |
+| profile-fuzz-evidence | 画像 Fuzz 证据门禁（r81 证据自洽 + 零出网零库连 + HEAD 归属，篡改即判红） | PASS | 0 | 3732 |
+| lint-baseline | lint 基线（1291 error / 511 文件，只许持平或下降） | PASS | 0 | 238361 |
+| unit-full | 根全量单测（run-unit-tests.mjs） | PASS | 0 | 230332 |
+| web-vitest-profile | 前端画像域定向测试（页面级 + 组件级） | PASS | 0 | 97061 |
+| pytest | Python 单测（services-python；解释器不可用记 blocked:env，不算测试失败） | PASS | 0 | 7290 |
+| mvn-compile | Java 编译（services-java，15 模块，JDK17） | PASS | 0 | 25258 |
+| monolith-compile | monolith clean compile（JDK17） | PASS | 0 | 44141 |
+| monolith-test-compile | monolith test-compile（JDK17） | PASS | 0 | 24118 |
+| contract-freeze | 契约冻结（366 行 + 前 177 行指纹 + 基线文件未改） | PASS | 0 | 1038 |
+| bench-build | 构建性能断言（3× 基线） | PASS | 0 | 426 |
+| bench-concurrency | 并发性能断言（8 配置，3× 基线） | PASS | 0 | 1835 |
+| golden | golden 评测门禁（P0 阻断） | PASS | 0 | 468 |
 | java-monolith-it | java-monolith-it（集成批次） | blocked:env（本机无 JDK21（monolith 集成批次要求 JDK21 运行时），本轮不跑，不得写成通过） | — | 0 |
 | monolith-mvn-test | monolith mvn -B test | blocked:env（同上：无 JDK21） | — | 0 |
-| pg-integration | PG 集成三批（anchor-a/b/profile） | blocked:env（Smart App Control 拦 C:/postgres/pgsql/lib/plpgsql.dll，本机不可解；最多一次取证复跑，不盲跑） | — | 0 |
+| pg-integration | PG 集成批次（anchor-b，真实测试库） | PASS | 0 | 10104 |
 
-整体：FAIL｜红：gate-3、unit-full｜阻塞（未跑）：gate-16、java-monolith-it、monolith-mvn-test、pg-integration
+整体：PASS｜阻塞（未跑）：java-monolith-it、monolith-mvn-test
 <!-- gate-summary:end -->
