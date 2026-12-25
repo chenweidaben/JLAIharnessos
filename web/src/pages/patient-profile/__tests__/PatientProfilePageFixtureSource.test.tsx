@@ -26,6 +26,7 @@ import type {
   ProfileMetricsLoadResult,
   ProfileSourceLoadResult,
   ProfileTransportLoadResult,
+  ProfileTrendLoadResult,
 } from '@/api/healthProfile';
 
 /** 可变鉴权态：每个用例前重置，避免用例之间串味 */
@@ -63,6 +64,7 @@ vi.mock('@/api/healthProfile', async (importOriginal) => {
     loadProfileReadMetrics: vi.fn(),
     loadProfileSourceDescriptor: vi.fn(),
     loadProfileFhirTransport: vi.fn(),
+    loadProfileProvenanceTrend: vi.fn(),
   };
 });
 
@@ -187,6 +189,34 @@ const TRANSPORT_NOT_ASSEMBLED: ProfileTransportLoadResult = {
   },
 };
 
+/** 趋势卡片合成响应：单窗 present（页面级测试不断言趋势明细，只保证 loader 不打真实网络） */
+const TREND_OK: ProfileTrendLoadResult = {
+  ok: true,
+  payload: {
+    source: 'memory',
+    realDataSourceConnected: false,
+    trend: {
+      version: 'v1',
+      asOf: '2026-12-15T07:00:00.000Z',
+      windows: 1,
+      stepDays: 30,
+      series: [
+        {
+          windowIndex: 0,
+          startAt: '2026-11-15T07:00:00.000Z',
+          endAt: '2026-12-15T07:00:00.000Z',
+          status: 'present',
+          coverage: { present: 6, absent: 0, total: 6 },
+          fields: { declared: 24, present: 23, attributed: 22, unattributed: 1 },
+          trustLevel: 'confirmed',
+          reasonCodes: ['ALL_FIELDS_ATTRIBUTED'],
+          degradedReason: null,
+        },
+      ],
+    },
+  },
+};
+
 function renderShell(initialPath: string) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
@@ -217,11 +247,13 @@ beforeEach(() => {
   mocked.loadProfileReadMetrics.mockReset();
   mocked.loadProfileSourceDescriptor.mockReset();
   mocked.loadProfileFhirTransport.mockReset();
+  mocked.loadProfileProvenanceTrend.mockReset();
 
   mocked.getPatientProfile.mockResolvedValue(makeFixturePayload());
   mocked.loadProfileReadMetrics.mockResolvedValue(METRICS);
   mocked.loadProfileSourceDescriptor.mockResolvedValue(SOURCE_FHIR);
   mocked.loadProfileFhirTransport.mockResolvedValue(TRANSPORT_NOT_ASSEMBLED);
+  mocked.loadProfileProvenanceTrend.mockResolvedValue(TREND_OK);
 });
 
 describe('S46-C3 合成源响应 · 六维与数据源类别', () => {

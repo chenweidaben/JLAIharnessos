@@ -27,6 +27,7 @@ import type {
   ProfileMetricsLoadResult,
   ProfileSourceLoadResult,
   ProfileTransportLoadResult,
+  ProfileTrendLoadResult,
 } from '@/api/healthProfile';
 
 /** 可变的鉴权态：每个用例前重置，避免用例之间串味 */
@@ -66,6 +67,7 @@ vi.mock('@/api/healthProfile', async (importOriginal) => {
     loadProfileReadMetrics: vi.fn(),
     loadProfileSourceDescriptor: vi.fn(),
     loadProfileFhirTransport: vi.fn(),
+    loadProfileProvenanceTrend: vi.fn(),
   };
 });
 
@@ -177,6 +179,34 @@ const TRANSPORT_NOT_ASSEMBLED: ProfileTransportLoadResult = {
   },
 };
 
+/** 趋势卡片合成响应：单窗 present（页面级测试不断言趋势明细，只保证 loader 不打真实网络） */
+const TREND_OK: ProfileTrendLoadResult = {
+  ok: true,
+  payload: {
+    source: 'memory',
+    realDataSourceConnected: false,
+    trend: {
+      version: 'v1',
+      asOf: '2026-12-13T12:00:00.000Z',
+      windows: 1,
+      stepDays: 30,
+      series: [
+        {
+          windowIndex: 0,
+          startAt: '2026-11-13T12:00:00.000Z',
+          endAt: '2026-12-13T12:00:00.000Z',
+          status: 'present',
+          coverage: { present: 6, absent: 0, total: 6 },
+          fields: { declared: 24, present: 23, attributed: 22, unattributed: 1 },
+          trustLevel: 'confirmed',
+          reasonCodes: ['ALL_FIELDS_ATTRIBUTED'],
+          degradedReason: null,
+        },
+      ],
+    },
+  },
+};
+
 /** 路由位置探针：记录渲染时的 pathname/search，用于断言页面不会改写 URL */
 const locationProbe = { current: { pathname: '', search: '' } };
 
@@ -219,11 +249,13 @@ beforeEach(() => {
   mocked.loadProfileReadMetrics.mockReset();
   mocked.loadProfileSourceDescriptor.mockReset();
   mocked.loadProfileFhirTransport.mockReset();
+  mocked.loadProfileProvenanceTrend.mockReset();
 
   mocked.getPatientProfile.mockResolvedValue(makePayload());
   mocked.loadProfileReadMetrics.mockResolvedValue(METRICS);
   mocked.loadProfileSourceDescriptor.mockResolvedValue(SOURCE);
   mocked.loadProfileFhirTransport.mockResolvedValue(TRANSPORT_NOT_ASSEMBLED);
+  mocked.loadProfileProvenanceTrend.mockResolvedValue(TREND_OK);
 });
 
 describe('S40-C1 读路由参数 · 透传口径', () => {

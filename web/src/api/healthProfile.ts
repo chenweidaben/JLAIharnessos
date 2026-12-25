@@ -347,6 +347,100 @@ export async function loadProfileFhirTransport(signal?: AbortSignal): Promise<Pr
 }
 
 // ---------------------------------------------------------------------------
+// r81/S62 第 9 批 P2-B：来源可信度趋势 / 时间轴（追加只读面，前端只展示、不重算）
+// ---------------------------------------------------------------------------
+
+/** 窗口状态（与 BFF `TrendWindowStatus` 逐字对齐） */
+export type TrendWindowStatus = 'present' | 'absent' | 'degraded';
+
+/** 可信度档位（与 BFF `TrustLevel` 逐字对齐；degraded 窗口为 null） */
+export type TrendTrustLevel = 'confirmed' | 'partial' | 'unattributed' | 'degraded';
+
+/** 覆盖度账本（degraded 窗口为 null；absent 账本由服务端如实带出，前端不补零） */
+export interface TrendWindowCoverage {
+  readonly present: number;
+  readonly absent: number;
+  readonly total: number;
+}
+
+/** 字段归因账本（同上） */
+export interface TrendWindowFields {
+  readonly declared: number;
+  readonly present: number;
+  readonly attributed: number;
+  readonly unattributed: number;
+}
+
+/** 单窗口趋势视图（零 PHI：无患者标识、无字段取值） */
+export interface TrendWindowView {
+  readonly windowIndex: number;
+  readonly startAt: string;
+  readonly endAt: string;
+  readonly status: TrendWindowStatus;
+  readonly coverage: TrendWindowCoverage | null;
+  readonly fields: TrendWindowFields | null;
+  readonly trustLevel: TrendTrustLevel | null;
+  readonly reasonCodes: readonly string[];
+  /** 读取失败时的上游原因码；正常窗口为 null。前端原样上屏，不做中文替换 */
+  readonly degradedReason: string | null;
+}
+
+/** 趋势报告（版本 / 时点 / 窗口计划 + 逐窗视图） */
+export interface TrendReport {
+  readonly version: 'v1';
+  readonly asOf: string;
+  readonly windows: number;
+  readonly stepDays: number;
+  readonly series: readonly TrendWindowView[];
+}
+
+/** `GET /patient-profile/provenance-trend` 响应信封（与主读路径同源结构） */
+export interface PatientProfileTrendResponse {
+  readonly source: string;
+  readonly realDataSourceConnected: boolean;
+  readonly trend: TrendReport;
+}
+
+/** 趋势查询参数：服务端不补默认，四项必须显式给出 */
+export interface ProfileTrendQuery {
+  readonly patientRef: string;
+  readonly asOf: string;
+  readonly windows: number;
+  readonly stepDays: number;
+}
+
+/** 趋势端点（权限同 `patient_profile:read`；只读，无写动作） */
+export function getProfileProvenanceTrend(
+  query: ProfileTrendQuery,
+  signal?: AbortSignal,
+): Promise<PatientProfileTrendResponse> {
+  return get<PatientProfileTrendResponse>(
+    '/patient-profile/provenance-trend',
+    {
+      patientRef: query.patientRef,
+      asOf: query.asOf,
+      windows: query.windows,
+      stepDays: query.stepDays,
+    },
+    signal,
+  );
+}
+
+export type ProfileTrendLoadResult = { ok: true; payload: PatientProfileTrendResponse } | ProfileFailure;
+
+/** 趋势唯一加载入口：失败按画像同一套失败语义归类；调用方不得在失败时渲染假零。 */
+export async function loadProfileProvenanceTrend(
+  query: ProfileTrendQuery,
+  signal?: AbortSignal,
+): Promise<ProfileTrendLoadResult> {
+  try {
+    return { ok: true, payload: await getProfileProvenanceTrend(query, signal) };
+  } catch (err) {
+    return profileFailureFromError(err);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // S26-C1：错误语义映射（禁空对象兜底）
 // ---------------------------------------------------------------------------
 

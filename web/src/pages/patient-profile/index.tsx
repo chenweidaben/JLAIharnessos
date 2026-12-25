@@ -22,16 +22,20 @@ import { Alert, Button, Card, Input, Space, Typography } from 'antd';
 
 import {
   loadProfileFhirTransport,
+  loadProfileProvenanceTrend,
   loadProfileReadMetrics,
   loadProfileSourceDescriptor,
   type PatientProfileReadQuery,
   type ProfileMetricsLoadResult,
   type ProfileSourceLoadResult,
   type ProfileTransportLoadResult,
+  type ProfileTrendLoadResult,
+  type ProfileTrendQuery,
 } from '@/api/healthProfile';
 import HealthProfilePanel from '@/components/healthProfile/HealthProfilePanel';
 import ProfileReadHealthCard from '@/components/healthProfile/ProfileReadHealthCard';
 import ProfileSourceTransportCard from '@/components/healthProfile/ProfileSourceTransportCard';
+import ProvenanceTrendCard from '@/components/healthProfile/ProvenanceTrendCard';
 
 import {
   PATIENT_REF_RE,
@@ -42,6 +46,14 @@ import {
 } from './patientRefLink';
 
 const { Title, Text } = Typography;
+
+/**
+ * 趋势视图窗口计划（只读展示）。服务端不补默认，产品粒度口径待拍板
+ * （见 `docs/ops/health-profile-trend-20261223.md` §6）；本批先固定 3 窗 × 30 天上屏，
+ * 产品口径确认后再改由查询参数 / 服务端默认值给出。
+ */
+const TREND_VIEW_WINDOWS = 3;
+const TREND_VIEW_STEP_DAYS = 30;
 
 /** 查询参数非法原因码（其余深链原因码为链接层；此处仅用于选择告警壳与文案口径） */
 function isQueryInvalidReason(reason: PatientRefLinkReason): boolean {
@@ -68,6 +80,9 @@ export default function PatientProfilePage() {
   // S35-C1：数据源 descriptor 与传输可观测（同一次加载，页面不轮询、不重算）
   const [source, setSource] = useState<ProfileSourceLoadResult | null>(null);
   const [transport, setTransport] = useState<ProfileTransportLoadResult | null>(null);
+  // r81/S62 第 9 批 P2-B：来源可信度趋势时间轴（服务端逐窗，页面不轮询、不重算）
+  const [trend, setTrend] = useState<ProfileTrendLoadResult | null>(null);
+  const [trendLoading, setTrendLoading] = useState(true);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -93,6 +108,30 @@ export default function PatientProfilePage() {
 
   // 深链解析/校验（纯函数：不读时钟以外状态、不产生请求）
   const resolved = resolvePatientProfileLink({ param: routeRef ?? null, search: searchParams.toString() });
+
+  // 趋势时间轴：仅在患者引用合法时加载；asOf 沿用面板查询时点，缺省取当前时刻。
+  const trendAsOf = resolved.ok ? resolved.query.asOf : undefined;
+  const trendPatientRef = resolved.ok ? resolved.patientRef : undefined;
+  useEffect(() => {
+    if (!resolved.ok || trendPatientRef === undefined) return;
+    const ac = new AbortController();
+    let alive = true;
+    const trendQuery: ProfileTrendQuery = {
+      patientRef: trendPatientRef,
+      asOf: trendAsOf ?? new Date().toISOString(),
+      windows: TREND_VIEW_WINDOWS,
+      stepDays: TREND_VIEW_STEP_DAYS,
+    };
+    loadProfileProvenanceTrend(trendQuery, ac.signal).then((result) => {
+      if (!alive) return;
+      setTrend(result);
+      setTrendLoading(false);
+    });
+    return () => {
+      alive = false;
+      ac.abort();
+    };
+  }, [resolved.ok, trendPatientRef, trendAsOf]);
 
   if (resolved.ok === false && resolved.reason === 'PATIENT_REF_MISSING') {
     const submit = (): void => {
@@ -147,6 +186,7 @@ export default function PatientProfilePage() {
       </Space>
       <ProfileSourceTransportCard source={source} transport={transport} loading={source === null || transport === null} />
       <ProfileReadHealthCard result={metrics} loading={metricsLoading} />
+      <ProvenanceTrendCard result={trend} loading={trendLoading} />
       {resolved.ok === false ? (
         <Alert
           type="warning"
