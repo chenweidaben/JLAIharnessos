@@ -1,0 +1,36 @@
+{
+  "schema": "three-end-sha/v1",
+  "batch": "r81/S62-c10",
+  "host": "local-windows",
+  "repo": "D:\\jianlan-repos\\JLAIharnessos",
+  "branch": "consult-agent-m86",
+  "measurements": [
+    {
+      "measuredAt": "2026-12-25T06:08:26.503Z",
+      "localHead": "0dfb055d739dccbe86e269a76ab100efb593e3ee",
+      "origin": "0dfb055d739dccbe86e269a76ab100efb593e3ee",
+      "mirror": "0dfb055d739dccbe86e269a76ab100efb593e3ee",
+      "equal": true,
+      "note": "第 10 批代码+文档+门禁产物共 5 笔提交推送后的实测；推送区间 994f90ed..0dfb055d"
+    }
+  ],
+  "closureGate": {
+    "tier": "closure",
+    "verdict": "PENDING_IN_THIS_FILE",
+    "checkedAtHead": null,
+    "command": "bun run scripts/ci/gateClosureCheck.ts --summary=reports/gate-runs/gate-all-20261225-0554.json --tier=closure",
+    "note": "收口门禁在包含本文件的记账提交之后再跑，结论落在同批 docs 记账文档与终态交付里；本文件只记录推送后立即实测的三端 SHA 快照"
+  },
+  "note": "三端一致性以收口门禁的 ls-remote 复核为准（每次收口重算）；本文件是实测快照，其后的记账提交（仅 reports/**、docs/**）会推进 HEAD，不影响代码树与门禁结论。",
+  "raw": {
+    "origin": [
+      "** WARNING: connection is not using a post-quantum key exchange algorithm.",
+      "** This session may be vulnerable to \"store now, decrypt later\" attacks.",
+      "** The server may need to be upgraded. See https://openssh.com/pq.html",
+      "0dfb055d739dccbe86e269a76ab100efb593e3ee\trefs/heads/consult-agent-m86"
+    ],
+    "mirror": [
+      "0dfb055d739dccbe86e269a76ab100efb593e3ee\trefs/heads/consult-agent-m86"
+    ]
+  }
+}
