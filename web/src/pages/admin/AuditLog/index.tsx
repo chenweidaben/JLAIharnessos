@@ -25,6 +25,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -81,14 +82,7 @@ export default function AuditLogPage() {
       if (f.resourceType.trim()) q.set('resourceType', f.resourceType.trim());
       if (f.patientId.trim()) q.set('patientId', f.patientId.trim());
       const qs = q.toString();
-      const resp = await fetch(`/api/v1/admin/audit/logs${qs ? `?${qs}` : ''}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '审计日志加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as AuditLogResponse);
+      setData(await get<AuditLogResponse>(`/admin/audit/logs${qs ? `?${qs}` : ''}`));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);

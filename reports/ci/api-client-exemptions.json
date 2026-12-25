@@ -1,0 +1,28 @@
+{
+  "schema": "api-client-exemption@1",
+  "generatedAt": "2026-12-23T10:30:00.000Z",
+  "reasonCodes": ["BLOB_DOWNLOAD", "RAW_BODY_PASSTHROUGH"],
+  "exemptions": [
+    {
+      "file": "web/src/pages/admin/Backup/index.tsx",
+      "lineHint": 56,
+      "anchor": "const resp = await fetch('/api/v1/admin/backup/export');",
+      "reasonCode": "BLOB_DOWNLOAD",
+      "note": "响应为备份文件二进制（Blob），需读取 Content-Disposition 头取文件名；统一层固定按 JSON 信封解析且不暴露响应头，无法覆盖。"
+    },
+    {
+      "file": "web/src/pages/admin/Backup/index.tsx",
+      "lineHint": 87,
+      "anchor": "const resp = await fetch('/api/v1/admin/backup/import', {",
+      "reasonCode": "RAW_BODY_PASSTHROUGH",
+      "note": "后端按 c.rawBody 透传备份文件原始 JSON 文本解析；统一层固定 JSON.stringify 对象，会改变线上报文格式。"
+    },
+    {
+      "file": "web/src/pages/admin/Import/index.tsx",
+      "lineHint": 98,
+      "anchor": "const resp = await fetch('/api/v1/admin/import/patients', {",
+      "reasonCode": "RAW_BODY_PASSTHROUGH",
+      "note": "后端按 c.rawBody 透传导入文件原始 JSON 文本解析；统一层固定 JSON.stringify 对象，会改变线上报文格式。"
+    }
+  ]
+}

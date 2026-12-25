@@ -26,6 +26,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, relative } from 'node:path';
 
 import { evaluateFetchAbsoluteRatchet, loadFetchAbsoluteBaseline } from './fetchAbsoluteRatchet';
+import { checkApiClientExemptions } from './apiClientExemptionCheck';
 
 const REPO_ROOT = join(import.meta.dir, '..', '..');
 const WEB_SRC = join(REPO_ROOT, 'web', 'src');
@@ -423,7 +424,20 @@ function main(argv: readonly string[]): void {
     for (const p of verdict.problems) console.error(`[ratchet] ${p}`);
     ratchetFailed = !verdict.ok;
   }
-  process.exit(remaining === 0 && !ratchetFailed ? 0 : 1);
+
+  // 可判定豁免清单守门：保留点必须逐条登记（锚点指纹 + 理由码），清单外 raw fetch 判红。
+  // 与棘轮同属既有 codemod 门禁尾部，不新增门禁步骤（planned 仍为 35）。
+  let exemptFailed = false;
+  if (gate) {
+    const exempt = checkApiClientExemptions(REPO_ROOT);
+    for (const p of exempt.problems) console.error(`[exempt] ${p.code}: ${p.message}`);
+    console.log(
+      `[exempt] 清单 ${exempt.stats.listed} 条｜命中 ${exempt.stats.matched}｜漂移 ${exempt.stats.drift}｜` +
+        `${exempt.ok ? 'PASS' : 'FAIL'}`,
+    );
+    exemptFailed = !exempt.ok;
+  }
+  process.exit(remaining === 0 && !ratchetFailed && !exemptFailed ? 0 : 1);
 }
 
 if (import.meta.main) main(process.argv.slice(2));

@@ -27,6 +27,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -109,15 +110,7 @@ export default function DataQualityAdminPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const resp = await fetch(
-        `/api/v1/admin/data-quality/report?table=${table}&period=${period}`,
-      );
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '数据质量报告加载失败');
-        return;
-      }
-      setReport(json.data as QualityReportData);
+      setReport(await get<QualityReportData>(`/admin/data-quality/report?table=${table}&period=${period}`));
     } catch (e) {
       message.error(e instanceof Error ? e.message : '网络异常');
     } finally {

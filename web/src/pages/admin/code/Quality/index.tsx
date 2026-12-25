@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, Row, Spin, Table, Tag, Typography } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -117,14 +118,7 @@ export default function CodeQualityPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/code/quality');
-      const body = (await resp.json()) as { code: number; message?: string; data?: QualityView };
-      if (body.code !== 0) {
-        setError(body.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(body.data ?? null);
+      setData(await get<QualityView | null>('/admin/code/quality'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);

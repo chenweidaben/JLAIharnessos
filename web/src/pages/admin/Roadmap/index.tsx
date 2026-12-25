@@ -12,6 +12,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, List, Row, Space, Spin, Tag, Typography } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -100,14 +101,7 @@ export default function RoadmapPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/roadmap');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '路线图加载失败');
-        setData(null);
-      } else {
-        setData(json.data as RoadmapView);
-      }
+      setData(await get<RoadmapView>('/admin/roadmap'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络错误');
       setData(null);

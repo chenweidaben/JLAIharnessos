@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, Row, Spin, Table, Tag, Typography } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -133,14 +134,7 @@ export default function QualityGateV2Page() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/quality-gate/v2');
-      const body = (await resp.json()) as { code: number; message?: string; data?: QualityGateV2View };
-      if (body.code !== 0) {
-        setError(body.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(body.data ?? null);
+      setData(await get<QualityGateV2View | null>('/admin/quality-gate/v2'));
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);

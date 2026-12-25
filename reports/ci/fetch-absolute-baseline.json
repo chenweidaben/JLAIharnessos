@@ -1,7 +1,7 @@
 {
   "schema": "fetch-absolute-ratchet@1",
-  "baseline": 1722,
-  "updatedAt": "2026-12-23T07:55:00.000Z",
+  "baseline": 1695,
+  "updatedAt": "2026-12-23T10:33:27.598Z",
   "scope": "web/src 里 raw fetch 直连 /api/v1 的字面量个数（即 `legacyApiPrefixCodemod --gate` 打印的 absoluteFetchLiterals）；单调不增，只许降不许升",
   "evidence": {
     "measuredBy": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
@@ -22,6 +22,12 @@
       "value": 1722,
       "at": "2026-12-23",
       "note": "首批迁移 31 个 pages/admin 文件落到 @/api/client：raw fetch 减少 61 处（1783→1722，实测与台账自检同一读数）；另有 3 处按设计保留（文件下载 Blob / rawBody 透传），未计入下降"
+    },
+    {
+      "batch": "r81/S62 第 9 批",
+      "at": "2026-12-23",
+      "note": "第二批迁移 27 个 pages/admin 文件落到 @/api/client：raw fetch 减少 27 处（1722→1695，实测 legacyApiPrefixCodemod --gate 读数 1695 与基线同值）；补丁内 26 处落地后实测 1696，落地时补迁 AuditLog 1 处使实测=基线；Blob 下载 / rawBody 透传保留点升级为可判定豁免清单，未计入下降",
+      "value": 1695
     }
   ]
 }
