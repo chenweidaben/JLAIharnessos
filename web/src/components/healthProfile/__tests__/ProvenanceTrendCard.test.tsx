@@ -31,7 +31,10 @@ function presentWindow(over: Partial<TrendWindowView> = {}): TrendWindowView {
   };
 }
 
-function makeResponse(series: TrendWindowView[]): PatientProfileTrendResponse {
+function makeResponse(
+  series: TrendWindowView[],
+  trendOver: Partial<PatientProfileTrendResponse['trend']> = {},
+): PatientProfileTrendResponse {
   return {
     source: 'memory',
     realDataSourceConnected: false,
@@ -41,6 +44,7 @@ function makeResponse(series: TrendWindowView[]): PatientProfileTrendResponse {
       windows: series.length,
       stepDays: 30,
       series,
+      ...trendOver,
     },
   };
 }
@@ -112,6 +116,52 @@ describe('P2-B 趋势卡片', () => {
     expect(stripIsoInstant(block.textContent ?? '')).not.toMatch(/0/);
     expect(screen.queryByTestId('profile-trend-coverage')).toBeNull();
     expect(screen.queryByTestId('profile-trend-fields')).toBeNull();
+  });
+
+  it('混合序列：present / absent / degraded 同屏，顺序按服务端 series，两类反证各自成立', () => {
+    const present = presentWindow({ windowIndex: 0 });
+    const absent = presentWindow({
+      windowIndex: 1,
+      status: 'absent',
+      coverage: { present: 0, absent: 6, total: 6 },
+      fields: { declared: 24, present: 0, attributed: 0, unattributed: 0 },
+      trustLevel: null,
+      reasonCodes: ['NO_FIELDS'],
+    });
+    const degraded = presentWindow({
+      windowIndex: 2,
+      status: 'degraded',
+      coverage: null,
+      fields: null,
+      trustLevel: null,
+      reasonCodes: ['EVIDENCE_READ_DEGRADED'],
+      degradedReason: 'TIMEOUT',
+    });
+    renderCard({ ok: true, payload: makeResponse([present, absent, degraded]) });
+
+    const blocks = [
+      screen.getByTestId('profile-trend-window-0'),
+      screen.getByTestId('profile-trend-window-1'),
+      screen.getByTestId('profile-trend-window-2'),
+    ];
+    // 顺序即服务端序列顺序（前端不排序、不重排）
+    expect(blocks[0]).toHaveTextContent('有数据');
+    expect(blocks[1]).toHaveTextContent('无数据');
+    expect(blocks[2]).toHaveTextContent('降级：TIMEOUT');
+    // 两类反证在同一屏上各自成立：absent / degraded 块剥离时点后都没有 0 读数
+    expect(stripIsoInstant(blocks[1].textContent ?? '')).not.toMatch(/0/);
+    expect(stripIsoInstant(blocks[2].textContent ?? '')).not.toMatch(/0/);
+    // present 块仍带账本（证明不是整卡退化成占位）
+    expect(blocks[0]).toHaveTextContent('覆盖 6 / 6');
+  });
+
+  it('窗口参数以服务端为准：windows/stepDays 原样上屏，前端不写死默认粒度（待拍板项不落成常量）', () => {
+    const payload = makeResponse([presentWindow()], { windows: 7, stepDays: 7 });
+    renderCard({ ok: true, payload });
+
+    const card = screen.getByTestId('profile-provenance-trend');
+    expect(card).toHaveTextContent('窗口 7 · 步长 7 天');
+    expect(card).not.toHaveTextContent('窗口 3 · 步长 30 天');
   });
 
   it('请求失败：错误告警上屏，不渲染成功态窗口计数', () => {
