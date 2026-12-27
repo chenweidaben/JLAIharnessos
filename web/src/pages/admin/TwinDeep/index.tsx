@@ -34,6 +34,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -164,15 +165,9 @@ export default function TwinDeepPage() {
       qs.set('scenario', opts?.sc ?? scenario);
       qs.set('period', opts?.pe ?? period);
       if (opts?.f && opts?.t) { qs.set('from', opts.f); qs.set('to', opts.t); }
-      const resp = await fetch(`/api/v1/admin/digital-twin/multi?${qs.toString()}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '拉取数字孪生多建筑数据失败');
-        return;
-      }
-      setData(json.data as MultiData);
+      setData(await get<MultiData>(`/admin/digital-twin/multi?${qs.toString()}`));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '拉取数字孪生多建筑数据失败');
     } finally {
       setLoading(false);
     }

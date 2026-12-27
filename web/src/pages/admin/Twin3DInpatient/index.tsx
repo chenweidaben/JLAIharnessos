@@ -30,6 +30,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -202,16 +203,9 @@ export default function Twin3DInpatientPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/digital-twin/v2/inpatient');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载住院 3D 数字孪生失败');
-        setTwin(null);
-        return;
-      }
-      setTwin(json.data as InpatientTwin);
+      setTwin(await get<InpatientTwin>('/admin/digital-twin/v2/inpatient'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '加载住院 3D 数字孪生失败');
       setTwin(null);
     } finally {
       setLoading(false);
@@ -220,11 +214,11 @@ export default function Twin3DInpatientPage() {
 
   const loadFlow = useCallback(async (sc: 'normal' | 'busy' | 'surge') => {
     try {
-      const resp = await fetch(
-        `/api/v1/admin/digital-twin/v2/inpatient?action=flow&scenario=${encodeURIComponent(sc)}`,
+      setFlow(
+        await get<InpatientFlowResult>(
+          `/admin/digital-twin/v2/inpatient?action=flow&scenario=${encodeURIComponent(sc)}`,
+        ),
       );
-      const json = await resp.json();
-      if (json.code === 0) setFlow(json.data as InpatientFlowResult);
     } catch {
       /* 仿真面板失败不阻断主视图 */
     }

@@ -25,6 +25,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from '@/api/client';
 import ReactECharts from 'echarts-for-react';
 
 const { Content } = Layout;
@@ -73,16 +74,9 @@ export default function SelfLearningMonitorPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/self-learning/log?days=30');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as LogResponse);
+      setData(await get<LogResponse>('/admin/self-learning/log?days=30'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '加载失败');
       setData(null);
     } finally {
       setLoading(false);

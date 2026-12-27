@@ -84,6 +84,8 @@
 
 处置建议（**待拍板，本批不代答**）：是否修正 ignore 规则（如 `logs/` 改为根锚定或加 `!src/pages/admin/Logs/`）并把该页正式入库，或确认其为废弃页后删除。两者都会改变门禁扫描面与仓库文件集，不宜由巡检单方面决定。
 
+**第 11 批（2026-12-27）补记：** 该页状态登记为「**存在（工作树有）但未入库、无路由引用**」，处置仍未拍板；同时新增守卫用例 `web/src/pages/admin/__tests__/logsPageIsolation.test.ts`（3 断言），一旦有人给它挂路由（含 `lazy import`、相对路径、`import.meta.glob`）即判红，防止「本机能跑、其他克隆 404」。详见 `docs/ops/api-layer-consolidation-batch4-20261227.md` §7。
+
 ## 6. 与基线/豁免清单的关系
 
 - `reports/ci/fetch-absolute-baseline.json`：`baseline` 1695 → **1666**，`updatedAt` 2026-12-25，`history` 追加第 10 批条目，`evidence.batch3MigrationDoc` 指向本文。

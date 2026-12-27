@@ -14,6 +14,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, List, Row, Space, Spin, Tag, Typography } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -105,16 +106,9 @@ export default function RoadmapV5Page() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/roadmap/v5');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || 'v5.0 路线图加载失败');
-        setData(null);
-      } else {
-        setData(json.data as RoadmapV5View);
-      }
+      setData(await get<RoadmapV5View>('/admin/roadmap/v5'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络错误');
+      setError(e instanceof Error ? e.message : 'v5.0 路线图加载失败');
       setData(null);
     } finally {
       setLoading(false);

@@ -28,6 +28,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -113,16 +114,9 @@ export default function QueryOptimizationsPage() {
       const params = new URLSearchParams();
       params.set('thresholdMs', String(thresholdMs));
       if (sql.trim()) params.set('sql', sql.trim());
-      const resp = await fetch(`/api/v1/admin/test/performance/optimizations?${params.toString()}`);
-      const body = await resp.json();
-      if (body.code !== 0) {
-        setError(body.message || '优化分析失败');
-        setData(null);
-        return;
-      }
-      setData(body.data as QueryOptimizationsData);
+      setData(await get<QueryOptimizationsData>(`/admin/test/performance/optimizations?${params.toString()}`));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '优化分析失败');
       setData(null);
     } finally {
       setLoading(false);

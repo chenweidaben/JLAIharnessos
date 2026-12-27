@@ -34,6 +34,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -140,15 +141,9 @@ export default function PharmacyDeepPage() {
         if (aeAllergy.trim()) qs.set('allergies', aeAllergy.trim());
         if (aeSymptoms.trim()) qs.set('symptoms', aeSymptoms.trim());
       }
-      const resp = await fetch(`/api/v1/pharmacy/smart?${qs.toString()}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '拉取智能药房数据失败');
-        return;
-      }
-      setData(json.data as SmartData);
+      setData(await get<SmartData>(`/pharmacy/smart?${qs.toString()}`));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '拉取智能药房数据失败');
     } finally {
       setLoading(false);
     }

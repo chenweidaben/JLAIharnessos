@@ -30,6 +30,8 @@ import {
 } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 
+import { get, post } from '@/api/client';
+
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
 
@@ -101,22 +103,16 @@ export default function DataMartListPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/data-mart');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        return;
-      }
-      const list = (json.data?.marts ?? []) as DataMart[];
+      const payload = await get<{ marts?: DataMart[] }>('/admin/data-mart');
+      const list = payload?.marts ?? [];
       setMarts(list);
       // 并行拉取每个集市的数据预览
       const previews: Record<string, DataMartPreviewRow[]> = {};
       await Promise.all(
         list.map(async (m) => {
           try {
-            const r = await fetch(`/api/v1/admin/data-mart/${m.martName}`);
-            const j = await r.json();
-            if (j.code === 0 && j.data) previews[m.martName] = (j.data as DataMartDetail).preview;
+            const detail = await get<DataMartDetail>(`/admin/data-mart/${m.martName}`);
+            if (detail) previews[m.martName] = detail.preview;
           } catch {
             /* 单个预览失败不阻断列表 */
           }
@@ -124,7 +120,7 @@ export default function DataMartListPage() {
       );
       setPreviewMap(previews);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '加载失败');
     } finally {
       setLoading(false);
     }
@@ -138,13 +134,10 @@ export default function DataMartListPage() {
   const refreshOne = async (martName: string) => {
     setRefreshing(martName);
     try {
-      const resp = await fetch(`/api/v1/admin/data-mart/${martName}/refresh`, { method: 'POST' });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '刷新失败');
-        return;
-      }
-      const mart = json.data?.mart as DataMartDetail | undefined;
+      // 写动作也走统一客户端：由它补 Bearer + X-CSRF-Token 双重提交头并解信封。
+      // 原 raw fetch 未带鉴权头与 CSRF 头，与 BFF 的写路径要求不一致（属本次修正，见第 11 批迁移台账）。
+      const payload = await post<{ mart?: DataMartDetail }>(`/admin/data-mart/${martName}/refresh`);
+      const mart = payload?.mart;
       if (mart) {
         setMarts((prev) => prev.map((m) => (m.martName === mart.martName ? mart : m)));
         if (Array.isArray(mart.preview)) {

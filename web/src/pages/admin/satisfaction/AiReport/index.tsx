@@ -17,6 +17,7 @@ import {
   Alert, Button, Card, Col, Layout, Progress, Row, Spin, Statistic, Table, Tag, Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -89,16 +90,9 @@ export default function SatisfactionAiReportPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/satisfaction/ai-report');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as AiReportView);
+      setData(await get<AiReportView>('/admin/satisfaction/ai-report'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '加载失败');
       setData(null);
     } finally {
       setLoading(false);

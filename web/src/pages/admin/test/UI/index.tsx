@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, Layout, Row, Spin, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -174,17 +175,14 @@ export default function UIConsistencyPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/ui-consistency');
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const json = await resp.json();
-      if (json.code !== 0) throw new Error(json.message || '加载失败');
-      setIssues((json.data?.issues as Issue[]) ?? []);
+      const body = await get<{ issues?: Issue[] }>('/admin/ui-consistency');
+      setIssues(body?.issues ?? []);
       setUsingBaseline(false);
     } catch (e) {
       // BFF 巡检端点未上线时，回退到内置基线，保证页面可演示
       setIssues(BASELINE_ISSUES);
       setUsingBaseline(true);
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '加载失败');
     } finally {
       setLoading(false);
     }

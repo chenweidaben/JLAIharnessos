@@ -26,6 +26,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { get } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -120,14 +121,7 @@ export default function DataMartDeepPage() {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/data-mart/catalog');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '资产目录加载失败');
-        setCatalog(null);
-        return;
-      }
-      const data = json.data as DataAssetCatalog;
+      const data = await get<DataAssetCatalog>('/admin/data-mart/catalog');
       setCatalog(data);
       const first = data.tables[0];
       if (first) {
@@ -136,7 +130,7 @@ export default function DataMartDeepPage() {
         void loadLineage(fq);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '网络异常');
+      setError(e instanceof Error ? e.message : '资产目录加载失败');
       setCatalog(null);
     } finally {
       setLoading(false);
@@ -146,13 +140,7 @@ export default function DataMartDeepPage() {
   const loadLineage = async (table: string) => {
     setLineageLoading(true);
     try {
-      const resp = await fetch(`/api/v1/admin/data-mart/lineage?table=${encodeURIComponent(table)}`);
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setLineage(null);
-        return;
-      }
-      setLineage(json.data as DataLineage);
+      setLineage(await get<DataLineage>(`/admin/data-mart/lineage?table=${encodeURIComponent(table)}`));
     } catch {
       setLineage(null);
     } finally {
