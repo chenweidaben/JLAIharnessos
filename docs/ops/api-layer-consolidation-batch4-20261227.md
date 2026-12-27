@@ -11,6 +11,22 @@
 | web tsc | `node ..\node_modules\typescript\bin\tsc --noEmit` → **exit 0** |
 | 残留（保留点） | `pages/admin` 内仍有 **6** 处直连字面量：Backup 2、Import 1、Migrations 2、reports/Export 1（见 §4） |
 
+### 1.1 「35 文件 / 39 调用点」的产出命令（口径唯一来源）
+
+这两个数**不再手写**，由下面两条命令产出，可随时复跑复核：
+
+```powershell
+# ① 文件数：fc2e0966 改动的 web/src 文件共 36 行，其中 1 个是本批带来的测试文件
+#    web/src/pages/admin/__tests__/logsPageIsolation.test.ts，故迁移文件数 = 35
+git show fc2e0966 --name-only --pretty=format: | Select-String '^web/src/'
+
+# ② 调用点数：本次提交删除的含 fetch( 的行共 39 条，新增 0 条
+git show fc2e0966 --unified=0 --pretty=format: -- 'web/src/**' | Select-String '^-' | Select-String 'fetch\(' | Measure-Object
+```
+
+棘轮只降 **38** 而不是 39，是因为其中 1 条是变量式 `fetch(url)`（`Twin3DInpatient`），不匹配棘轮的「字面量」正则；该差异在基线与闸门读数是同一口径，不构成矛盾。第 11 批的基线 note 与简报曾出现「34 文件 / 38 调用点」的写法，已在第 12 批按上述命令统一更正为 **35 / 39**（棘轮差额 -38 不变）。
+
+
 可复现命令（cwd = `D:\jianlan-repos\JLAIharnessos`）：
 
 ```powershell

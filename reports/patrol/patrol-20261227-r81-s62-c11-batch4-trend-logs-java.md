@@ -15,7 +15,7 @@
 
 逐文件清单、相对路径与泛型、5 条行为差异、保留点原因、`dataMart/List` 写动作修正专节全部在 `docs/ops/api-layer-consolidation-batch4-20261227.md`，此处只写结论与判据：
 
-- **规模**：35 个文件（均在 `web/src/pages/admin`，全部受版本管理）、39 个调用点，其中 38 处是棘轮可识别的字面量/模板串、1 处是变量式调用（不计入棘轮）。分四组并行迁移后由本人统一收口。
+- **规模**：35 个文件（均在 `web/src/pages/admin`，全部受版本管理）、39 个调用点，其中 38 处是棘轮可识别的字面量/模板串、1 处是变量式调用（不计入棘轮）。分四组并行迁移后由本人统一收口。**这两个数由 `git show fc2e0966 --name-only --pretty=format: | Select-String '^web/src/'`（36 行含 1 个新增测试文件 → 35）与 `git show fc2e0966 --unified=0 --pretty=format: -- 'web/src/**' | Select-String '^-' | Select-String 'fetch\(' | Measure-Object`（39 条删除行、新增 0）产出，第 12 批复核后统一口径，此前的「34 文件 / 38 调用点」写法已作废**。
 - **棘轮读数**：`bun run scripts/ci/legacyApiPrefixCodemod.ts --gate` → `fetch 绝对路径=1628`，基线同步下调到 1628、**差额 0**、`PASS`；豁免清单 3 条 / 命中 3 / 漂移 0。基线文件 `reports/ci/fetch-absolute-baseline.json` 的 `history` 追加本批条目、`evidence.batch4MigrationDoc` 指向本批台账。
 - **web tsc**：`node ..\node_modules\typescript\bin\tsc --noEmit` → exit 0。
 - **保留点（6 处，逐条写了原因，不做半迁移）**：`Backup` 2（Blob 导出 + rawBody 导入，已豁免）、`Import` 1（rawBody，已豁免）、`Migrations` 2（POST 触发迁移执行 + 状态读取）、`reports/Export` 1（Blob + 响应头计数用于下载）。

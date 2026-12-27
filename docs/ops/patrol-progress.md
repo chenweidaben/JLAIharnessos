@@ -36,3 +36,14 @@
 - 上一批：runbook 里写了缺 `-U` 的客户端命令 → `gate-15` 判红。
 - 本批：**复述**这件事时又把那条命令字面量写回台账 → `gate-15` 再判红，并连带 `unit-full` 两条真仓扫面用例失败（扫描面 3406 文件）。
 - 结论：文档里描述这类事故时，**不要写出可被扫描器识别的命令字面量**，用「一条缺 `-U` 的客户端命令」这类表述；门禁与断言不动。
+
+## 计数口径（第 12 批起强制：不许手写）
+
+- 迁移文件数 / 调用点数 / 用例数一律由命令产出，并在台账或简报里**同时写下那条命令**；手写数字按不可回溯处理。
+- 第 11 批的 35 文件 / 39 调用点由以下命令产出（此前基线 note 与简报里的「34 文件 / 38 调用点」已按此更正，棘轮差额 -38 不变）：
+  - 文件数：git show fc2e0966 --name-only --pretty=format: | Select-String '^web/src/' → 36 行，其中 1 个是本批新增测试文件，故迁移文件 = 35。
+  - 调用点数：git show fc2e0966 --unified=0 --pretty=format: -- 'web/src/**' | Select-String '^-' | Select-String 'fetch\(' | Measure-Object → 39 条删除行（新增 0 条）；其中 1 条是变量式 etch(url)，不被棘轮计数，所以棘轮只降 38。
+- 第 12 批起，凡在文档里复述命令，一律用占位符（<host> / <user> / <db>），不写可被第 15 条门禁识别的命令字面量；该自检已写入 docs/ops/patrol-brief-template.md 写作纪律第 6 条。
+## 第 12 批（进行中 → 收口后改）
+
+开工 2026-12-27 17:0x。六项：① 迁移计数口径修复（35/39 带命令）；② 统一请求层补 blob/流式/rawBody 能力并收掉 Migrations、eports/Export、Backup、Import 共 6 处直连（棘轮 1628→1622、豁免清单 3→0）；③ 写动作：POST /migrate/run 支持 dryRun、写按钮受 ADMIN_WRITE_ACTIONS_ENABLED 回退、导出页补只读口径块；④ dataMart 刷新运行态取证（loopback 真 HTTP 逐 header + jsdom DOM 更新，脚本内 UI 步记 NOT_EXECUTED）；⑤ 趋势历史子页默认关闭开关；⑥ 命令字面量占位符与模板自检。计数口径与占位符规则见本文件末节。
