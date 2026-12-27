@@ -13,7 +13,9 @@
  *  - auth: true + requirePermissionCode('system:migrations:run')；
  *  - 顺序执行所有 pending 迁移，逐个 try/catch 收集结果；
  *  - 单个失败不中断后续迁移，失败原因写入进程内登记，供下次 GET 展示；
- *  - 无 pending 时直接返回空结果与当前汇总，不触发任何 DB 写入。
+ *  - 无 pending 时直接返回空结果与当前汇总，不触发任何 DB 写入；
+ *  - body `{ dryRun?: boolean }`：`dryRun=true` 为演练模式，只装配待执行清单并回传，
+ *    不调用迁移执行器、不登记失败、不写迁移记录表；`dryRun` 缺省 false，保持既有执行行为。
  *
  * 生产安全加固：
  *  - 不返回 SQL 正文、不返回数据库连接串；
@@ -177,8 +179,28 @@ export const adminMigrationsRoutes: RouteDef[] = [
       const denied = requirePermissionCode(c, 'system:migrations:run');
       if (denied) return denied;
       try {
+        // body 解析容错：缺体 / 非 JSON 时按空对象处理，dryRun 缺省 false（保持既有行为）
+        const parsedBody = await c.body<{ dryRun?: boolean }>().catch(() => null);
+        const dryRun = parsedBody?.dryRun === true;
+
         const { list, summary: before } = await buildMigrationDescriptors();
         const pending = list.filter((m) => m.status === 'pending' || m.status === 'failed');
+
+        // 演练（dry-run）：只装配待执行清单并回传；不调用执行器、不登记失败、不写迁移记录表
+        if (dryRun) {
+          const planned = pending.map((m) => ({ version: m.version, filename: m.filename }));
+          return json(
+            ok({
+              dryRun: true,
+              planned,
+              summary: before,
+              message:
+                planned.length > 0
+                  ? `演练：共 ${planned.length} 个迁移待执行，未对数据库做任何写入。`
+                  : '演练：当前没有待执行的迁移。',
+            }),
+          );
+        }
 
         if (pending.length === 0) {
           return json(
