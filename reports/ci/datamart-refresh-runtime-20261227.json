@@ -1,0 +1,145 @@
+{
+  "schema": "datamart-refresh-runtime@1",
+  "generatedAt": "2026-12-27T09:55:40.275Z",
+  "command": "bun run scripts/ci/dataMartRefreshRuntimeCheck.ts",
+  "exitCode": 0,
+  "environment": {
+    "runner": "bun",
+    "node": "v22.6.0",
+    "platform": "win32",
+    "cwd": "D:\\jianlan-repos\\JLAIharnessos"
+  },
+  "target": {
+    "page": "web/src/pages/admin/dataMart/List/index.tsx",
+    "handler": "refreshOne",
+    "apiPath": "/admin/data-mart/:name/refresh"
+  },
+  "bff": {
+    "kind": "loopback-mock",
+    "listen": "127.0.0.1:53428"
+  },
+  "isolation": {
+    "connectedHospitalDb": false,
+    "connectedRealBffProd": false,
+    "note": "仅 127.0.0.1 自模拟 BFF；未连院内库、未连真实 BFF 生产端口。"
+  },
+  "seedSources": {
+    "tokenSource": "localStorage 键 jianlan:auth_tokens（经 web/src/utils/storage + auth）",
+    "csrfSource": "document.cookie 的 csrf-token（经 web/src/utils/cookie）"
+  },
+  "assertions": [
+    {
+      "id": "seed_readback_auth",
+      "name": "token 经真实 tokenStorage（localStorage）读取一致",
+      "status": "PASS",
+      "expected": "test-access-token-jlan-001",
+      "actual": "test-access-token-jlan-001"
+    },
+    {
+      "id": "seed_readback_csrf",
+      "name": "CSRF 经真实 getCsrfToken（document.cookie）读取一致（双提交来源）",
+      "status": "PASS",
+      "expected": "csrf-token-jlan-7f3a9c",
+      "actual": "csrf-token-jlan-7f3a9c"
+    },
+    {
+      "id": "list_old_rowcount",
+      "name": "列表路由返回刷新前旧 rowCount 基线",
+      "status": "PASS",
+      "expected": "12034",
+      "actual": "12034"
+    },
+    {
+      "id": "refresh_method_post",
+      "name": "刷新请求方法为 POST",
+      "status": "PASS",
+      "expected": "POST",
+      "actual": "POST"
+    },
+    {
+      "id": "refresh_path_correct",
+      "name": "刷新请求路径为 /api/v1/admin/data-mart/:name/refresh",
+      "status": "PASS",
+      "expected": "/api/v1/admin/data-mart/opd_daily/refresh",
+      "actual": "/api/v1/admin/data-mart/opd_daily/refresh"
+    },
+    {
+      "id": "refresh_authorization_bearer",
+      "name": "Authorization 头为 Bearer <token>（token 来自 localStorage 真实读取）",
+      "status": "PASS",
+      "expected": "Bearer test-access-token-jlan-001",
+      "actual": "Bearer test-access-token-jlan-001"
+    },
+    {
+      "id": "refresh_csrf_double_submit",
+      "name": "X-CSRF-Token 头与 document.cookie 中的 csrf-token 双提交一致",
+      "status": "PASS",
+      "expected": "csrf-token-jlan-7f3a9c",
+      "actual": "csrf-token-jlan-7f3a9c",
+      "detail": "头值来自 client 真实调用 getCsrfToken()，脚本未直接注入该头。"
+    },
+    {
+      "id": "refresh_content_type_json",
+      "name": "Content-Type 为 application/json",
+      "status": "PASS",
+      "expected": "application/json",
+      "actual": "application/json"
+    },
+    {
+      "id": "refresh_response_rowcount_updated",
+      "name": "200 信封解包后返回 mart 的 rowCount 由旧值更新为新值",
+      "status": "PASS",
+      "expected": "旧 12034 → 新 15877",
+      "actual": "15877"
+    },
+    {
+      "id": "source_import_unified_client",
+      "name": "页面从统一层 @/api/client 引入 post（不再裸 fetch）",
+      "status": "PASS",
+      "expected": "import { get, post } from '@/api/client'",
+      "actual": "import 语句存在"
+    },
+    {
+      "id": "source_refresh_call_path",
+      "name": "refreshOne 以 /admin/data-mart/:name/refresh 调用统一层 post",
+      "status": "PASS",
+      "expected": "post<...>(`/admin/data-mart/${martName}/refresh`)",
+      "actual": "调用点存在"
+    },
+    {
+      "id": "source_write_back_row",
+      "name": "刷新成功后按返回 mart 回写该行 rowCount/lastRefreshed",
+      "status": "PASS",
+      "expected": "setMarts 按 martName 映射回写服务端返回 mart",
+      "actual": "回写锚点存在"
+    },
+    {
+      "id": "source_no_raw_fetch",
+      "name": "页面刷新路径不存在裸 fetch 直连",
+      "status": "PASS",
+      "expected": "无 fetch( 调用",
+      "actual": "未发现裸 fetch("
+    },
+    {
+      "id": "ui_rowcount_update",
+      "name": "UI 层 rowCount 旧值 → 新值渲染更新（antd 组件挂载后）",
+      "status": "NOT_EXECUTED",
+      "expected": "表格渲染 12034 → 15877",
+      "actual": "NOT_EXECUTED",
+      "detail": "见 degradations[ui_rowcount_update]；独立进程无浏览器/React 渲染环境。"
+    }
+  ],
+  "degradations": [
+    {
+      "id": "ui_rowcount_update",
+      "reason": "独立 Bun/Node 进程无 React/antd 渲染环境，页面组件树无法挂载；“表格行内 rowCount 由旧值刷新为新值”的 UI 更新无法在本脚本内观察。",
+      "coveredBy": "web/src/pages/admin/dataMart/List/__tests__/refreshRuntime.test.tsx（vitest + jsdom + RTL，真实 HTTP 到 loopback，渲染真实页面并点击「刷新」按钮断言 DOM 更新）"
+    }
+  ],
+  "summary": {
+    "total": 14,
+    "passed": 13,
+    "failed": 0,
+    "notExecuted": 1
+  }
+}
