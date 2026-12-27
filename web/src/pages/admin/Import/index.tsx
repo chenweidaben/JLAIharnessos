@@ -25,7 +25,7 @@ import {
   message,
 } from 'antd';
 import type { UploadFile } from 'antd';
-import { get } from '@/api/client';
+import { get, postRaw } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -94,18 +94,12 @@ export default function ImportPage() {
     setResult(null);
     try {
       const text = await file.text();
-      // 保留直连：后端按 c.rawBody 透传导入文件原始 JSON 文本解析；统一层固定 JSON.stringify 对象，会改变线上报文格式
-      const resp = await fetch('/api/v1/admin/import/patients', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: text,
+      // postRaw：导入文件原始 JSON 文本按 rawBody 原样透传，不被 JSON.stringify 改写
+      const data = await postRaw<ImportResultView>('/admin/import/patients', text, {
+        contentType: 'application/json',
       });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        throw new Error(json.message || '导入校验失败');
-      }
-      setResult(json.data as ImportResultView);
-      const c = (json.data as ImportResultView).counts;
+      setResult(data);
+      const c = data.counts;
       message.success(
         `导入受理完成：患者 ${c.patients} / 就诊 ${c.visits} / 处方 ${c.prescriptions}，拒收 ${c.rejectedRows} 行`,
       );

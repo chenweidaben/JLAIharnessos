@@ -24,6 +24,7 @@ import {
   message,
 } from 'antd';
 import type { UploadFile } from 'antd';
+import { getFile, postRaw } from '@/api/client';
 
 const { Content } = Layout;
 const { Title, Paragraph, Text } = Typography;
@@ -52,17 +53,11 @@ export default function BackupPage() {
     setBusy(true);
     setError('');
     try {
-      // 保留直连：响应为备份文件二进制（Blob），需读取 Content-Disposition 头取文件名；统一层固定按 JSON 信封解析且不暴露响应头，无法覆盖
-      const resp = await fetch('/api/v1/admin/backup/export');
-      if (!resp.ok) {
-        throw new Error(`导出失败（HTTP ${resp.status}）`);
-      }
-      // 从 Content-Disposition 取文件名，回退默认名
-      const cd = resp.headers.get('content-disposition') ?? '';
-      const match = /filename="?([^"]+)"?/.exec(cd);
-      const filename = match?.[1] ?? `jlmedaios-backup-${Date.now()}.json`;
-      const blob = await resp.blob();
-      const url = URL.createObjectURL(blob);
+      // 统一层 getFile：返回二进制 Blob、状态码与响应头，文件名由 Content-Disposition 解析
+      const res = await getFile('/admin/backup/export');
+      // 文件名缺省回退原有默认名
+      const filename = res.filename ?? `jlmedaios-backup-${Date.now()}.json`;
+      const url = URL.createObjectURL(res.blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
@@ -83,17 +78,11 @@ export default function BackupPage() {
     setPreview(null);
     try {
       const text = await file.text();
-      // 保留直连：后端按 c.rawBody 透传备份文件原始 JSON 文本解析；统一层固定 JSON.stringify 对象，会改变线上报文格式
-      const resp = await fetch('/api/v1/admin/backup/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: text,
+      // postRaw：备份文件原始 JSON 文本按 rawBody 原样透传，不被 JSON.stringify 改写
+      const data = await postRaw<RestorePreview>('/admin/backup/import', text, {
+        contentType: 'application/json',
       });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        throw new Error(json.message || '备份文件校验失败');
-      }
-      setPreview(json.data as RestorePreview);
+      setPreview(data);
       message.success('备份文件校验通过，已生成恢复清单');
     } catch (e) {
       setError(e instanceof Error ? e.message : '导入失败');

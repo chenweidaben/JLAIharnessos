@@ -1,16 +1,17 @@
 /**
  * 健澜科技 jlmedaios - M138-D 报表中心 · 数据报表导出页（仅 admin）
  *
- * 选择报表类型 / 导出格式 / 筛选条件后，直接从
- *   GET /api/v1/admin/reports/export?type=xxx&format=csv
- * 下载文件（CSV 或 Excel）。大数据量按页导出（page/pageSize），不一次性拉全量。
+ * 选择报表类型 / 导出格式 / 筛选条件后，通过统一请求层 getFile 下载文件
+ * （CSV 或 Excel）。路径只写资源段（/admin/reports/export），版本前缀由
+ * 统一请求层 base 拼接；query 经 options.query 传递，不在页面层拼字符串。
+ * 大数据量按页导出（page/pageSize），不一次性拉全量。
  *
  * 报表类型：门诊日报 / 住院日报 / 处方统计 / 质控月报。
  * 视觉：深海蓝 VI（#0a2540 → #123a5e 渐变头部）。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Button,
@@ -21,10 +22,14 @@ import {
   Radio,
   Row,
   Select,
+  Spin,
   Statistic,
   Typography,
 } from 'antd';
 import { DownloadOutlined } from '@ant-design/icons';
+
+import { get, getFile } from '@/api/client';
+import { downloadBlob } from '@/utils/download';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -55,6 +60,17 @@ const DEPARTMENT_OPTIONS = [
   '神经内科',
 ];
 
+/** 报表口径（只读）元数据：与 BFF GET /admin/reports/export/meta 出参对齐 */
+interface ReportOptionMeta {
+  value: string;
+  label: string;
+}
+
+interface ExportReportMeta {
+  reportTypes: ReportOptionMeta[];
+  formats: ReportOptionMeta[];
+}
+
 export default function ReportExportPage() {
   const [reportType, setReportType] = useState<string>('opd_daily');
   const [format, setFormat] = useState<'csv' | 'excel'>('csv');
@@ -65,53 +81,53 @@ export default function ReportExportPage() {
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState('');
 
+  /** 报表口径（只读）：meta 加载态 / 数据 / 失败文案 */
+  const [metaLoading, setMetaLoading] = useState(true);
+  const [meta, setMeta] = useState<ExportReportMeta | null>(null);
+  const [metaError, setMetaError] = useState('');
+
   const selected = useMemo(
     () => REPORT_OPTIONS.find((o) => o.value === reportType),
     [reportType],
   );
 
-  /** 拼接导出 URL 并触发浏览器下载（直接访问 BFF，带登录态 Cookie） */
+  /** 挂载时拉取只读口径；失败仅提示，不阻塞导出操作 */
+  useEffect(() => {
+    let alive = true;
+    setMetaLoading(true);
+    setMetaError('');
+    get<ExportReportMeta>('/admin/reports/export/meta')
+      .then((data) => {
+        if (alive) setMeta(data);
+      })
+      .catch((e: unknown) => {
+        if (alive) setMetaError(e instanceof Error ? e.message : '报表口径加载失败');
+      })
+      .finally(() => {
+        if (alive) setMetaLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /** 统一层 getFile 下载：非 2xx 由统一层抛 ApiError（message 取服务端信封），页面只展示 notice */
   const handleExport = async () => {
     setExporting(true);
     setNotice('');
     try {
-      const params = new URLSearchParams({
+      const res = await getFile('/admin/reports/export', {
         type: reportType,
         format,
-        pageSize: String(pageSize),
+        pageSize,
+        startDate,
+        endDate,
+        department: department || undefined,
       });
-      if (startDate) params.set('startDate', startDate);
-      if (endDate) params.set('endDate', endDate);
-      if (department) params.set('department', department);
-
-      const resp = await fetch(`/api/v1/admin/reports/export?${params.toString()}`);
-      const rowCount = resp.headers.get('X-Report-Row-Count');
-      const totalRows = resp.headers.get('X-Report-Total-Rows');
-      if (!resp.ok) {
-        // 非文件响应时尝试解析 JSON 信封错误
-        let msg = `导出失败（HTTP ${resp.status}）`;
-        try {
-          const j = await resp.json();
-          if (j?.message) msg = j.message;
-        } catch {
-          /* 忽略非 JSON 错误体 */
-        }
-        setNotice(msg);
-        return;
-      }
-      // 取 blob 触发下载，避免地址栏跳转
-      const blob = await resp.blob();
-      const cd = resp.headers.get('Content-Disposition') ?? '';
-      const m = /filename="([^"]+)"/.exec(cd);
-      const filename = m?.[1] ?? `${reportType}.${format === 'csv' ? 'csv' : 'xls'}`;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      const rowCount = res.headers.get('X-Report-Row-Count');
+      const totalRows = res.headers.get('X-Report-Total-Rows');
+      const filename = res.filename ?? `${reportType}.${format === 'csv' ? 'csv' : 'xls'}`;
+      downloadBlob(res.blob, filename);
       setNotice(
         `已导出 ${selected?.label ?? reportType}：本页 ${rowCount ?? '?'} 行，符合条件共 ${totalRows ?? '?'} 行。`,
       );
@@ -140,6 +156,30 @@ export default function ReportExportPage() {
       </div>
 
       <Content style={{ padding: 24, maxWidth: 1080, margin: '0 auto' }}>
+        {/* 报表口径（只读）：来自服务端 meta，前端不可改；失败仅提示，不阻塞导出 */}
+        <Card title="报表口径（只读）" size="small" style={{ marginBottom: 16 }} data-testid="report-export-meta">
+          {metaLoading ? (
+            <Spin size="small" />
+          ) : metaError ? (
+            <Alert type="warning" showIcon message={`报表口径加载失败：${metaError}`} />
+          ) : (
+            <Row gutter={[16, 8]}>
+              <Col span={12}>
+                <Paragraph type="secondary" style={{ marginBottom: 4 }}>支持报表类型</Paragraph>
+                <Paragraph style={{ marginBottom: 0 }}>
+                  {(meta?.reportTypes ?? []).map((r) => r.label).join('、') || '—'}
+                </Paragraph>
+              </Col>
+              <Col span={12}>
+                <Paragraph type="secondary" style={{ marginBottom: 4 }}>导出格式</Paragraph>
+                <Paragraph style={{ marginBottom: 0 }}>
+                  {(meta?.formats ?? []).map((f) => f.label).join('、') || '—'}
+                </Paragraph>
+              </Col>
+            </Row>
+          )}
+        </Card>
+
         <Card title="导出条件" style={{ marginBottom: 16 }}>
           <Row gutter={[16, 16]}>
             <Col span={12}>

@@ -3,7 +3,9 @@
  *
  * 【运维工具】
  * 展示迁移总数 / 已执行 / 待执行 / 失败数、最近执行 10 条、失败明细，
- * 并提供「执行待执行迁移」按钮触发 POST /api/v1/admin/migrate/run。
+ * 并提供两类动作：
+ *  - 「演练（dry-run）」：只向后端索取待执行清单，不落库、不改状态，任何开关下可用；
+ *  - 「执行待执行迁移」：真实写动作，受全局写动作开关控制（只读模式下置灰并给出说明）。
  * 三态：loading（加载中）/ error（失败可重试）/ empty（暂无迁移文件）。
  * 视觉：深海蓝 VI（#0a2540 → #123a5e 渐变头部）。
  *
@@ -18,6 +20,7 @@ import {
   Layout,
   Popconfirm,
   Row,
+  Space,
   Spin,
   Statistic,
   Table,
@@ -25,6 +28,9 @@ import {
   Typography,
   message,
 } from 'antd';
+
+import { get, post } from '@/api/client';
+import { ADMIN_WRITE_ACTIONS_ENABLED } from '@/config';
 
 const { Content } = Layout;
 const { Title, Paragraph } = Typography;
@@ -47,7 +53,21 @@ interface MigrationSummary {
   failures: MigrationRow[];
 }
 
-/** POST 执行结果 */
+/** 演练清单条目（dry-run 回传） */
+interface PlannedItem {
+  version: string;
+  filename: string;
+}
+
+/** 演练（dry-run）响应 */
+interface DryRunResult {
+  dryRun: boolean;
+  planned: PlannedItem[];
+  summary: MigrationSummary;
+  message: string;
+}
+
+/** 真实执行结果 */
 interface RunResult {
   version: string;
   filename: string;
@@ -55,6 +75,13 @@ interface RunResult {
   error?: string;
   durationMs: number;
   ranAt: string;
+}
+
+/** 真实执行响应 */
+interface RunResultPayload {
+  results: RunResult[];
+  summary: MigrationSummary;
+  message?: string;
 }
 
 /** 深海蓝 VI 色板 */
@@ -75,20 +102,16 @@ export default function MigrationsPage() {
   const [data, setData] = useState<MigrationSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [dryRunning, setDryRunning] = useState(false);
   const [error, setError] = useState('');
+  const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
 
   const load = async () => {
     setLoading(true);
     setError('');
     try {
-      const resp = await fetch('/api/v1/admin/migrations');
-      const json = await resp.json();
-      if (json.code !== 0) {
-        setError(json.message || '加载失败');
-        setData(null);
-        return;
-      }
-      setData(json.data as MigrationSummary);
+      const summary = await get<MigrationSummary>('/admin/migrations');
+      setData(summary);
     } catch (e) {
       setError(e instanceof Error ? e.message : '网络异常');
       setData(null);
@@ -101,22 +124,32 @@ export default function MigrationsPage() {
     void load();
   }, []);
 
+  /** 演练：索取待执行清单，不落库、不改状态 */
+  const runDryRun = async () => {
+    setDryRunning(true);
+    setDryRunResult(null);
+    try {
+      const result = await post<DryRunResult>('/admin/migrate/run', { dryRun: true });
+      setDryRunResult(result);
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '演练失败，请稍后重试');
+    } finally {
+      setDryRunning(false);
+    }
+  };
+
+  /** 真实执行：受全局写动作开关保护，仅在开启时可触发 */
   const runPending = async () => {
     setRunning(true);
     try {
-      const resp = await fetch('/api/v1/admin/migrate/run', { method: 'POST' });
-      const json = await resp.json();
-      if (json.code !== 0) {
-        message.error(json.message || '迁移执行失败');
-        return;
-      }
-      const results = (json.data?.results ?? []) as RunResult[];
+      const result = await post<RunResultPayload>('/admin/migrate/run', { dryRun: false });
+      const results = result.results ?? [];
       const okCount = results.filter((r) => r.success).length;
       const failCount = results.length - okCount;
       if (failCount > 0) {
         message.warning(`执行完成：成功 ${okCount}，失败 ${failCount}`);
       } else if (results.length === 0) {
-        message.info(json.data?.message ?? '没有待执行的迁移');
+        message.info(result.message ?? '没有待执行的迁移');
       } else {
         message.success(`成功执行 ${okCount} 个迁移`);
       }
@@ -127,6 +160,8 @@ export default function MigrationsPage() {
       setRunning(false);
     }
   };
+
+  const hasPending = data != null && data.pending + data.failures.length > 0;
 
   return (
     <Layout style={{ minHeight: '100vh', background: VI.bg }}>
@@ -210,30 +245,71 @@ export default function MigrationsPage() {
               </Col>
             </Row>
 
-            {/* 操作按钮 */}
+            {/* 操作按钮：演练始终可用；真实执行受全局写动作开关控制 */}
             <div style={{ marginBottom: 16, textAlign: 'right' }}>
-              <Popconfirm
-                title="确认执行待执行迁移？"
-                description={
-                  data.pending > 0 || data.failures.length > 0
-                    ? `将顺序执行 ${data.pending + data.failures.length} 个待执行/失败迁移。`
-                    : '当前没有待执行或失败的迁移。'
-                }
-                onConfirm={runPending}
-                okText="执行"
-                cancelText="取消"
-                disabled={running || (data.pending === 0 && data.failures.length === 0)}
-              >
-                <Button
-                  type="primary"
-                  loading={running}
-                  disabled={data.pending === 0 && data.failures.length === 0}
-                  style={{ background: VI.accent, borderColor: VI.accent }}
-                >
-                  执行待执行迁移
+              <Space>
+                <Button onClick={runDryRun} loading={dryRunning} disabled={running}>
+                  演练（dry-run）
                 </Button>
-              </Popconfirm>
+                {ADMIN_WRITE_ACTIONS_ENABLED ? (
+                  <Popconfirm
+                    title="确认执行待执行迁移？"
+                    description={
+                      hasPending
+                        ? `将顺序执行 ${data.pending + data.failures.length} 个待执行/失败迁移。`
+                        : '当前没有待执行或失败的迁移。'
+                    }
+                    onConfirm={runPending}
+                    okText="执行"
+                    cancelText="取消"
+                    disabled={running || !hasPending}
+                  >
+                    <Button
+                      type="primary"
+                      loading={running}
+                      disabled={!hasPending}
+                      style={{ background: VI.accent, borderColor: VI.accent }}
+                    >
+                      执行待执行迁移
+                    </Button>
+                  </Popconfirm>
+                ) : (
+                  <Button
+                    type="primary"
+                    disabled
+                    title="写动作已被全局开关关闭，当前为只读模式"
+                  >
+                    执行待执行迁移
+                  </Button>
+                )}
+              </Space>
+              {!ADMIN_WRITE_ACTIONS_ENABLED && (
+                <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 8 }}>
+                  当前为只读模式：写动作已关闭，仅可查看状态与执行演练。
+                </div>
+              )}
             </div>
+
+            {/* 演练结果（dry-run）：待执行清单，不落库 */}
+            {dryRunResult && (
+              <Card title="演练结果（dry-run）" style={{ marginBottom: 16 }}>
+                <Alert type="info" showIcon message={dryRunResult.message} style={{ marginBottom: 12 }} />
+                {dryRunResult.planned.length === 0 ? (
+                  <Paragraph style={{ margin: 0 }}>暂无待执行迁移。</Paragraph>
+                ) : (
+                  <Table
+                    rowKey="version"
+                    pagination={false}
+                    dataSource={dryRunResult.planned}
+                    locale={{ emptyText: '暂无待执行迁移' }}
+                    columns={[
+                      { title: '版本号', dataIndex: 'version', ellipsis: true },
+                      { title: '文件名', dataIndex: 'filename', ellipsis: true },
+                    ]}
+                  />
+                )}
+              </Card>
+            )}
 
             {/* 最近执行 10 条 */}
             <Card title="最近执行（最近 10 条）" style={{ marginBottom: 16 }}>

@@ -1,7 +1,7 @@
 {
   "schema": "fetch-absolute-ratchet@1",
-  "baseline": 1628,
-  "updatedAt": "2026-12-27T07:54:15.520Z",
+  "baseline": 1622,
+  "updatedAt": "2026-12-27T09:40:00.000Z",
   "scope": "web/src 里 raw fetch 直连 /api/v1 的字面量个数（即 `legacyApiPrefixCodemod --gate` 打印的 absoluteFetchLiterals）；单调不增，只许降不许升",
   "evidence": {
     "measuredBy": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate",
@@ -41,7 +41,15 @@
       "batch": "r81/S62 第 11 批",
       "value": 1628,
       "at": "2026-12-27",
-      "note": "第四批迁移 34 个 pages/admin 文件、38 个 raw fetch 调用点改走 @/api/client（36 处 GET 走 get<T>，dataMart/List 的 2 处 GET 与 1 处 POST 一并迁移，POST 走 post 并补 Bearer+CSRF 双重提交头）：实测 legacyApiPrefixCodemod --gate 读数 1628（1666→1628，差额 -38，与基线同值）；剩余受管保留点：Backup（Blob 导出 + rawBody 导入，已在豁免清单）、Import（rawBody 透传，豁免）、Migrations（POST 触发迁移执行 + GET 状态，属写动作批次）、reports/Export（Blob 下载 + 响应头计数）；豁免清单仍 3 条、命中 3、漂移 0"
+      "note": "第四批迁移 35 个 pages/admin 文件、39 个 raw fetch 调用点改走 @/api/client（迁入 get<T> 的为 38 处字面量 + 1 处变量式 fetch；dataMart/List 的 2 处 GET 与 1 处 POST 一并迁移，POST 走 post 并补 Bearer+CSRF 双重提交头）：实测 legacyApiPrefixCodemod --gate 读数 1628（1666→1628，差额 -38，与基线同值）。文件数与调用点数由 evidence.countCommand 产出，不再手写；此前本条曾误写为「34 个文件、38 个调用点」，于第 12 批按命令复核后更正；剩余受管保留点：Backup（Blob 导出 + rawBody 导入，已在豁免清单）、Import（rawBody 透传，豁免）、Migrations（POST 触发迁移执行 + GET 状态，属写动作批次）、reports/Export（Blob 下载 + 响应头计数）；豁免清单仍 3 条、命中 3、漂移 0",
+      "countCommand": "git show fc2e0966 --name-only --pretty=format: | Select-String '^web/src/' → 36 行（含 1 个新增测试文件 logsPageIsolation.test.ts，故迁移文件=35）；git show fc2e0966 --unified=0 --pretty=format: -- 'web/src/**' | Select-String '^-' | Select-String 'fetch\\(' | Measure-Object → 39 条删除行（新增 0 条），其中 1 条为变量式 fetch(url) 不被棘轮计数，故棘轮下降 38"
+    },
+    {
+      "batch": "r81/S62 第 12 批",
+      "value": 1622,
+      "at": "2026-12-27",
+      "note": "收掉第 11 批遗留的 4 处直连：Migrations（GET 状态 + POST 执行）、reports/Export（Blob 下载 + 响应头计数）迁到统一层，同批把此前按整文件跳过的 Backup（Blob 导出 + rawBody 导入）与 Import（rawBody 透传）也一并迁走——前提是 @/api/client 补齐了 requestFile/getFile（保留 status 与 headers）、requestText、requestStream、postRaw（rawBody 直通）。实测 legacyApiPrefixCodemod --gate 读数 1622（1628→1622，差额 -6）；可判定豁免清单由 3 条降为 **0 条**（命中 0、漂移 0），不再是「豁免长期挂着」的状态；web tsc exit 0",
+      "countCommand": "bun run scripts/ci/legacyApiPrefixCodemod.ts --gate → 打印 fetch 绝对路径=1622、基线 1622、差额 0、[exempt] 清单 0 条/命中 0/漂移 0；`pages/admin` 内字面量残留用 Get-ChildItem -Recurse -File -Include *.tsx,*.ts -Path web\\src\\pages\\admin | Select-String 'fetch\\s*\\(\\s*[''\"`]/api/v1' 计数为 0；另有 20 处变量式 fetch(url) 属棘轮盲区，已在第 12 批简报 §3 登记为下一批候选，不计入本次下降"
     }
   ]
 }
