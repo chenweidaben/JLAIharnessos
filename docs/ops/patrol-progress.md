@@ -12,7 +12,7 @@
 
 - `gate-3`：PG 实例未起（主机重启）→ 按 `docs/ops/env-unblock-runbook.md` §3.0 手工 `pg_ctl` 起 `C:\postgres\data2`（5433），`check-test-db.ts` 通过。**不存在"应用控制策略把 postgres.exe/pg_ctl.exe 换成 1 字节占位文件"这一阻塞**（实测 8,687,616 / 124,928 字节，PG 16.15 可执行）。
 - `pg-integration`：曾报 `plpgsql.dll` 首载被拦（58P01），复验即通、整批 6 pass exit=0；最终 PASS。
-- `gate-15` + `unit-full`：因 runbook 里自写的一条裸 `psql`（缺 `-U`）被判红，补 `-U` 后 `pgClientTarget --gate` 违规 0 PASS、两个测试文件 26 pass。
+- `gate-15` + `unit-full`：因 runbook 里自写的一条客户端命令缺 `-U`（第 15 条「PG 客户端身份前置断言」扫出）被判红，补 `-U` 后 `pgClientTarget --gate` 违规 0 PASS、两个测试文件 26 pass。
 - 红档全留：`gate-all-20261227-0613.json`（fail=1）、`gate-all-20261227-0629.json`（fail=2），未删改。
 
 ## 第 11 批（进行中）
