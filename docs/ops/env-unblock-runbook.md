@@ -314,6 +314,19 @@ bun run scripts/ci/check-test-db.ts
 3. 曾经有一版 runbook 把"二进制被 Smart App Control 换成 1 字节"当成事实，那是探针查错路径
    （把不存在的 `C:\postgres\pgsql\data` 当数据目录）导致的误判，已在 §2 末尾更正并留痕。
 
+**失败回退路径（2026-12-27 实测补，三种真实故障各一条处置）**：
+
+| 现象 | 真实原因 | 处置 |
+| --- | --- | --- |
+| 端口 5433 在听，但 `pg_isready` 回 `rejecting connections`、`check-test-db` 报「数据库系统正在启动」 | `-l` 把日志写到了**数据目录内** `logs\pg.log`，与 `logging_collector`（`log_directory=logs`、`log_filename=pg.log`）争用同一文件，子进程报「无法打开文件 ./logs/pg.log：权限冲突」并反复重试，实例长停在启动态 | `pg_ctl stop -m fast -w` 后改用数据目录**外**的独立日志重启（如 `-l C:\postgres\pg-YYYYMMDD.log`），等 `accepting connections` 再跑预检 |
+| 启动后短时间拒绝连接、日志出现 `redo` / `invalid record length` | 上次是**非正常关闭**（掉电、进程被杀），实例在做崩溃恢复 | 等恢复完成（`pg_isready` 回 `accepting connections`）再跑 `check-test-db` 与门禁；**不要**在恢复期间判红，也不要手工删 `postmaster.pid` |
+| `pg_isready.exe` 启动即被拦（`应用程序控制策略已阻止此文件`） | 当时该二进制被应用控制策略拦（一次性，非"文件被替换成 1 字节"） | 先 `Test-NetConnection 127.0.0.1 -Port 5433` + `bun run scripts/ci/check-test-db.ts` 作为等价就绪判据；2026-12-27 复测该二进制已可正常执行并返回 `accepting connections`，结论以复测为准 |
+| 实例已起、`gate-3` 通过，但 `pg-integration` 报 `PostgresError: 无法加载库 "C:/postgres/pgsql/lib/plpgsql.dll": An Application Control policy has blocked this file`（SQLSTATE 58P01） | **plpgsql 动态库首载被应用控制策略拦了一次**（实测发生于实例刚重启后的第一次 plpgsql 调用；同机复测 `psql -c "DO $$ BEGIN RAISE NOTICE ... END $$"` 成功、`run-integration-tests --batch=anchor-b` 6 pass exit=0） | 判定为**偶发**：`psql` 跑一句 `DO $$ ... $$` 复验 plpgsql 可加载，再复跑该批次；连着两次都被拦才记环境红并上报。**不改应用控制策略、不注册服务、不改断言**；台账里必须同时留"红的那次"与"复跑通过"两条证据，不许只留绿 |
+
+判定顺序固定为：`pg_ctl status` → 端口监听 → `pg_isready`（可执行时）→ `check-test-db.ts`。
+前三项任一不过就**不要**去跑 `gate:all`；若三步都过而门禁仍红，那是真红，按纪律 1 记红并上报，
+**不注册服务、不改 SAC/应用控制策略、不改门禁断言**。
+
 ### 3.1 做什么：启动 5433 实例
 
 **数据目录如何确定：**
