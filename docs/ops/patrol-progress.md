@@ -23,9 +23,9 @@
 | 收口时间 | 2026-12-27 16:2x–16:3x |
 | gate:all（绿档） | PASS｜34 步｜pass=32｜fail=0｜blocked=2｜`dirty=false`｜head=`5b3819d1`｜摘要 `reports/gate-runs/gate-all-20261227-0814.json` |
 | 首次门禁（红档，保留） | FAIL｜fail=2（`gate-15` + `unit-full`）｜摘要 `reports/gate-runs/gate-all-20261227-0758.json`｜根因与改法见 §1 |
-| closure（带远端比对） | GREEN @ `521190fc`（`gateClosureCheck.ts --summary=...0814.json --tier=closure`，exit=0） |
-| 三端 SHA | `521190fcfda4732011924b8a24080436088a3f6e`（local=origin=mirror，实测）｜证据 `reports/ci/three-end-sha-20261227-c11.json` |
-| 推送区间 | `ff9d59cd..521190fc`，origin / mirror 均 fast-forward，无强推无 amend |
+| closure（带远端比对） | GREEN @ `521190fc`（`gateClosureCheck.ts --summary=...0814.json --tier=closure`，exit=0）；台账 flush 后的文档提交 `6d866af4` 上再复跑，仍 GREEN |
+| 三端 SHA | 收口验证点 `521190fcfda4732011924b8a24080436088a3f6e` → 台账提交后 `6d866af487b39916f471f89b77e658c20ca71cce`，两次均 local=origin=mirror（实测）｜证据 `reports/ci/three-end-sha-20261227-c11.json` |
+| 推送区间 | `ff9d59cd..6d866af4`，origin / mirror 均 fast-forward，无强推无 amend |
 | 简报 | `reports/patrol/patrol-20261227-r81-s62-c11-batch4-trend-logs-java.md` |
 | 阻塞（未跑） | 仅 `java-monolith-it`、`monolith-mvn-test`，唯一原因无 JDK21；`pg-integration` / `pytest` / `mvn-compile` 本批真跑真过 |
 
