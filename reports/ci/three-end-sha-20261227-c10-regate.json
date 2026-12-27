@@ -1,0 +1,47 @@
+{
+  "schema": "three-end-sha/v1",
+  "batch": "r81/S62-c10-regate-20261227",
+  "host": "local-windows",
+  "repo": "D:\\jianlan-repos\\JLAIharnessos",
+  "branch": "consult-agent-m86",
+  "measurements": [
+    {
+      "measuredAt": "2026-12-27T06:56:12.000Z",
+      "localHead": "af67f56ca57f3e4362f00c5d10246771a0189859",
+      "origin": "af67f56ca57f3e4362f00c5d10246771a0189859",
+      "mirror": "af67f56ca57f3e4362f00c5d10246771a0189859",
+      "equal": true,
+      "note": "12-27 五笔提交推送后的实测；推送区间 5b57140d..af67f56c。命令：git ls-remote <remote> refs/heads/consult-agent-m86，输出按 ^[0-9a-f]{40} 过滤"
+    }
+  ],
+  "closureGate": {
+    "tier": "closure",
+    "verdict": "GREEN",
+    "checkedAtHead": "af67f56ca57f3e4362f00c5d10246771a0189859",
+    "command": "bun run scripts/ci/gateClosureCheck.ts --summary=reports/gate-runs/gate-all-20261227-0644.json --tier=closure",
+    "exitCode": 0,
+    "note": "closure 档不带 --no-remote，含 origin/mirror 复核，在 af67f56c 上 GREEN；其后的记账提交（仅 reports/**、docs/**）会推进 HEAD，届时按新 HEAD 再跑一次即可"
+  },
+  "gateSummary": {
+    "path": "reports/gate-runs/gate-all-20261227-0644.json",
+    "steps": 34,
+    "pass": 32,
+    "fail": 0,
+    "blocked": ["java-monolith-it", "monolith-mvn-test"],
+    "blockedReason": "本机仅 JDK 17，两步骤需 JDK 21；不装 JDK、不改环境策略",
+    "durationSec": 722.7,
+    "dirty": false
+  },
+  "note": "三端一致性以 ls-remote 实测为准（本次三条均实测）。gate-3 与 pg-integration 在本次摘要中均为 PASS。",
+  "raw": {
+    "origin": [
+      "** WARNING: connection is not using a post-quantum key exchange algorithm.",
+      "** This session may be vulnerable to \"store now, decrypt later\" attacks.",
+      "** The server may need to be upgraded. See https://openssh.com/pq.html",
+      "af67f56ca57f3e4362f00c5d10246771a0189859\trefs/heads/consult-agent-m86"
+    ],
+    "mirror": [
+      "af67f56ca57f3e4362f00c5d10246771a0189859\trefs/heads/consult-agent-m86"
+    ]
+  }
+}
