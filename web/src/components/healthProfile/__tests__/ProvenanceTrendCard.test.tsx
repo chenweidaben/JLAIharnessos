@@ -6,7 +6,9 @@
  *  2) absent：显示「无数据」，窗口块文本不得出现 0 读数（反证）；
  *  3) degraded：必须含原因码字面量「降级：CONNECTION」，账本不渲染成 0（反证）；
  *  4) 请求失败：错误告警上屏，不渲染成功态计数；
- *  5) 加载中：仅加载态，不提前展示账本。
+ *  5) 加载中：仅加载态，不提前展示账本；
+ *  6) 空态（服务端 0 窗口）与「声明窗口数≠实际系列长度」如实提示；
+ *  7) a11y：加载/失败/正常三态的可读语义（aria-busy / role=status / role=alert / region 标签 / 逐窗 aria-label）。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  */
@@ -176,5 +178,49 @@ describe('P2-B 趋势卡片', () => {
     renderCard(null, true);
     expect(screen.getByTestId('profile-trend-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('profile-trend-coverage')).toBeNull();
+  });
+
+  it('空态：服务端返回 0 个窗口时给显式空态，不渲染窗口块、不补零、不读成「有数据」', () => {
+    renderCard({ ok: true, payload: makeResponse([]) });
+
+    const empty = screen.getByTestId('profile-trend-empty');
+    expect(empty).toHaveTextContent('服务端未返回任何窗口');
+    expect(empty).toHaveTextContent('不补零、不推断');
+    expect(screen.queryByTestId('profile-trend-window-0')).toBeNull();
+    expect(screen.queryByTestId('profile-trend-coverage')).toBeNull();
+    // 反证：空态文本里不得出现任何 0 读数（计划数以外不出现数字）
+    expect(stripIsoInstant(empty.textContent ?? '')).not.toMatch(/覆盖|字段/);
+  });
+
+  it('窗口数与系列长度不一致时如实提示，不补齐也不丢弃', () => {
+    const payload = makeResponse([presentWindow({ windowIndex: 0 })], { windows: 3, stepDays: 30 });
+    renderCard({ ok: true, payload });
+
+    expect(screen.getByTestId('profile-trend-series-mismatch')).toHaveTextContent(
+      '服务端声明 3 个窗口，实际返回 1 个',
+    );
+    // 只渲染服务端给的 1 个窗口，前端不补齐到 3
+    expect(screen.getByTestId('profile-trend-window-0')).toBeInTheDocument();
+    expect(screen.queryByTestId('profile-trend-window-1')).toBeNull();
+    expect(screen.queryByTestId('profile-trend-window-2')).toBeNull();
+  });
+
+  it('a11y：加载态 aria-busy + role=status，失败态 role=alert，卡片是可命名 region，每窗有可读标签', () => {
+    const { unmount } = renderCard(null, true);
+    const loadingCard = screen.getByTestId('profile-provenance-trend');
+    expect(loadingCard).toHaveAttribute('aria-busy', 'true');
+    expect(loadingCard).toHaveAttribute('aria-label', '来源可信度趋势（服务端时间轴 · 前端不重算）');
+    expect(screen.getByTestId('profile-trend-loading')).toHaveAttribute('role', 'status');
+    unmount();
+
+    const failed = renderCard({ ok: false, reason: 'PERMISSION_DENIED', message: '无权限' });
+    expect(screen.getByTestId('profile-trend-load-error')).toHaveAttribute('role', 'alert');
+    failed.unmount();
+
+    renderCard({ ok: true, payload: makeResponse([presentWindow({ windowIndex: 0 })]) });
+    const card = screen.getByTestId('profile-provenance-trend');
+    expect(card).toHaveAttribute('role', 'region');
+    expect(card).toHaveAttribute('aria-busy', 'false');
+    expect(screen.getByTestId('profile-trend-window-0')).toHaveAttribute('aria-label', '窗口 1：有数据');
   });
 });

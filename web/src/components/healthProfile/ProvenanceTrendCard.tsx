@@ -52,7 +52,10 @@ const TRUST_LEVEL_LABEL: Record<string, string> = {
 function WindowBlock({ window: windowView }: { window: TrendWindowView }): ReactElement {
   const { status } = windowView;
   return (
-    <List.Item data-testid={`profile-trend-window-${windowView.windowIndex}`}>
+    <List.Item
+      data-testid={`profile-trend-window-${windowView.windowIndex}`}
+      aria-label={`窗口 ${windowView.windowIndex + 1}：${STATUS_LABEL[status]}`}
+    >
       <Space direction="vertical" size={4} style={{ width: '100%' }}>
         <Space size={8} wrap>
           <Tag color={STATUS_COLOR[status]}>{STATUS_LABEL[status]}</Tag>
@@ -112,12 +115,21 @@ export default function ProvenanceTrendCard({
 
   if (loading) {
     return (
-      <Card size="small" title={title} data-testid="profile-provenance-trend">
+      <Card
+        size="small"
+        title={title}
+        data-testid="profile-provenance-trend"
+        role="region"
+        aria-label={title}
+        aria-busy="true"
+      >
         <Spin spinning>
           <Alert
             type="info"
             showIcon
             data-testid="profile-trend-loading"
+            role="status"
+            aria-live="polite"
             message="正在读取趋势时间轴"
             description="尚未取得服务端逐窗结果；本区块不展示任何覆盖数与字段账本。"
           />
@@ -130,12 +142,13 @@ export default function ProvenanceTrendCard({
     const reason = result === null ? 'UNKNOWN' : result.reason;
     const shown = result === null ? '' : sanitizeProfileServerMessage(result.message);
     return (
-      <Card size="small" title={title} data-testid="profile-provenance-trend">
+      <Card size="small" title={title} data-testid="profile-provenance-trend" role="region" aria-label={title}>
         <Alert
           type={reason === 'SERVICE_NOT_READY' ? 'warning' : 'error'}
           showIcon
           data-testid="profile-trend-load-error"
           data-reason={reason}
+          role="alert"
           message={reason === 'SERVICE_NOT_READY' ? '趋势服务未就绪' : '趋势时间轴不可用'}
           description={
             <Space direction="vertical" size={2}>
@@ -149,11 +162,16 @@ export default function ProvenanceTrendCard({
   }
 
   const { source, realDataSourceConnected, trend } = result.payload;
+  const seriesEmpty = trend.series.length === 0;
+  const seriesMismatch = !seriesEmpty && trend.series.length !== trend.windows;
   return (
     <Card
       size="small"
       title={title}
       data-testid="profile-provenance-trend"
+      role="region"
+      aria-label={title}
+      aria-busy="false"
       extra={
         <Text type="secondary">
           窗口 {trend.windows} · 步长 {trend.stepDays} 天 · 时点 {trend.asOf}
@@ -165,11 +183,31 @@ export default function ProvenanceTrendCard({
           数据源：{source}
           {realDataSourceConnected ? '' : ' · realDataSourceConnected=false：仅承载结构与契约演示'}
         </Text>
-        <List
-          size="small"
-          dataSource={[...trend.series]}
-          renderItem={(windowView) => <WindowBlock window={windowView} />}
-        />
+        {seriesEmpty ? (
+          <Alert
+            type="info"
+            showIcon
+            data-testid="profile-trend-empty"
+            role="status"
+            aria-live="polite"
+            message="服务端未返回任何窗口"
+            description={`请求计划 ${trend.windows} 窗 × ${trend.stepDays} 天，逐窗结果为空；本区块不补零、不推断，也不把「无窗口」渲染成「有数据」。`}
+          />
+        ) : (
+          <>
+            {seriesMismatch && (
+              <Text type="warning" data-testid="profile-trend-series-mismatch">
+                服务端声明 {trend.windows} 个窗口，实际返回 {trend.series.length} 个；按服务端原样展示，前端不补齐也不丢弃。
+              </Text>
+            )}
+            <List
+              size="small"
+              dataSource={[...trend.series]}
+              aria-label="逐窗时间轴"
+              renderItem={(windowView) => <WindowBlock window={windowView} />}
+            />
+          </>
+        )}
       </Space>
     </Card>
   );

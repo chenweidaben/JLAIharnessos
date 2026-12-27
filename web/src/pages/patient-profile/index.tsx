@@ -36,6 +36,7 @@ import HealthProfilePanel from '@/components/healthProfile/HealthProfilePanel';
 import ProfileReadHealthCard from '@/components/healthProfile/ProfileReadHealthCard';
 import ProfileSourceTransportCard from '@/components/healthProfile/ProfileSourceTransportCard';
 import ProvenanceTrendCard from '@/components/healthProfile/ProvenanceTrendCard';
+import { resolveTrendWindowPolicy } from '@/components/healthProfile/trendWindowPolicy';
 
 import {
   PATIENT_REF_RE,
@@ -49,11 +50,11 @@ const { Title, Text } = Typography;
 
 /**
  * 趋势视图窗口计划（只读展示）。服务端不补默认，产品粒度口径待拍板
- * （见 `docs/ops/health-profile-trend-20261223.md` §6）；本批先固定 3 窗 × 30 天上屏，
- * 产品口径确认后再改由查询参数 / 服务端默认值给出。
+ * （见 `docs/ops/health-profile-trend-20261223.md` §7）；默认值集中在
+ * `@/components/healthProfile/trendWindowPolicy` 的 `TREND_DEFAULT_WINDOW_POLICY`，
+ * 拍板后只改那一处常量，本页与卡片结构不动。
  */
-const TREND_VIEW_WINDOWS = 3;
-const TREND_VIEW_STEP_DAYS = 30;
+const trendWindowPolicy = resolveTrendWindowPolicy();
 
 /** 查询参数非法原因码（其余深链原因码为链接层；此处仅用于选择告警壳与文案口径） */
 function isQueryInvalidReason(reason: PatientRefLinkReason): boolean {
@@ -114,13 +115,23 @@ export default function PatientProfilePage() {
   const trendPatientRef = resolved.ok ? resolved.patientRef : undefined;
   useEffect(() => {
     if (!resolved.ok || trendPatientRef === undefined) return;
+    // 窗口计划非法时不发请求（服务端不补默认，发出去只会得到 400）；如实落成失败态，不渲染假零。
+    if (!trendWindowPolicy.ok) {
+      setTrend({
+        ok: false,
+        reason: 'UNKNOWN',
+        message: `趋势窗口配置非法：${trendWindowPolicy.errors.join(' / ')}`,
+      });
+      setTrendLoading(false);
+      return;
+    }
     const ac = new AbortController();
     let alive = true;
     const trendQuery: ProfileTrendQuery = {
       patientRef: trendPatientRef,
       asOf: trendAsOf ?? new Date().toISOString(),
-      windows: TREND_VIEW_WINDOWS,
-      stepDays: TREND_VIEW_STEP_DAYS,
+      windows: trendWindowPolicy.policy.windows,
+      stepDays: trendWindowPolicy.policy.stepDays,
     };
     loadProfileProvenanceTrend(trendQuery, ac.signal).then((result) => {
       if (!alive) return;
