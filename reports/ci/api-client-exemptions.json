@@ -2,5 +2,10 @@
   "schema": "api-client-exemption@1",
   "generatedAt": "2026-12-27T09:13:06.751Z",
   "reasonCodes": ["BLOB_DOWNLOAD", "RAW_BODY_PASSTHROUGH"],
-  "exemptions": []
+  "exemptions": [],
+  "retirement": {
+    "retiredAt": "2026-12-27T09:13:06.751Z",
+    "reason": "统一请求层补齐能力后，原先按设计保留的 3 条豁免（Backup 导出 Blob、Backup 导入 rawBody、Import rawBody 透传）已全部迁走：Blob 走 getFile（保留 status/headers 并解析 Content-Disposition），原始 JSON body 走 postRaw(rawBody)。能力在 web/src/api/client.ts，迁移明细与回归用例见 docs/ops/api-layer-consolidation-batch5-20261227.md，判据脚本本身未改动任何判定规则。",
+    "evidence": "docs/ops/api-layer-consolidation-batch5-20261227.md"
+  }
 }

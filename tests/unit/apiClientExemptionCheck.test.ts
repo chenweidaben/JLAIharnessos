@@ -96,11 +96,18 @@ function makeDoc(exemptions: ApiClientExemption[]): FixtureDoc {
 function stageRealDoc(): { root: string; listed: number } {
   const root = mkdtempSync(join(tmpdir(), 'jl-exempt-real-'));
   mkdirSync(join(root, 'reports', 'ci'), { recursive: true });
+  mkdirSync(join(root, 'web', 'src', 'pages'), { recursive: true });
   const realDoc = JSON.parse(readFileSync(join(REPO_ROOT, API_CLIENT_EXEMPTION_PATH), 'utf8'));
   writeFileSync(join(root, API_CLIENT_EXEMPTION_PATH), JSON.stringify(realDoc, null, 2), 'utf8');
   for (const entry of realDoc.exemptions as ApiClientExemption[]) {
     mkdirSync(join(root, entry.file, '..'), { recursive: true });
     writeFileSync(join(root, entry.file), readFileSync(join(REPO_ROOT, entry.file), 'utf8'), 'utf8');
+  }
+  // 空清单必须带退役说明：其证据文件也要一并落到临时根目录，否则会因「证据不存在」判红。
+  const evidence = (realDoc.retirement as { evidence?: string } | undefined)?.evidence;
+  if (evidence) {
+    mkdirSync(join(root, evidence, '..'), { recursive: true });
+    writeFileSync(join(root, evidence), readFileSync(join(REPO_ROOT, evidence), 'utf8'), 'utf8');
   }
   return { root, listed: realDoc.exemptions.length };
 }
@@ -110,14 +117,55 @@ describe('豁免清单：真实清单必须判绿', () => {
     const { root, listed } = stageRealDoc();
     const result = checkApiClientExemptions(root);
     expect(result.ok).toBe(true);
-    expect(result.stats.listed).toBeGreaterThan(0);
     expect(result.stats.listed).toBe(listed);
     expect(result.stats.matched).toBe(result.stats.listed);
     expect(result.stats.drift).toBe(0);
+    // 第 12 批：能力补齐后清单可以合法为空（3 条全迁走），
+    // 但「不得静默清空」这条不变量必须仍然成立 —— 空清单必须带退役证据，
+    // 由下方两条负向用例（EMPTY_WITHOUT_RETIREMENT / RETIREMENT_MISMATCH）守住。
+    if (listed === 0) {
+      const doc = JSON.parse(readFileSync(join(root, API_CLIENT_EXEMPTION_PATH), 'utf8'));
+      expect(typeof doc.retirement?.reason).toBe('string');
+      expect(doc.retirement.reason.length).toBeGreaterThan(0);
+    }
   });
 });
 
 describe('豁免清单：负向判红', () => {
+  it('负向：清单清空但没有退役说明 → EMPTY_WITHOUT_RETIREMENT', () => {
+    const root = mkdtempSync(join(tmpdir(), 'jl-exempt-empty-'));
+    writeFixture(root, { 'web/src/pages/admin/Migrated/index.tsx': MIGRATED_CLEAN }, makeDoc([]));
+    const result = checkApiClientExemptions(root);
+    expect(result.ok).toBe(false);
+    expect(result.problems.some((p) => p.code === 'EMPTY_WITHOUT_RETIREMENT')).toBe(true);
+  });
+
+  it('负向：退役说明的证据文件不存在 → EMPTY_WITHOUT_RETIREMENT', () => {
+    const root = mkdtempSync(join(tmpdir(), 'jl-exempt-evidence-'));
+    const doc = {
+      ...makeDoc([]),
+      retirement: { retiredAt: '2026-12-27T09:00:00.000Z', reason: 'fixture', evidence: 'docs/ops/not-there.md' },
+    };
+    writeFixture(root, { 'web/src/pages/admin/Migrated/index.tsx': MIGRATED_CLEAN }, doc as never);
+    const result = checkApiClientExemptions(root);
+    expect(result.ok).toBe(false);
+    expect(
+      result.problems.some((p) => p.code === 'EMPTY_WITHOUT_RETIREMENT' && p.message.includes('证据文件不存在')),
+    ).toBe(true);
+  });
+
+  it('负向：清单非空却挂着退役说明 → RETIREMENT_MISMATCH', () => {
+    const root = mkdtempSync(join(tmpdir(), 'jl-exempt-stale-'));
+    const doc = {
+      ...makeDoc([exemption()]),
+      retirement: { retiredAt: '2026-12-27T09:00:00.000Z', reason: 'fixture', evidence: 'docs/ops/x.md' },
+    };
+    writeFixture(root, { [RETAINED_FILE]: RETAINED_SOURCE }, doc as never);
+    const result = checkApiClientExemptions(root);
+    expect(result.ok).toBe(false);
+    expect(result.problems.some((p) => p.code === 'RETIREMENT_MISMATCH')).toBe(true);
+  });
+
   it('负向（运行时构造）：临时副本锚点被改写 → EXPIRED 锚点漂移', () => {
     const root = mkdtempSync(join(tmpdir(), 'jl-exempt-drift-'));
     // 运行时真实构造：先写与清单锚点一致的源码，再改写副本里的 import 字面量。

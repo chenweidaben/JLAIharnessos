@@ -24,6 +24,7 @@
 ## 3 `pages/admin` 字面量直连清零，豁免清单退役
 
 - 棘轮实测 `1628 → 1622`（差额 -6），基线同步下调到 1622；**可判定豁免清单从 3 条降为 0 条**（命中 0、漂移 0），即不再有「长期挂着的豁免」。
+- 清单清空是合法终态但**不许静默清空**：校验器新增 `EMPTY_WITHOUT_RETIREMENT`（空清单必须带退役时间/理由/存在的证据文件）与 `RETIREMENT_MISMATCH`（非空清单挂着退役说明）；原「真实清单非空」单测前提换成「为空必须带退役说明」并新增 3 条负向，反向约束净增。细则见台账 §7。
 - `pages/admin` 字面量残留 **0**；`Backup`（Blob 导出 + rawBody 导入）与 `Import`（rawBody 透传）也一并迁走——它们此前被豁免的**技术理由**（统一层只会 `resp.json()`、发不了非 JSON body）在有 `requestFile` / `postRaw` 之后不成立。
 - **遗留盲区如实登记**：`pages/admin` 下仍有 20 处**变量式** `fetch(url)`（`BudgetDeep`、`DigitalTwin`、`finance/Report`、`PerformanceDeep` 等），棘轮的正则扫不到，属已知盲区而非已迁移；下一批候选，需先把 URL 构造收敛到一处。`ApiDocs` 的 `/api/openapi.json` 不在 `/api/v1` 命名空间，未纳入。
 

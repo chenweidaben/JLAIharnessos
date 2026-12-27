@@ -10,7 +10,12 @@
  *  - `EXPIRED`：清单条目文件缺失，或锚点（去空白后片段指纹）在源码中已不命中（被改即失效）；
  *  - `BAD_REASON_CODE`：理由码不在固定枚举内；
  *  - `COUNT_MISMATCH`：同一保留文件内 raw fetch 点位数与清单条数不一致（防重复豁免、防漏登）；
- *  - `UNEXEMPTED_RAW_FETCH`：已接入统一层（`@/api/client`）的文件里存在未登记豁免的 raw fetch 直连。
+ *  - `UNEXEMPTED_RAW_FETCH`：已接入统一层（`@/api/client`）的文件里存在未登记豁免的 raw fetch 直连；
+ *  - `EMPTY_WITHOUT_RETIREMENT`：清单被清空但没写退役说明（`retirement` 缺失/理由为空/证据文件不存在）；
+ *  - `RETIREMENT_MISMATCH`：清单非空却仍挂着退役说明（说明与事实不符，需删掉）。
+ *
+ * 「清单为空」是可以出现的合法终态（能力补齐后无保留点），但**不允许静默清空**：
+ * 必须在文档里留下 `retirement`（时间 + 理由 + 证据文件路径，证据文件必须真实存在）。
  *
  * 本模块被 `scripts/ci/legacyApiPrefixCodemod.ts --gate` 尾部调用并合并退出码；
  * 不新增门禁步骤（planned 仍为 35）。
@@ -37,11 +42,22 @@ export interface ApiClientExemption {
   readonly note: string;
 }
 
+interface ExemptionRetirement {
+  /** 清空时间（ISO 8601）。 */
+  readonly retiredAt: string;
+  /** 为什么不再需要豁免。 */
+  readonly reason: string;
+  /** 证据文件（仓库相对路径，必须存在）。 */
+  readonly evidence: string;
+}
+
 interface ExemptionDoc {
   readonly schema: string;
   readonly generatedAt: string;
   readonly reasonCodes: readonly string[];
   readonly exemptions: readonly ApiClientExemption[];
+  /** 仅在清单被清空时出现；空清单必须携带，非空清单不得携带。 */
+  readonly retirement?: ExemptionRetirement;
 }
 
 export interface ExemptionProblem {
@@ -50,6 +66,8 @@ export interface ExemptionProblem {
     | 'BAD_REASON_CODE'
     | 'COUNT_MISMATCH'
     | 'UNEXEMPTED_RAW_FETCH'
+    | 'EMPTY_WITHOUT_RETIREMENT'
+    | 'RETIREMENT_MISMATCH'
     | 'SCHEMA';
   readonly message: string;
 }
@@ -110,6 +128,38 @@ export function checkApiClientExemptions(repoRoot: string): ExemptionCheckResult
   const retainedFiles = new Set<string>();
 
   if (doc !== null) {
+    // 空清单必须留退役说明；非空清单不得留（防止用退役说明掩盖又长出来的豁免）。
+    const retirement = doc.retirement;
+    if (listed === 0) {
+      if (!retirement) {
+        problems.push({
+          code: 'EMPTY_WITHOUT_RETIREMENT',
+          message: '清单已清空但没有 retirement 退役说明（时间 + 理由 + 证据文件路径）',
+        });
+      } else {
+        if (!retirement.reason || !retirement.reason.trim()) {
+          problems.push({ code: 'EMPTY_WITHOUT_RETIREMENT', message: 'retirement.reason 为空' });
+        }
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(retirement.retiredAt)) {
+          problems.push({
+            code: 'EMPTY_WITHOUT_RETIREMENT',
+            message: `retirement.retiredAt 不是 ISO 时间：${String(retirement.retiredAt)}`,
+          });
+        }
+        if (!retirement.evidence || !existsSync(join(repoRoot, retirement.evidence))) {
+          problems.push({
+            code: 'EMPTY_WITHOUT_RETIREMENT',
+            message: `retirement.evidence 证据文件不存在：${String(retirement.evidence)}`,
+          });
+        }
+      }
+    } else if (retirement) {
+      problems.push({
+        code: 'RETIREMENT_MISMATCH',
+        message: `清单仍有 ${listed} 条却挂着 retirement 退役说明（${retirement.retiredAt}），说明与事实不符`,
+      });
+    }
+
     // 按文件归集条目，供条数一致性与未登记直连判定。
     const byFile = new Map<string, ApiClientExemption[]>();
     for (const entry of doc.exemptions) {

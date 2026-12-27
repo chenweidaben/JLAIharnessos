@@ -64,4 +64,21 @@ Get-ChildItem -Recurse -File -Include *.tsx,*.ts -Path web\src\pages\admin |
 
 ## 6 红线遵守
 
-只 loopback、零院内库写入、只追加 + ff、不改门禁阈值与 `gateBaseline`、不删用例不改断言、未跑不写成通过；豁免清单的退役是**能力补齐**后的结果，不是放宽判据（`scripts/ci/apiClientExemptionCheck.ts` 判红规则一字未改）。
+只 loopback、零院内库写入、只追加 + ff、不改门禁阈值与 `gateBaseline`、不删用例不改断言、未跑不写成通过；豁免清单的退役是**能力补齐**后的结果，不是放宽判据（棘轮 `fetch` 基线与三条原有的豁免判红规则——`EXPIRED` / `BAD_REASON_CODE` / `COUNT_MISMATCH` / `UNEXEMPTED_RAW_FETCH`——一字未改，只新增了下面 §7 的更严判据）。
+
+## 7 清单「合法清空」的口径：不许静默清空
+
+清单变成 0 条是本批的正常终态，但它会把一条既有单测的前提顶掉：`tests/unit/apiClientExemptionCheck.test.ts` 的正向用例原来断言 `stats.listed > 0`（"真实清单非空且判绿"）。**处理方式不是删掉这条用例，也不是把清单塞回一条假豁免**，而是把不变量换成更严的版本：
+
+- 校验器新增两条判红（`scripts/ci/apiClientExemptionCheck.ts`）：
+  - `EMPTY_WITHOUT_RETIREMENT`：清单为空但缺 `retirement`，或 `retiredAt` 不是 ISO 时间、`reason` 为空、`evidence` 指向的仓库文件不存在；
+  - `RETIREMENT_MISMATCH`：清单非空却仍挂着 `retirement` 退役说明（说明与事实不符）。
+- 清单文档 `reports/ci/api-client-exemptions.json` 现带 `retirement`（时间 2026-12-27T09:13:06.751Z / 理由 / 证据文件指向本文件）。
+- 单测：正向用例保留"真实文档必须判绿、命中=登记数、漂移 0"，把**已过期的"非空"前提**换成"为空时必须带退役说明"，并**新增 3 条负向**（空清单无退役说明、证据文件不存在、非空清单带退役说明）。原 8 例变成 11 例，反向约束净增。
+- 净效果：以前只能防"清单被清空后还有裸 fetch"，现在还能防"**静默清空**"和"**退役说明与事实不符**"，判据是收紧而不是放宽。
+
+## 8 诚实登记
+
+- 本批首跑 `gate:all`（摘要 `gate-all-20261227-1010.json`）在 `unit-full` 判红，红因就是上条那个过期前提（`豁免清单：真实清单必须判绿 > 正向…`）；上述修复后根侧全量单测复跑为 `files=2327 tests=18725 fail=0`（`run-unit-tests.mjs` 汇总行），随后重跑全量门禁。
+- 迁移过程中临时把 `client.transport.test.ts` 写成 CRLF，已统一为 LF 后提交。
+
