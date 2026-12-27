@@ -10,6 +10,7 @@ import { Spin } from 'antd';
 
 import { RequireAuth } from './RequireAuth';
 import { RequirePermission, SessionTimeoutWatcher } from './guards';
+import { trendHistoryPageRoutes } from './trendHistoryRoutes';
 import AppLayout from '@/components/layout/AppLayout';
 
 // M371 自动补全缺失 lazy import（tsc 历史债务清理）
@@ -1038,8 +1039,6 @@ const LogisticsV3 = lazy(() => import('@/pages/logistics/report-v3'));
 const AIAssistV2 = lazy(() => import('@/pages/ai-assist/report-v2'));
 // M208-B：智能预警 V2
 const SmartAlertV2 = lazy(() => import('@/pages/smart-alert/report-v2'));
-// M208-C：患者画像 V2
-const PatientProfileV2 = lazy(() => import('@/pages/patient-profile/report-v2'));
 // M208-D：知识图谱 V2
 const KnowledgeGraphV2 = lazy(() => import('@/pages/knowledge-graph/report-v2'));
 // M209-A：患者安全 V2
@@ -1408,8 +1407,6 @@ const LogisticsEquipmentV4 = lazy(() => import('@/pages/logistics-equipment-v4/r
 const AIDiagnosisV3 = lazy(() => import('@/pages/ai-diagnosis-v3/report'));
 // M255-B：智能预警 V3
 const IntelligentAlertV3 = lazy(() => import('@/pages/intelligent-alert-v3/report'));
-// M255-C：患者画像 V3
-const PatientProfileV3 = lazy(() => import('@/pages/patient-profile-v3/report'));
 // M255-D：临床规则引擎 V3
 const ClinicalRuleEngineV3 = lazy(() => import('@/pages/clinical-rule-engine-v3/report'));
 // M256-A：患者安全 V3
@@ -5926,8 +5923,6 @@ export default function AppRoutes() {
           <Route path="ai-assist/report-v2" element={<AIAssistV2 />} />
           {/* M208-B：智能预警 V2 */}
           <Route path="smart-alert/report-v2" element={<SmartAlertV2 />} />
-          {/* M208-C：患者画像 V2 */}
-          <Route path="patient-profile/report-v2" element={<PatientProfileV2 />} />
           {/* M208-D：知识图谱 V2 */}
           <Route path="knowledge-graph/report-v2" element={<KnowledgeGraphV2 />} />
           {/* M209-A：患者安全 V2 */}
@@ -6296,8 +6291,6 @@ export default function AppRoutes() {
           <Route path="ai-diagnosis-v3/report" element={<AIDiagnosisV3 />} />
           {/* M255-B：智能预警 V3 */}
           <Route path="intelligent-alert-v3/report" element={<IntelligentAlertV3 />} />
-          {/* M255-C：患者画像 V3 */}
-          <Route path="patient-profile-v3/report" element={<PatientProfileV3 />} />
           {/* M255-D：临床规则引擎 V3 */}
           <Route path="clinical-rule-engine-v3/report" element={<ClinicalRuleEngineV3 />} />
           {/* M256-A：患者安全 V3 */}
@@ -6676,6 +6669,10 @@ export default function AppRoutes() {
               </RequirePermission>
             }
           />
+          {/* 画像趋势历史子页：默认关闭的可回退挂载点（开关唯一来源见 @/config，是否挂回待产品拍板） */}
+          {trendHistoryPageRoutes.map((route) => (
+            <Route key={route.path} path={route.path} element={route.element} />
+          ))}
           {/* M301-A：医生显式反馈闭环 V13 */}
           <Route path="feedback" element={<Feedback />} />
           {/* M301-B：修改点归因与经验补丁 V13 */}
