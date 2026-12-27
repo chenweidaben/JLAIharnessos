@@ -1,6 +1,6 @@
 # 环境解封执行手册（r69 / C2）
 
-> 适用范围：本机（`D:\jianlan-repos\JLAIharnessos`，分支 `consult-agent-m86`，HEAD `a6c2cb93cc0c171d11504fa37b4dd7584d34f1cb`）上三类环境阻塞的解封操作——① JDK21 安装与 Java 集成批次开闸；② Smart App Control（SAC）拦截 `plpgsql.dll` 的三条处置路径；③ 5433 PostgreSQL 实例启动与 `anchor-a` / `anchor-b` / `profile-a` 三批集成复跑。
+> 适用范围：本机（`D:\jianlan-repos\JLAIharnessos`，分支 `consult-agent-m86`）上三类环境项的处置与判定口径——① JDK21 安装与 Java 集成批次开闸（含 §1.5 Java monolith Cookie 兜底实验结论、JDK17 环境受限项判定）；② Smart App Control 与 `plpgsql.dll`：现状已更正为「实例没起 + 首载偶发拦截」，历史三条处置路径（A/B/C）保留作记录、当前不需要执行；③ 5433 PostgreSQL 实例启动（§3.0 测试库自举）与 `anchor-a` / `anchor-b` / `profile-a` 三批集成复跑。
 >
 > **纪律红线（先于一切步骤）**
 >
@@ -157,18 +157,64 @@ $env:JAVA_HOME
 - 怎么算回滚成功：`java -version` 首行回到 `17.`；`C:\Program Files\Microsoft\` 下不再有 `jdk-21*` 目录；聚合工程编译门禁按 JDK17 口径恢复。
 - 可逆性：本块所有操作可逆；JDK17 安装目录与仓库 `JAVA_HOME_17` 常量自始至终未被覆盖。
 
+### 1.5 Java monolith 侧 Cookie 兜底实验：结论与「JDK17 环境受限」判定口径
+
+**为什么写在这里：** 这个结论决定「迁移到统一请求层的页面必须显式带 `Bearer`」这条前提是否成立，而它的运行态那一半被 JDK 版本卡住，属于本手册负责的**环境受限项**，必须在同一处以同一种口径登记，不能散落在简报里被读成「已通过」。
+
+**实验（2026-12-25，第 10 批落地）：**
+
+```powershell
+Set-Location D:\jianlan-repos\JLAIharnessos
+& 'C:\Program Files\nodejs\node.exe' scripts/ci/javaSessionFallbackProbe.mjs `
+    --json=reports/ci/java-session-fallback-probe-20261225.json
+```
+
+- 只用 Node 内置模块；**不启动 Spring、不连库**；退出码 `0` = 断言全绿且负样本全红。
+- 证据：`reports/ci/java-session-fallback-probe-20261225.json`（每条断言带证据行号与负样本逐条结果）。
+- 设计与盲区全文：`docs/ops/java-session-fallback-experiment-20261225.md`。
+
+**已证（源码事实层）：** monolith 为 `SessionCreationPolicy.STATELESS` + 仅 `Authorization: Bearer` 鉴权栈；`setAuthentication` 装配点不读 Cookie/会话；`src/main/java` 全量 655 个 `.java` 文件零 `getCookies()/JSESSIONID/getSession()/HttpSession` 命中；废弃 `AuthInterceptor` 是 `return true` 空壳且未注册；`/api/**` 为 `authenticated()`。负样本（故意写一份 ALWAYS + 读 Cookie 恢复认证的实现）**7/7 判红**，证明断言不是空转。
+
+**未证（运行态）：** `jlmedaios-monolith/pom.xml` 的 `java.version=21`，本机只有 JDK17 —— 编不出、跑不了 MockMvc，`runtime.verdict = NOT_EXECUTED`，**没有一条「只带 Cookie → 401」的实测证据**。该字段在证据 JSON 里独立存在，不写进断言冒充通过。
+
+**因此这两步在 JDK17 环境的判定口径（与 §1.3「不得写成通过的情形」同源）：**
+
+| 步骤 | 现状 | 允许的写法 | 禁止的写法 |
+| --- | --- | --- | --- |
+| `java-monolith-it` | `status=blocked`、`exitCode=null` | 「环境受限：需 JDK21，本机 JDK17」 | 「通过」「跳过（skip）」「已验证」 |
+| `monolith-mvn-test` | `status=blocked`、`exitCode=null` | 同上 | 同上 |
+
+- `gate:all` 摘要里这两步的 `blocked` 是**环境项**，与代码红分开统计；`fail=0` 时才可写 PASS，且必须同时写 `blocked=2`。
+- 想真正闭环：装 JDK21 后补三条 MockMvc 断言（只带 Cookie → 401/403；裸请求 → 401/403；合法 Bearer → 200），设计见实验文档 §6。三条齐了才允许把 `runtime.verdict` 从 `NOT_EXECUTED` 改成实测结论。
+- 与 BFF 侧结论（`reports/ci/cookie-fallback-probe-20261223.json`）的关系：两边含义一致 —— 不存在「靠后端会话省事」的路线，前端页面必须显式带 Bearer；这正是第 8–11 批持续把 raw `fetch` 迁进 `@/api/client` 的前提。
+
 ---
 
-## 2. Smart App Control 拦 `plpgsql.dll` 的三条处置路径
+## 2. Smart App Control 与 `plpgsql.dll`：现状更正 + 三条历史处置路径
 
-### 2.0 背景与被拦对象
+### 2.0 现状更正（2026-12-27 实测）
+
+**先说结论：本机不存在「SAC 把 `postgres.exe` / `pg_ctl.exe` 替换成 1 字节占位文件」这一问题。** 2026-12-27 实测：
+
+| 项 | 实测值 |
+| --- | --- |
+| `C:\postgres\pgsql\bin\postgres.exe` | 8,687,616 字节；`postgres --version` → `PostgreSQL 16.15` |
+| `C:\postgres\pgsql\bin\pg_ctl.exe` | 124,928 字节 |
+| `C:\postgres\data2` | 存在；`pg_ctl status -D C:\postgres\data2` → `no server running` |
+| 127.0.0.1:5433 | 起库前未监听 |
+
+即：**`gate-3` 红的真实原因是实例没起**，按 §3.0 起库即清（当日最终 `gate:all` 摘要 `reports/gate-runs/gate-all-20261227-0644.json` 中 gate-3 与 pg-integration 均 PASS）。另一条实测是 `plpgsql.dll` 在实例刚重启后的**第一次**调用被应用控制策略拦了一次（58P01），同机复验即通、整批集成 6 pass —— 判定为一次性现象，处置口径见 §3.0 失败回退路径表最后一行。
+
+> 下面 2.1–2.3 是 2026-12 早些时候按「SAC 拦截导致实例不可用」这一（后被实测推翻的）前提写的三条路径，**保留作历史记录，当前不需要执行**。若将来真的出现「DLL 被稳定拦截、重启也不恢复」，再回到本节按 A/B/C 评估；任何时候都不以「改应用控制策略」作为常规解封手段。
+
+### 2.1 背景与被拦对象（历史假设）
 
 | 项 | 内容 |
 | --- | --- |
 | 被拦文件 | `C:\postgres\pgsql\lib\plpgsql.dll`（本机 PG 16 发行版自带） |
 | 依赖位置 | 同目录 `C:\postgres\pgsql\lib\` 与 `C:\postgres\pgsql\bin\` 的配套 DLL / 可执行文件 |
-| 拦截表现 | 5433 实例无法启动；SAC 在 DLL / 可执行文件加载层拦截未签名或无信誉的文件 |
-| 现状 | 实例停机（connection refused）；数据目录 `C:\postgres\data2` 未被删改 |
+| 拦截表现 | （历史假设）5433 实例无法启动；SAC 在 DLL / 可执行文件加载层拦截未签名或无信誉的文件 |
+| 现状 | **已被 2026-12-27 实测推翻**：二进制完好（8,687,616 / 124,928 字节）、PG 16.15 可执行、实例按 §3.0 起库正常；本节仅作历史记录 |
 | 三条路径 | A：关闭 SAC（整体开关）；B：按文件允许（**结论：不可行**）；C：换受信任发行版重装实例 |
 
 > 三条路径均需人工在本机核对；SAC 的 UI 位置、版本行为属系统级事实，仓库内无法核实。
