@@ -1,0 +1,34 @@
+{
+  "batch": "r81/S62 第 11 批",
+  "capturedAt": "2026-12-27T08:25:00.000Z",
+  "branch": "consult-agent-m86",
+  "heads": {
+    "local": "521190fcfda4732011924b8a24080436088a3f6e",
+    "origin": "521190fcfda4732011924b8a24080436088a3f6e",
+    "mirror": "521190fcfda4732011924b8a24080436088a3f6e"
+  },
+  "allEqual": true,
+  "basis": {
+    "pushRange": "ff9d59cd..521190fc",
+    "localCommand": "git rev-parse HEAD",
+    "remoteCommand": "git ls-remote <remote> refs/heads/consult-agent-m86 | Select-String '^[0-9a-f]{40}'",
+    "sshEnv": "GIT_SSH_COMMAND='ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=20'"
+  },
+  "gate": {
+    "summary": "reports/gate-runs/gate-all-20261227-0814.json",
+    "head": "5b3819d13383bb096380a672d5ca1050f34f5965",
+    "ok": true,
+    "dirty": false,
+    "fail": 0,
+    "blocked": ["java-monolith-it", "monolith-mvn-test"]
+  },
+  "closure": {
+    "tier": "closure",
+    "remoteCompared": true,
+    "verdict": "GREEN",
+    "exit": 0,
+    "command": "bun run scripts/ci/gateClosureCheck.ts --summary=reports/gate-runs/gate-all-20261227-0814.json --tier=closure"
+  },
+  "redRunPreserved": "reports/gate-runs/gate-all-20261227-0758.json (fail=2: gate-15 + unit-full)",
+  "copyright": "Copyright (c) 2026 杭州健澜科技有限公司"
+}

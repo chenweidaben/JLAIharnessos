@@ -7,6 +7,7 @@
 | --- | --- | --- | --- | --- | --- |
 | r81/S62 第 10 批（12-25） | 2026-12-25 14:0x | PASS 34 步 / pass=32 / fail=0 / blocked=2 | GREEN | `5b57140d59109468fe2859fb4d5aaa5e30bfa42f` | `reports/gate-runs/gate-all-20261225-0554.json` |
 | 第 10 批 + 12-27 补跑 | 2026-12-27 15:0x | PASS 34 步 / pass=32 / fail=0 / blocked=2（`java-monolith-it`、`monolith-mvn-test`，仅因无 JDK21） | GREEN @ `af67f56c`，最终 HEAD `ff9d59cd` 复跑仍 GREEN | `ff9d59cdfc171dcb41a9678de5b3f532fa3a27bc` | `reports/gate-runs/gate-all-20261227-0644.json` |
+| r81/S62 第 11 批（12-27） | 2026-12-27 16:3x | PASS 34 步 / pass=32 / fail=0 / blocked=2（同上，仅 JDK21 两项；首跑红档 fail=2 已保留） | GREEN @ `521190fc` | `521190fcfda4732011924b8a24080436088a3f6e` | `reports/gate-runs/gate-all-20261227-0814.json` |
 
 ## 12-27 补跑要点（已收口，勿再当阻塞）
 
@@ -15,6 +16,23 @@
 - `gate-15` + `unit-full`：因 runbook 里自写的一条客户端命令缺 `-U`（第 15 条「PG 客户端身份前置断言」扫出）被判红，补 `-U` 后 `pgClientTarget --gate` 违规 0 PASS、两个测试文件 26 pass。
 - 红档全留：`gate-all-20261227-0613.json`（fail=1）、`gate-all-20261227-0629.json`（fail=2），未删改。
 
-## 第 11 批（进行中）
+## 第 11 批（已收口）
 
-开工时间：2026-12-27 16:1x。四项：① pages/admin 第四批直连迁移（棘轮基线 1666 再降 20–30）；② 趋势卡片取数/空态/错误态/加载态/a11y + 窗口粒度配置常量；③ Logs 忽略页登记 + 误挂路由守卫用例；④ Java 兜底结论入 runbook（JDK17 环境受限项）。收口口径同前：`gate:all --keep-going` fail=0、closure 档带远端 GREEN、推送后 ls-remote 三端实证一致。
+| 项 | 事实 |
+| --- | --- |
+| 收口时间 | 2026-12-27 16:2x–16:3x |
+| gate:all（绿档） | PASS｜34 步｜pass=32｜fail=0｜blocked=2｜`dirty=false`｜head=`5b3819d1`｜摘要 `reports/gate-runs/gate-all-20261227-0814.json` |
+| 首次门禁（红档，保留） | FAIL｜fail=2（`gate-15` + `unit-full`）｜摘要 `reports/gate-runs/gate-all-20261227-0758.json`｜根因与改法见 §1 |
+| closure（带远端比对） | GREEN @ `521190fc`（`gateClosureCheck.ts --summary=...0814.json --tier=closure`，exit=0） |
+| 三端 SHA | `521190fcfda4732011924b8a24080436088a3f6e`（local=origin=mirror，实测）｜证据 `reports/ci/three-end-sha-20261227-c11.json` |
+| 推送区间 | `ff9d59cd..521190fc`，origin / mirror 均 fast-forward，无强推无 amend |
+| 简报 | `reports/patrol/patrol-20261227-r81-s62-c11-batch4-trend-logs-java.md` |
+| 阻塞（未跑） | 仅 `java-monolith-it`、`monolith-mvn-test`，唯一原因无 JDK21；`pg-integration` / `pytest` / `mvn-compile` 本批真跑真过 |
+
+四项落地读数（详见简报与 `docs/ops/api-layer-consolidation-batch4-20261227.md`）：④批迁移 35 文件 / 39 调用点，棘轮 1666→**1628**（差额 0 PASS），`pages/admin` 保留直连 6 处（Backup 2、Import 1、Migrations 2、reports/Export 1，逐条写了原因）；趋势卡片默认窗口粒度收成 `trendWindowPolicy.ts` 可配置常量（非法值不夹取不回退、不发请求）+ 空态/系列长度不一致提示/a11y，定向 `vitest` 9 文件 132 例全绿；`pages/admin/Logs` 只登记「存在但未入库、无路由引用」+ 3 条守卫断言，**未改** `web/.gitignore`；runbook 新增 §1.5 把 Java monolith Cookie 兜底结论与 JDK17 受限判定口径固化（允许写环境受限，禁止写通过/跳过/已验证）。
+
+## 第 11 批踩坑（同类第二次，写进反面清单）
+
+- 上一批：runbook 里写了缺 `-U` 的客户端命令 → `gate-15` 判红。
+- 本批：**复述**这件事时又把那条命令字面量写回台账 → `gate-15` 再判红，并连带 `unit-full` 两条真仓扫面用例失败（扫描面 3406 文件）。
+- 结论：文档里描述这类事故时，**不要写出可被扫描器识别的命令字面量**，用「一条缺 `-U` 的客户端命令」这类表述；门禁与断言不动。
