@@ -211,6 +211,17 @@ export const GATE_STEPS: readonly GateStepRule[] = [
     run: 'bun run scripts/ci/legacyApiPrefixCodemod.ts --gate',
     mustPrecede: ['bun run test:unit'],
   },
+  {
+    // r82（第 18 条）：前后端契约漂移机检 —— 声明层双向比对（前端类型成员 ↔ 契约键集合：前端独有键、
+    // 契约未引用键）+ 源码扫描（web/src 画像对象字段读取绕过类型即红）+ 豁免棘轮（条数与内容只许减不许增）。
+    // 目的：拦住「后端改了字段、前端类型静默变空值」这类两侧静默脱节。只读契约文档与冻结基线，绝不改写；
+    // 失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。规则单源在本文件 GATE_STEPS 第 18 条。
+    // 基线变动（显式声明）：GATE_STEPS 17 → 18，GATE_PIPELINE_STEPS 35 → 36（计划 36、入表 35 由 pipelineStepCounts() 派生）。
+    job: 'unit-test',
+    name: '前后端契约漂移机检（前端类型 ↔ 契约键双向比对 + 源码读取漂移拦截 + 豁免棘轮）',
+    run: 'bun run scripts/ci/profileContractDriftCheck.ts --check',
+    mustPrecede: ['bun run test:unit'],
+  },
 ];
 
 /** 依赖链：作业内必须出现的步骤（按 uses / run 前缀匹配） */

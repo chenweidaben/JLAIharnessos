@@ -223,6 +223,11 @@ jobs:
       # 规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 17 条。
       - name: 历史 API 前缀字面量门禁（web/src 零直连 /api/v1，自检 + 扫面下限 + 候选即失败）
         run: bun run scripts/ci/legacyApiPrefixCodemod.ts --gate
+      # r82（第 18 条）：前后端契约漂移机检 —— 前端类型成员 ↔ 契约键集合双向比对（前端独有键 / 契约未引用键），
+      # 叠加 web/src 画像对象字段读取绕过类型扫描与豁免棘轮；防后端改字段、前端类型静默变空值。只读契约与基线，
+      # 不改写。失败即中止本作业（不得 continue-on-error / if 跳过 / || true）。规则单源在 ciWorkflowPolicy.ts GATE_STEPS 第 18 条。
+      - name: 前后端契约漂移机检（前端类型 ↔ 契约键双向比对 + 源码读取漂移拦截 + 豁免棘轮）
+        run: bun run scripts/ci/profileContractDriftCheck.ts --check
       - name: 运行后端单元测试
         run: bun run test:unit
 

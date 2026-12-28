@@ -63,8 +63,8 @@ describe('第 17 条门禁：登记与 CI 接线（步数全部派生自单一�
     expect(index).toBeGreaterThanOrEqual(0);
     expect(gateRules[index]?.id).toBe(`gate-${index + 1}`);
     expect(gateRules.length).toBe(GATE_STEPS.length);
-    // 与第 16 条（审计链）相邻：历史前缀门禁追加在末尾，不插队改历史编号
-    expect(gateRules[index]?.id).toBe(`gate-${GATE_STEPS.length}`);
+    // 编号由 GATE_STEPS 顺序派生；后续新增门禁（如第 18 条契约漂移机检）可追加在其后，
+    // 本条不绑定「必须是最后一条」，只断言其在流水线中的位置与注册表顺序一致。
   });
 
   test('ci.yml：该 run 恰好 1 次、排在 test:unit 之前、无 continue-on-error / if 跳过', () => {

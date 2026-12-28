@@ -878,7 +878,7 @@ export interface DriftEvidence {
     readonly findings: readonly Finding[];
   };
   readonly gateIntegration: {
-    readonly status: 'independent-cli-not-enrolled';
+    readonly status: 'enrolled-in-pipeline';
     readonly reason: string;
     readonly registries: readonly string[];
     readonly blockingAssertions: readonly string[];
@@ -955,10 +955,10 @@ export function runCheck(options: RunOptions = {}): DriftEvidence {
       findings: reverseResult.findings,
     },
     gateIntegration: {
-      status: 'independent-cli-not-enrolled',
+      status: 'enrolled-in-pipeline',
       reason:
-        '步数断言已改为从注册表单一来源派生（pipelineStepCounts()：planned/inReport/gates/blocked），' +
-        '不再硬编码 16/33；本漂移检查仍以独立 CLI 交付，未挂入 gate:all，后续按需再登记进流水线。',
+        '已登记为 GATE_STEPS 第 18 条（流水线 id gate-18），由 GATE_PIPELINE_STEPS 从注册表单一来源派生，' +
+        '进入 gate:all 流水线与 CI unit-test 作业；步数口径由 pipelineStepCounts() 派生，不手抄魔数。',
       registries: [
         'scripts/ci/ciWorkflowPolicy.ts#GATE_STEPS',
         'scripts/ci/ciWorkflowPolicy.ts#GATE_PIPELINE_STEPS',
@@ -968,6 +968,8 @@ export function runCheck(options: RunOptions = {}): DriftEvidence {
         'tests/unit/auditChainGateWiring.test.ts: GATE_STEPS.length===pipelineStepCounts().gates / GATE_PIPELINE_STEPS.length===pipelineStepCounts().planned',
         'tests/unit/authzBypassCiStep.test.ts: GATE_STEPS.length===pipelineStepCounts().gates',
         'tests/unit/envIsolation.test.ts: GATE_PIPELINE_STEPS.length===pipelineStepCounts().planned',
+        'tests/unit/gateAll.test.ts: gate 步由 GATE_STEPS map 派生，编号 1..N 同源',
+        'tests/unit/legacyApiPrefixGateStep.test.ts: ci.yml 内各 gate run 恰好 1 次且排在 test:unit 之前',
       ],
     },
     verdict: result.verdict,
