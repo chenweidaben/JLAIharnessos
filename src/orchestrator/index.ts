@@ -111,6 +111,16 @@ export { MedicalToolInvoker } from './adapters/medicalToolAdapter.js';
 export type { MedicalContextProvider } from './adapters/medicalToolAdapter.js';
 export { CoreLlmAdapter, resolveModelAlias } from './adapters/llmAdapter.js';
 export { RetrievalEngineRagAdapter } from './adapters/ragAdapter.js';
+export {
+  ExternalRagAdapter,
+  createExternalRagRetriever,
+  mapRagflowChunk,
+} from './adapters/externalRagAdapter.js';
+export type {
+  ExternalRagConfig,
+  ExternalRagProvider,
+  ExternalRagError,
+} from './adapters/externalRagAdapter.js';
 export { VoiceAsrToolInvoker, CompositeToolInvoker, TRANSCRIBE_VOICE_TOOL } from './adapters/voiceAsrToolAdapter.js';
 export {
   MockWorkflowLlm,
