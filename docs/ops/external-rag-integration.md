@@ -1,4 +1,4 @@
-# 外部 RAG 提供者对接说明（RAGFlow / FastGPT）
+# 外部 RAG 提供者对接说明
 
 - 所属：健澜AI原生医院操作系统OS · 编排层适配器
 - 关联 ADR：[017-外部RAG与智能体平台选型决策](../adr/017-外部RAG与智能体平台选型决策.md)
@@ -7,14 +7,14 @@
 
 ## 1. 定位
 
-外部 RAG 适配器实现编排层 SPI `IRagRetriever`，把外部开源 RAG 引擎的 HTTP 检索结果映射为内核 `RagChunk`。适配器是**可插拔提供者**：装配层按配置注入，未配置外部 RAG 时工作流走自研检索或 Mock，零外网不发任何请求。
+外部 RAG 适配器实现编排层 SPI `IRagRetriever`，把外部 RAG 引擎的 HTTP 检索结果映射为内核 `RagChunk`。适配器是**可插拔提供者**：装配层按配置注入，未配置外部 RAG 时工作流走自研检索或 Mock，零外网不发任何请求。
 
 ```
 编排内核（合规 / 收口）
   └─ IRagRetriever ──┬─ RetrievalEngineRagAdapter（自研检索引擎）
                       ├─ MockRagRetriever（演示 / 测试）
-                      └─ ExternalRagAdapter ── HTTP ── RAGFlow（首选）
-                                          └─ FastGPT（预留，未接端点）
+                      └─ ExternalRagAdapter ── HTTP ── 外部 HTTP RAG 检索引擎（已接入）
+                                          └─ 外部可视化编排面（预留，未接端点）
 ```
 
 ## 2. SPI 契约（来自 engine/runtime.ts）
@@ -32,31 +32,31 @@
 
 | 配置项 | 类型 | 必填 | 默认 | 说明 |
 |---|---|---|---|---|
-| `provider` | `'ragflow' \| 'fastgpt'` | 是 | — | 提供者；`fastgpt` 为预留位，本轮不发请求 |
+| `provider` | `'http-rag' \| 'visual-flow'` | 是 | — | 提供者；`visual-flow` 为预留位，本轮不发请求 |
 | `baseUrl` | `string` | 是 | — | 服务根地址，内网 / loopback，如 `http://127.0.0.1:9380` |
 | `apiKey` | `string` | 否 | — | 仅用于 `Authorization: Bearer` 头，不入元数据、不落日志 |
 | `knowledgeBaseMap` | `Record<string,string>` | 否 | — | 本地知识库名 → 外部数据集 ID；未配置按原名透传 |
 | `timeoutMs` | `number` | 否 | `8000` | 调用超时（毫秒） |
-| `fetchImpl` | `typeof fetch` | 否 | 全局 `fetch` | 测试注入 mock；生产无需传 |
+| `fetchImpl` | `ExternalRagFetch` | 否 | 全局 `fetch` | 测试注入 mock；生产无需传 |
 | `onError` | `(error) => void` | 否 | — | 失败观测回调，仅携带阶段 / 状态 / 消息，不含医疗正文 |
 
 ### 推荐环境变量（装配层读取，前缀 `EXTERNAL_RAG_`）
 
 | 环境变量 | 对应配置 | 示例 |
 |---|---|---|
-| `EXTERNAL_RAG_PROVIDER` | `provider` | `ragflow` |
+| `EXTERNAL_RAG_PROVIDER` | `provider` | `http-rag` |
 | `EXTERNAL_RAG_BASE_URL` | `baseUrl` | `http://127.0.0.1:9380` |
-| `EXTERNAL_RAG_API_KEY` | `apiKey` | `ragflow-xxxxxxxx` |
+| `EXTERNAL_RAG_API_KEY` | `apiKey` | `external-xxxxxxxx` |
 | `EXTERNAL_RAG_TIMEOUT_MS` | `timeoutMs` | `8000` |
 | `EXTERNAL_RAG_KB_MAP` | `knowledgeBaseMap` | `{"kb1":"ds-100","kb2":"ds-200"}`（JSON） |
 
 未设置 `EXTERNAL_RAG_BASE_URL` 时，装配层应**跳过**外部适配器，回退自研 / Mock。
 
-## 4. RAGFlow 对接（已固化）
+## 4. 外部 HTTP RAG 对接（已固化）
 
 ### 4.1 部署依赖（私有化）
 
-RAGFlow 1.0 单二进制运行，依赖以下中间件（以官方 compose 为准）：
+外部重型 RAG 单二进制运行，依赖以下中间件（以官方 compose 为准）：
 
 - 文档引擎：Elasticsearch / Infinity / OceanBase 之一
 - 元数据：MySQL
@@ -64,7 +64,7 @@ RAGFlow 1.0 单二进制运行，依赖以下中间件（以官方 compose 为�
 - 缓存：Kvrocks
 - 消息：NATS JetStream
 - 分析：ClickHouse
-- 硬件：4c16g、50GB 磁盘；DeepDoc 版式 / OCR / 表格识别为 CPU 推理
+- 硬件：4c16g、50GB 磁盘；版式 / OCR / 表格识别为 CPU 推理
 
 ### 4.2 检索请求
 
@@ -83,7 +83,7 @@ Header：`Authorization: Bearer <apiKey>`、`Content-Type: application/json`。
 
 ### 4.3 字段映射
 
-| RAGFlow 原始字段 | 内核 `RagChunk` | 备注 |
+| 外部原始字段 | 内核 `RagChunk` | 备注 |
 |---|---|---|
 | `id` / `chunk_id` | `id` | 缺省按内容哈希生成 |
 | `content` | `content` | 空内容片段剔除 |
@@ -132,7 +132,7 @@ import { createExternalRagRetriever } from '@/orchestrator/adapters/externalRagA
 // 装配层从环境变量解析后注入；baseUrl 为空则回退自研 / Mock
 const rag = process.env.EXTERNAL_RAG_BASE_URL
   ? createExternalRagRetriever({
-      provider: (process.env.EXTERNAL_RAG_PROVIDER ?? 'ragflow') as 'ragflow',
+      provider: (process.env.EXTERNAL_RAG_PROVIDER ?? 'http-rag') as 'http-rag',
       baseUrl: process.env.EXTERNAL_RAG_BASE_URL,
       apiKey: process.env.EXTERNAL_RAG_API_KEY,
       timeoutMs: Number(process.env.EXTERNAL_RAG_TIMEOUT_MS) || undefined,
@@ -144,18 +144,18 @@ const rag = process.env.EXTERNAL_RAG_BASE_URL
   : new RetrievalEngineRagAdapter(engine);
 ```
 
-## 7. FastGPT 预留位
+## 7. 预留编排面 provider
 
-`fastgpt` provider 已在类型与构造校验中预留；其独立检索端点未在本仓固化前，`retrieve` 不发外部请求、返回空片段并经 `onError` 标注。待二期核验 FastGPT 稳定检索 / MCP 端点后，在适配器内补请求体与响应映射，不改动 SPI 与调用方。
+`visual-flow` provider 已在类型与构造校验中预留；其独立检索端点未在本仓固化前，`retrieve` 不发外部请求、返回空片段并经 `onError` 标注。待二期核验其稳定检索 / MCP 端点后，在适配器内补请求体与响应映射，不改动 SPI 与调用方。
 
 ## 8. 验证
 
 - 单测：`bun test tests/unit/orchestrator/externalRagAdapter.test.ts`
-- 覆盖：构造校验、知识库登记、请求组装与鉴权头、字段映射与归一、阈值 / 权威限定 / TopK 过滤、四类失败降级、空查询短路、FastGPT 预留不发请求。
+- 覆盖：构造校验、知识库登记、请求组装与鉴权头、字段映射与归一、阈值 / 权威限定 / TopK 过滤、四类失败降级、空查询短路、预留编排面不发请求。
 
 ## 9. 二期待办
 
-1. RAGFlow 私有化部署 Compose 与数据集 ID 台账；
+1. 外部重型 RAG 私有化部署 Compose 与数据集 ID 台账；
 2. 文档接入与切片管道，引用溯源回链到内核片段；
 3. 按知识库 / 场景在装配层开关外部提供者；
-4. 核验 FastGPT 检索 / MCP 端点后补 `fastgpt` 映射。
+4. 核验预留编排面检索 / MCP 端点后补 `visual-flow` 映射。

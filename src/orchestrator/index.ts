@@ -114,7 +114,7 @@ export { RetrievalEngineRagAdapter } from './adapters/ragAdapter.js';
 export {
   ExternalRagAdapter,
   createExternalRagRetriever,
-  mapRagflowChunk,
+  mapExternalChunk,
 } from './adapters/externalRagAdapter.js';
 export type {
   ExternalRagConfig,

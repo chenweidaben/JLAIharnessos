@@ -1,7 +1,7 @@
 /**
  * 健澜AI原生医院操作系统OS - 外部 RAG 知识库提供者适配器（可插拔）
  *
- * 把外部开源 RAG 引擎（首选 RAGFlow；FastGPT 为预留 provider）的 HTTP 检索结果，
+ * 把外部 RAG 引擎（HTTP 检索型提供者；另预留外部可视化编排面）的 HTTP 检索结果，
  * 适配为编排层 SPI `IRagRetriever`。编排内核、医疗工具注册表、PHI 隔离与证据收口
  * 全部留在本系统，外部引擎只提供候选知识片段，不参与医疗结论判定。
  *
@@ -11,7 +11,7 @@
  *  - API Key 仅用于 Authorization 头，不写进片段元数据、不落日志；
  *  - 适配器不直接读取环境变量，配置由装配层注入（便于测试与多租户隔离）。
  *
- * RAGFlow 检索接口（2026-12 核对，见 docs/ops/external-rag-integration.md）：
+ * 外部 HTTP 检索接口（见 docs/ops/external-rag-integration.md）：
  *   POST {baseUrl}/api/v1/retrieval
  *   Header: Authorization: Bearer <apiKey>
  *   Body:   { question, dataset_ids: string[], page_size, similarity_threshold }
@@ -23,8 +23,12 @@
 
 import type { IRagRetriever, RagChunk, RagQuery } from '../engine/runtime.js';
 
-/** 已接入检索端点的外部提供者；FastGPT 预留，待其稳定检索端点确认后补映射 */
-export type ExternalRagProvider = 'ragflow' | 'fastgpt';
+/**
+ * 外部提供者类型：
+ *  - `http-rag`：已接入的 HTTP 型 RAG 检索引擎；
+ *  - `visual-flow`：预留的外部可视化编排面，独立检索端点固化前不发请求。
+ */
+export type ExternalRagProvider = 'http-rag' | 'visual-flow';
 
 /** 外部 RAG 装配配置（由装配层从环境/配置中心解析后注入） */
 export interface ExternalRagConfig {
@@ -50,8 +54,8 @@ export interface ExternalRagError {
   upstreamStatus?: number;
 }
 
-/** RAGFlow 原始分块（字段均可缺省，宽松子集） */
-interface RawRagflowChunk {
+/** 外部分块原始结构（字段均可缺省，宽松子集） */
+interface RawExternalChunk {
   id?: string;
   chunk_id?: string;
   content?: string;
@@ -77,12 +81,12 @@ export interface ExternalRagHttpResponse {
 /** 外部 fetch 最小签名（测试可注入桩；生产取全局 fetch） */
 export type ExternalRagFetch = (url: string, init: RequestInit) => Promise<ExternalRagHttpResponse>;
 
-/** RAGFlow 检索响应（外层 code 非 0 视为业务失败） */
-interface RagflowRetrievalResponse {
+/** 外部检索响应（外层 code 非 0 视为业务失败） */
+interface ExternalRetrievalResponse {
   code?: number;
   message?: string;
   data?: {
-    chunks?: RawRagflowChunk[];
+    chunks?: RawExternalChunk[];
   };
 }
 
@@ -94,16 +98,16 @@ function clamp01(n: number): number {
 }
 
 /** 提取外部分块相关度：优先 similarity，回退 score/term/vector，缺省 0 */
-function rawScore(chunk: RawRagflowChunk): number {
+function rawScore(chunk: RawExternalChunk): number {
   const v = chunk.similarity ?? chunk.score ?? chunk.term_similarity ?? chunk.vector_similarity;
   return typeof v === 'number' ? v : 0;
 }
 
 /**
- * RAGFlow 原始分块 -> 编排层 RagChunk（纯函数，便于单测）。
+ * 外部分块 -> 编排层 RagChunk（纯函数，便于单测）。
  * 外部片段权威级别固定为 general，不提升为指南/标准。
  */
-export function mapRagflowChunk(raw: RawRagflowChunk, datasetId: string, provider: ExternalRagProvider): RagChunk {
+export function mapExternalChunk(raw: RawExternalChunk, datasetId: string, provider: ExternalRagProvider): RagChunk {
   const content = raw.content ?? '';
   const source = raw.document_keyword ?? raw.doc_name ?? raw.title ?? datasetId;
   return {
@@ -144,7 +148,7 @@ export class ExternalRagAdapter implements IRagRetriever {
     if (!config.baseUrl || config.baseUrl.trim() === '') {
       throw new Error('ExternalRagAdapter: baseUrl 不能为空');
     }
-    if (config.provider !== 'ragflow' && config.provider !== 'fastgpt') {
+    if (config.provider !== 'http-rag' && config.provider !== 'visual-flow') {
       throw new Error(`ExternalRagAdapter: 不支持的 provider ${String(config.provider)}`);
     }
     this.cfg = {
@@ -170,7 +174,7 @@ export class ExternalRagAdapter implements IRagRetriever {
     if (!raw) return [];
 
     const chunks = (raw.data?.chunks ?? [])
-      .map((c) => mapRagflowChunk(c, externalIds[0], this.cfg.provider))
+      .map((c) => mapExternalChunk(c, externalIds[0], this.cfg.provider))
       .filter((c) => c.content.trim() !== '' && c.score >= query.scoreThreshold);
 
     const filtered = query.authoritativeOnly
@@ -190,10 +194,10 @@ export class ExternalRagAdapter implements IRagRetriever {
   }
 
   /** 调用外部检索；失败返回 null（由上层降级为空片段） */
-  private async callRetrieval(query: RagQuery, datasetIds: string[]): Promise<RagflowRetrievalResponse | null> {
-    if (this.cfg.provider === 'fastgpt') {
-      // FastGPT 独立检索端点尚未在本仓固化；预留 provider 位，接入时补请求/映射。
-      this.reportError({ stage: 'request', message: 'fastgpt provider 检索端点尚未接入，本轮不发请求' });
+  private async callRetrieval(query: RagQuery, datasetIds: string[]): Promise<ExternalRetrievalResponse | null> {
+    if (this.cfg.provider === 'visual-flow') {
+      // 预留的外部可视化编排面检索端点尚未在本仓固化；接入时补请求/映射。
+      this.reportError({ stage: 'request', message: 'visual-flow provider 检索端点尚未接入，本轮不发请求' });
       return null;
     }
 
@@ -228,9 +232,9 @@ export class ExternalRagAdapter implements IRagRetriever {
       return null;
     }
 
-    let body: RagflowRetrievalResponse;
+    let body: ExternalRetrievalResponse;
     try {
-      body = (await res.json()) as RagflowRetrievalResponse;
+      body = (await res.json()) as ExternalRetrievalResponse;
     } catch (err) {
       this.reportError({ stage: 'parse', message: (err as Error).message });
       return null;

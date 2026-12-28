@@ -1,9 +1,9 @@
 /**
  * 健澜AI原生医院操作系统OS - 外部 RAG 提供者适配器单元测试
  *
- * 覆盖 ExternalRagAdapter：构造配置校验、知识库登记判定、RAGFlow 检索请求组装、
+ * 覆盖 ExternalRagAdapter：构造配置校验、知识库登记判定、外部检索请求组装、
  * 响应字段映射与相关度归一、阈值/权威限定/TopK 过滤、网络与业务失败降级为空片段、
- * FastGPT 预留 provider 不发请求。fetch 全部注入 mock，不触达真实外网、不依赖时间。
+ * 预留编排面 provider 不发请求。fetch 全部注入 mock，不触达真实外网、不依赖时间。
  *
  * Copyright (c) 2026 杭州健澜科技有限公司
  * SPDX-License-Identifier: Apache-2.0
@@ -15,7 +15,7 @@ import {
   ExternalRagAdapter,
   type ExternalRagFetch,
   type ExternalRagHttpResponse,
-  mapRagflowChunk,
+  mapExternalChunk,
 } from '@/orchestrator/adapters/externalRagAdapter.js';
 import type { RagQuery } from '@/orchestrator/engine/runtime.js';
 
@@ -61,24 +61,24 @@ function okResponse(chunks: Record<string, unknown>[], code = 0) {
 
 describe('构造校验', () => {
   it('baseUrl 为空抛错', () => {
-    expect(() => new ExternalRagAdapter({ provider: 'ragflow', baseUrl: '   ' })).toThrow();
+    expect(() => new ExternalRagAdapter({ provider: 'http-rag', baseUrl: '   ' })).toThrow();
   });
 
   it('provider 非法抛错', () => {
     // @ts-expect-error 故意传入非法 provider 验证运行期校验
-    expect(() => new ExternalRagAdapter({ provider: 'weaviate', baseUrl: 'http://x' })).toThrow();
+    expect(() => new ExternalRagAdapter({ provider: 'unknown-rag', baseUrl: 'http://x' })).toThrow();
   });
 });
 
 describe('hasKnowledgeBase - 登记判定', () => {
   it('未配置映射表时默认放行', () => {
-    const adapter = new ExternalRagAdapter({ provider: 'ragflow', baseUrl: 'http://127.0.0.1:9380' });
+    const adapter = new ExternalRagAdapter({ provider: 'http-rag', baseUrl: 'http://127.0.0.1:9380' });
     expect(adapter.hasKnowledgeBase('any-kb')).toBe(true);
   });
 
   it('配置映射表后按表命中', () => {
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       knowledgeBaseMap: { kb1: 'ds-100', kb2: 'ds-200' },
     });
@@ -87,11 +87,11 @@ describe('hasKnowledgeBase - 登记判定', () => {
   });
 });
 
-describe('retrieve - RAGFlow 请求组装与字段映射', () => {
+describe('retrieve - 外部请求组装与字段映射', () => {
   it('组装检索请求、注入鉴权头并映射为 RagChunk', async () => {
     const calls: MockCall[] = [];
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380/',
       apiKey: 'secret-key',
       knowledgeBaseMap: { kb1: 'ds-100' },
@@ -132,7 +132,7 @@ describe('retrieve - RAGFlow 请求组装与字段映射', () => {
     expect(first.source).toBe('胸痛指南.pdf');
     expect(first.authorityLevel).toBe('general');
     expect(first.metadata).toMatchObject({
-      provider: 'ragflow',
+      provider: 'http-rag',
       datasetId: 'ds-100',
       documentId: 'doc-1',
       kbId: 'ds-100',
@@ -142,15 +142,15 @@ describe('retrieve - RAGFlow 请求组装与字段映射', () => {
   });
 
   it('分数超过 1 收敛到 1、缺失分数记 0', () => {
-    const a = mapRagflowChunk({ id: 'x', content: '高', similarity: 1.5 }, 'ds', 'ragflow');
-    const b = mapRagflowChunk({ id: 'y', content: '缺' }, 'ds', 'ragflow');
+    const a = mapExternalChunk({ id: 'x', content: '高', similarity: 1.5 }, 'ds', 'http-rag');
+    const b = mapExternalChunk({ id: 'y', content: '缺' }, 'ds', 'http-rag');
     expect(a.score).toBe(1);
     expect(b.score).toBe(0);
   });
 
   it('低于阈值的片段被过滤', async () => {
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: makeFetch(() =>
         okResponse([
@@ -165,7 +165,7 @@ describe('retrieve - RAGFlow 请求组装与字段映射', () => {
 
   it('authoritativeOnly 下外部 general 片段全部剔除', async () => {
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: makeFetch(() => okResponse([{ id: 'g', content: '外部经验', similarity: 0.95 }])),
     });
@@ -175,7 +175,7 @@ describe('retrieve - RAGFlow 请求组装与字段映射', () => {
 
   it('达标片段按 topK 截断', async () => {
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: makeFetch(() =>
         okResponse([
@@ -195,7 +195,7 @@ describe('retrieve - 失败降级为空片段', () => {
   it('网络/超时异常时返回空并记录错误，不臆造结果', async () => {
     const errors: { stage: string; message: string }[] = [];
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: async () => {
         throw new Error('connection refused');
@@ -211,7 +211,7 @@ describe('retrieve - 失败降级为空片段', () => {
   it('非 2xx 返回空并记录状态', async () => {
     const errors: { stage: string; upstreamStatus?: number }[] = [];
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: makeFetch(() => ({ ok: false, status: 401, text: 'unauthorized' })),
       onError: (e) => errors.push(e),
@@ -223,7 +223,7 @@ describe('retrieve - 失败降级为空片段', () => {
 
   it('业务码非 0 返回空', async () => {
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: makeFetch(() => ({ ok: true, status: 200, body: { code: 100, message: 'bad dataset' } })),
     });
@@ -232,7 +232,7 @@ describe('retrieve - 失败降级为空片段', () => {
 
   it('响应体非 JSON 返回空', async () => {
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: async () => ({
         ok: true,
@@ -249,7 +249,7 @@ describe('retrieve - 短路与预留 provider', () => {
   it('空查询或无知识库时不发请求', async () => {
     let called = 0;
     const adapter = new ExternalRagAdapter({
-      provider: 'ragflow',
+      provider: 'http-rag',
       baseUrl: 'http://127.0.0.1:9380',
       fetchImpl: async () => {
         called += 1;
@@ -260,11 +260,11 @@ describe('retrieve - 短路与预留 provider', () => {
     expect(called).toBe(0);
   });
 
-  it('FastGPT 预留 provider 不发外部请求', async () => {
+  it('预留编排面 provider 不发外部请求', async () => {
     let called = 0;
     const errors: { stage: string }[] = [];
     const adapter = new ExternalRagAdapter({
-      provider: 'fastgpt',
+      provider: 'visual-flow',
       baseUrl: 'http://127.0.0.1:3000',
       fetchImpl: async () => {
         called += 1;
